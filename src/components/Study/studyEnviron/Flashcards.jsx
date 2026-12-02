@@ -11,6 +11,7 @@ import {
 import supabase from "../../../lib/supabase";
 import { gamificationService } from "../../../features/gamification";
 import { FanGallery } from "../../fan-gallery";
+import { useRealtimeTable } from "../../../lib/realtime/index.js";
 
 const normalizeCardValue = (value, key, depth = 0) => {
   if (value === null || value === undefined || depth > 3) return "";
@@ -71,36 +72,37 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
   const reviewedCardIdsRef = useRef(new Set());
   const fanRef = useRef(null);
 
-  useEffect(() => {
-    let isCurrent = true;
+  const fetchCards = React.useCallback(async () => {
     if (!studyId) {
       setCards([]);
       setIsLoading(false);
-      return () => {
-        isCurrent = false;
-      };
+      return;
     }
 
     setIsLoading(true);
     setError("");
-    supabase
+    const { data, error: fetchError } = await supabase
       .from("session_flashcards")
       .select("id,session_id,user_id,question,answer,source,created_at")
       .eq("session_id", studyId)
-      .order("created_at")
-      .then(({ data, error: fetchError }) => {
-        if (!isCurrent) return;
-        if (fetchError) setError(fetchError.message);
-        else setCards((data || []).map(normalizeFlashcard));
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoading(false);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
+      .order("created_at");
+    if (fetchError) setError(fetchError.message);
+    else setCards((data || []).map(normalizeFlashcard));
+    setIsLoading(false);
   }, [studyId]);
+
+  useEffect(() => {
+    void fetchCards();
+  }, [fetchCards]);
+
+  useRealtimeTable({
+    table: "session_flashcards",
+    filter: studyId ? `session_id=eq.${studyId}` : undefined,
+    enabled: Boolean(studyId),
+    onChange: fetchCards,
+    onReconnect: fetchCards,
+    onRecover: fetchCards,
+  });
 
   const saveCard = async (event) => {
     event.preventDefault();

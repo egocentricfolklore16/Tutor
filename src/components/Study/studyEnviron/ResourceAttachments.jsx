@@ -3,6 +3,7 @@ import { ExternalLink, FileUp, Link2, Loader2, Plus, Trash2, Youtube, FileText }
 import supabase from "../../../lib/supabase";
 import { sanitizeUrl } from "../../../lib/communityChat";
 import ResourcePreviewModal from "../../common/ResourcePreviewModal";
+import { useRealtimeTable } from "../../../lib/realtime/index.js";
 
 const STORAGE_BUCKET = "resources";
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -38,8 +39,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
   const [previewResource, setPreviewResource] = useState(null);
   const closeResourcePreview = useCallback(() => setPreviewResource(null), []);
 
-  useEffect(() => {
-    const fetchResources = async () => {
+  const fetchResources = useCallback(async () => {
       if (!studyId || !userId) return;
       setIsLoading(true);
       const { data, error: fetchError } = await supabase
@@ -52,30 +52,26 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
       if (fetchError) setError("Unable to load resources.");
       else setResources(data || []);
       setIsLoading(false);
-    };
+  }, [studyId, userId]);
 
+  useEffect(() => {
     fetchResources();
-
-    if (!studyId || !userId) return undefined;
-
-    const channelName = `session_resources-${studyId}-${userId}:${crypto.randomUUID()}`;
-    const channel = supabase.channel(channelName);
-
-    channel.on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "session_resources", filter: `session_id=eq.${studyId}` },
-      fetchResources
-    );
-
-    channel.subscribe();
 
     window.addEventListener("focus", fetchResources);
 
     return () => {
       window.removeEventListener("focus", fetchResources);
-      supabase.removeChannel(channel);
     };
-  }, [studyId, userId]);
+  }, [fetchResources]);
+
+  useRealtimeTable({
+    table: "session_resources",
+    filter: studyId ? `session_id=eq.${studyId}` : undefined,
+    enabled: Boolean(studyId),
+    onChange: fetchResources,
+    onReconnect: fetchResources,
+    onRecover: fetchResources,
+  });
 
   const saveFileUpload = async (event) => {
     event.preventDefault();

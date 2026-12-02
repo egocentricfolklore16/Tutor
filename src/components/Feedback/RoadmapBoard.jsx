@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { ThumbsUp, Lightbulb, Plus, Sparkles, Filter } from "lucide-react";
 import { fetchPublicRoadmap, toggleFeedbackVote, FEEDBACK_TYPES, FEEDBACK_STATUSES } from "../../lib/feedback";
 import FeedbackModal from "./FeedbackModal";
+import { useRealtimeTables } from "../../lib/realtime/index.js";
 
 export default function RoadmapBoard({ user }) {
   const [ideas, setIdeas] = useState([]);
@@ -21,6 +22,16 @@ export default function RoadmapBoard({ user }) {
   useEffect(() => {
     loadRoadmap();
   }, [loadRoadmap]);
+
+  useRealtimeTables({
+    subscriptions: [
+      { table: "roadmap_tickets" },
+      { table: "feedback_replies" },
+    ],
+    onChange: loadRoadmap,
+    onReconnect: loadRoadmap,
+    onRecover: loadRoadmap,
+  });
 
   const handleVoteToggle = async (ideaId) => {
     if (!userId) {

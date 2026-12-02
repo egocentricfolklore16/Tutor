@@ -18,6 +18,7 @@ import {
 import supabase from "../../../lib/supabase";
 import { useAITutor } from "../../../app/AITutorContext";
 import { gamificationService } from "../../../features/gamification";
+import { useRealtimeTables } from "../../../lib/realtime/index.js";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
 import Modal from "../../common/ResponsiveSheet";
 
@@ -441,6 +442,21 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
   useEffect(() => {
     loadQuizzes();
   }, [loadQuizzes]);
+
+  useRealtimeTables({
+    subscriptions: studyId
+      ? [
+          { table: "session_quizzes", filter: `session_id=eq.${studyId}` },
+          ...(userId
+            ? [{ table: "session_quiz_questions", filter: `user_id=eq.${userId}` }]
+            : []),
+        ]
+      : [],
+    enabled: Boolean(studyId),
+    onChange: loadQuizzes,
+    onReconnect: loadQuizzes,
+    onRecover: loadQuizzes,
+  });
 
   const totalQuestions = useMemo(
     () => quizzes.reduce((total, quiz) => total + (quiz.questions?.length || 0), 0),

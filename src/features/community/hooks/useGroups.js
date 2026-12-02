@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   fetchExploreGroups,
   fetchMyGroups,
@@ -15,6 +15,7 @@ import {
   inviteFriendToGroup,
   respondToGroupInvite,
 } from "../services/groupsService.js";
+import { useRealtimeTables } from "../../../lib/realtime/index.js";
 
 export function useExploreGroups({ search = "", subject = "all", privacy = "all" } = {}) {
   const [groups, setGroups] = useState([]);
@@ -177,6 +178,36 @@ export function useGroups(userId, options = {}) {
   const myInvites = useMyGroupInvites(userId);
   const overview = useGroupOverview(options.selectedGroupId);
   const actions = useGroupActions();
+  const refreshTimerRef = useRef(null);
+
+  const refreshGroupsSoon = useCallback(() => {
+    clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
+      explore.refetch();
+      my.refetch();
+      myInvites.refetch();
+      if (options.selectedGroupId) overview.refetch();
+    }, 300);
+  }, [explore, my, myInvites, overview, options.selectedGroupId]);
+
+  useRealtimeTables({
+    subscriptions: userId
+      ? [
+          { table: "study_groups", filter: `owner_id=eq.${userId}` },
+          { table: "study_group_members", filter: `user_id=eq.${userId}` },
+          { table: "study_group_join_requests", filter: `user_id=eq.${userId}` },
+        ]
+      : [],
+    enabled: Boolean(userId),
+    onChange: refreshGroupsSoon,
+    onReconnect: refreshGroupsSoon,
+    onRecover: refreshGroupsSoon,
+  });
+
+  useEffect(
+    () => () => clearTimeout(refreshTimerRef.current),
+    []
+  );
 
   return {
     exploreGroups: explore.groups,

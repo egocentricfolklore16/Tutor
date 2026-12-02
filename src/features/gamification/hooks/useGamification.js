@@ -3,6 +3,7 @@ import useStreak from "../../../hooks/useStreak.js";
 import { useProfile } from "../../../app/ProfileContext.jsx";
 import { calculateXpLevel } from "../utils/levelCurve.js";
 import { gamificationService } from "../services/gamificationService.js";
+import { useRealtimeTables } from "../../../lib/realtime/index.js";
 
 /**
  * Single source of truth React hook for all gamification state:
@@ -13,6 +14,7 @@ import { gamificationService } from "../services/gamificationService.js";
 export function useGamification() {
   const { profile, refreshProfile } = useProfile();
   const streakState = useStreak();
+  const userId = profile?.user_id || null;
 
   const [toast, setToast] = useState(null);
 
@@ -28,6 +30,23 @@ export function useGamification() {
       refreshStreak?.(),
     ]);
   }, [refreshProfile, refreshStreak]);
+
+  useRealtimeTables({
+    subscriptions: userId
+      ? [
+          { table: "profiles", filter: `user_id=eq.${userId}` },
+          { table: "users_streaks", filter: `user_id=eq.${userId}` },
+          { table: "streak_days", filter: `user_id=eq.${userId}` },
+          { table: "xp_events", filter: `user_id=eq.${userId}` },
+          { table: "quest_claims", filter: `user_id=eq.${userId}` },
+          { table: "user_achievements", filter: `user_id=eq.${userId}` },
+        ]
+      : [],
+    enabled: Boolean(userId),
+    onChange: refreshAll,
+    onReconnect: refreshAll,
+    onRecover: refreshAll,
+  });
 
   // Toast listener for reward and quest events
   useEffect(() => {

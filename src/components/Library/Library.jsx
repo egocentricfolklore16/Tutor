@@ -23,6 +23,7 @@ import {
   Youtube,
 } from "lucide-react";
 import supabase from "../../lib/supabase";
+import { useRealtimeTables } from "../../lib/realtime/index.js";
 import { gamificationService } from "../../features/gamification";
 import LoadingCompanion from "../common/LoadingCompanion";
 import PageContainer from "../common/PageContainer";
@@ -276,6 +277,28 @@ function Library({ session }) {
   useEffect(() => {
     fetchLibraryData();
   }, [session?.user?.id, fetchLibraryData]);
+
+  const refreshLibrarySoon = useRef(null);
+  const refreshLibrary = useCallback(() => {
+    clearTimeout(refreshLibrarySoon.current);
+    refreshLibrarySoon.current = setTimeout(fetchLibraryData, 300);
+  }, [fetchLibraryData]);
+
+  useRealtimeTables({
+    subscriptions: session?.user?.id
+      ? [
+          { table: "session_notes", filter: `user_id=eq.${session.user.id}` },
+          { table: "session_flashcards", filter: `user_id=eq.${session.user.id}` },
+          { table: "session_resources", filter: `user_id=eq.${session.user.id}` },
+          { table: "session_quizzes", filter: `user_id=eq.${session.user.id}` },
+          { table: "session_quiz_questions", filter: `user_id=eq.${session.user.id}` },
+        ]
+      : [],
+    enabled: Boolean(session?.user?.id),
+    onChange: refreshLibrary,
+    onReconnect: fetchLibraryData,
+    onRecover: fetchLibraryData,
+  });
 
   useEffect(() => {
     try {

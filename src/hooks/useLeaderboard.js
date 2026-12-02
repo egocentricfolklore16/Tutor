@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import supabase from "../lib/supabase.js";
+import { useRealtimeTables } from "../lib/realtime/index.js";
 
 // In-memory cache for stale-while-revalidate strategy
 const leaderboardCache = new Map();
@@ -31,6 +32,8 @@ export function useLeaderboard({
   const [isRefetching, setIsRefetching] = useState(false);
 
   const debounceTimerRef = useRef(null);
+  const [realtimeUserId, setRealtimeUserId] = useState(null);
+  const leaderboardMountedRef = useRef(true);
   const activeKeyRef = useRef(cacheKey);
 
   activeKeyRef.current = cacheKey;
@@ -97,52 +100,43 @@ export function useLeaderboard({
     }
   }, [cacheKey, fetchLeaderboard]);
 
-  // Realtime subscription setup
   useEffect(() => {
-    let channel = null;
-    let isMounted = true;
-
-    const triggerDebouncedRefetch = () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        if (isMounted) {
-          fetchLeaderboard(true);
-        }
-      }, 1500); // 1.5s debounce
-    };
-
+    let active = true;
+    leaderboardMountedRef.current = true;
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!isMounted || !session?.user) return;
-
-      const channelId = `leaderboard_realtime_${crypto.randomUUID()}`;
-      channel = supabase.channel(channelId);
-
-      channel
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "profiles" },
-          triggerDebouncedRefetch
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "users_streaks" },
-          triggerDebouncedRefetch
-        )
-        .subscribe();
+      if (active) setRealtimeUserId(session?.user?.id || null);
     });
-
     return () => {
-      isMounted = false;
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
+      active = false;
+      leaderboardMountedRef.current = false;
     };
+  }, []);
+
+  const triggerDebouncedRefetch = useCallback(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      if (leaderboardMountedRef.current) fetchLeaderboard(true);
+    }, 5000);
   }, [fetchLeaderboard]);
+
+  useRealtimeTables({
+    subscriptions: realtimeUserId
+      ? [
+          { table: "profiles", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "users_streaks", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "xp_events", filter: `user_id=eq.${realtimeUserId}` },
+        ]
+      : [],
+    enabled: Boolean(realtimeUserId),
+    onChange: triggerDebouncedRefetch,
+    onReconnect: () => fetchLeaderboard(true),
+    onRecover: () => fetchLeaderboard(true),
+  });
+
+  useEffect(
+    () => () => clearTimeout(debounceTimerRef.current),
+    []
+  );
 
   return {
     entries: leaderboardData?.entries || [],

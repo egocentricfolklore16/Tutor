@@ -5,6 +5,7 @@ import supabase from "../../../lib/supabase";
 import invokeAiTutor from "../../../lib/aiTutor";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
 import Modal from "../../common/ResponsiveSheet";
+import { useRealtimeTables } from "../../../lib/realtime/index.js";
 
 const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   const navigate = useNavigate();
@@ -22,35 +23,27 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   const knownResourceIdsRef = useRef(null);
   const mediaRecorderRef = useRef(null);
 
-  useEffect(() => {
-    let isCurrent = true;
+  const fetchNotes = useCallback(async () => {
     if (!studyId) {
       setNotes([]);
       setIsLoading(false);
-      return () => {
-        isCurrent = false;
-      };
+      return;
     }
 
     setIsLoading(true);
-    supabase
+    const { data, error: fetchError } = await supabase
       .from("session_notes")
       .select("id,session_id,user_id,title,content,source,created_at")
       .eq("session_id", studyId)
-      .order("created_at", { ascending: false })
-      .then(({ data, error: fetchError }) => {
-        if (!isCurrent) return;
-        if (fetchError) setError(fetchError.message);
-        else setNotes(data || []);
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoading(false);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
+      .order("created_at", { ascending: false });
+    if (fetchError) setError(fetchError.message);
+    else setNotes(data || []);
+    setIsLoading(false);
   }, [studyId]);
+
+  useEffect(() => {
+    void fetchNotes();
+  }, [fetchNotes]);
 
   const fetchResources = useCallback(async () => {
     if (!studyId) {
@@ -96,24 +89,31 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
     refreshResources();
     if (!studyId) return () => { isCurrent = false; };
 
-    const channelName = `note-resources-${studyId}-${userId || "current-user"}:${crypto.randomUUID()}`;
-    const channel = supabase.channel(channelName);
-
-    channel.on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "session_resources", filter: `session_id=eq.${studyId}` },
-      refreshResources
-    );
-
-    channel.subscribe();
     window.addEventListener("focus", refreshResources);
 
     return () => {
       isCurrent = false;
       window.removeEventListener("focus", refreshResources);
-      supabase.removeChannel(channel);
     };
   }, [fetchResources, studyId, userId]);
+
+  const refreshLearningDataSoon = useCallback(() => {
+    void fetchNotes();
+    void fetchResources();
+  }, [fetchNotes, fetchResources]);
+
+  useRealtimeTables({
+    subscriptions: studyId
+      ? [
+          { table: "session_notes", filter: `session_id=eq.${studyId}` },
+          { table: "session_resources", filter: `session_id=eq.${studyId}` },
+        ]
+      : [],
+    enabled: Boolean(studyId),
+    onChange: refreshLearningDataSoon,
+    onReconnect: refreshLearningDataSoon,
+    onRecover: refreshLearningDataSoon,
+  });
 
   const persistNote = async ({ title, content, source }) => {
     let activeUserId = userId;

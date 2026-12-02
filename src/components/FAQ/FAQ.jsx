@@ -72,22 +72,25 @@ function FAQ() {
           />
         </label>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+        <nav
+          className="mt-4 mb-6 flex w-full gap-2 overflow-x-auto rounded-2xl bg-slate-100 p-2 dark:bg-slate-900"
+          aria-label="FAQ question groups"
+        >
           {categories.map((itemCategory) => (
             <button
               key={itemCategory}
               type="button"
               onClick={() => setCategory(itemCategory)}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition duration-200 active:scale-95 cursor-pointer ${
+              className={`flex min-h-11 shrink-0 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
                 category === itemCategory
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 ring-1 ring-slate-200 dark:ring-slate-800 hover:ring-emerald-300 dark:hover:ring-emerald-600 hover:-translate-y-0.5"
+                  ? "bg-emerald-600 text-white dark:bg-emerald-500"
+                  : "text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               }`}
             >
               {itemCategory}
             </button>
           ))}
-        </div>
+        </nav>
 
         <div className="mt-6 space-y-3">
           {filteredFaqs.length ? (

@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import supabase from "../lib/supabase";
 import { toDate, toTime } from "../lib/dates";
 import { scheduleGroupSessionReminders, getNotificationPreferences } from "../lib/notifications";
+import { useRealtimeTables } from "../lib/realtime/index.js";
 
 /**
  * Custom hook to fetch personal study sessions and group study sessions
  * from groups the user is an approved member of, excluding declined group sessions.
  */
 export function useCombinedSessions() {
+  const [realtimeUserId, setRealtimeUserId] = useState(null);
+  const realtimeRefreshTimerRef = useRef(null);
   const [sessions, setSessions] = useState([]);
   const [personalSessions, setPersonalSessions] = useState([]);
   const [groupSessions, setGroupSessions] = useState([]);
@@ -189,6 +192,41 @@ export function useCombinedSessions() {
       window.removeEventListener("focus", handleFocus);
     };
   }, [fetchCombinedSessions]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) setRealtimeUserId(session?.user?.id || null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshCombinedSoon = useCallback(() => {
+    clearTimeout(realtimeRefreshTimerRef.current);
+    realtimeRefreshTimerRef.current = setTimeout(fetchCombinedSessions, 300);
+  }, [fetchCombinedSessions]);
+
+  useRealtimeTables({
+    subscriptions: realtimeUserId
+      ? [
+          { table: "Study", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "study_group_members", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "group_study_sessions" },
+          { table: "group_study_session_participants", filter: `user_id=eq.${realtimeUserId}` },
+        ]
+      : [],
+    enabled: Boolean(realtimeUserId),
+    onChange: refreshCombinedSoon,
+    onReconnect: fetchCombinedSessions,
+    onRecover: fetchCombinedSessions,
+  });
+
+  useEffect(
+    () => () => clearTimeout(realtimeRefreshTimerRef.current),
+    []
+  );
 
   return {
     sessions,

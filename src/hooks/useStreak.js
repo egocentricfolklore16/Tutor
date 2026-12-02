@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import supabase from "../lib/supabase.js";
 import { getUserTimeZone } from "../lib/streaks.js";
+import { useRealtimeTables } from "../lib/realtime/index.js";
 
 const WEEK_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -106,6 +107,7 @@ export function computeWeekDays(baseWeek, statusByDate = {}, todayCutoffStr, act
 }
 
 export function useStreak() {
+  const [realtimeUserId, setRealtimeUserId] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
   const [longestStreak, setLongestStreak] = useState(null);
   const [freezeTokens, setFreezeTokens] = useState(0);
@@ -246,6 +248,29 @@ export function useStreak() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) setRealtimeUserId(session?.user?.id || null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useRealtimeTables({
+    subscriptions: realtimeUserId
+      ? [
+          { table: "users_streaks", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "streak_days", filter: `user_id=eq.${realtimeUserId}` },
+        ]
+      : [],
+    enabled: Boolean(realtimeUserId),
+    onChange: fetchStreakData,
+    onReconnect: fetchStreakData,
+    onRecover: fetchStreakData,
+  });
+
+  useEffect(() => {
     fetchStreakData();
 
     const handleUpdateEvent = () => {
@@ -262,40 +287,10 @@ export function useStreak() {
     window.addEventListener("focus", handleFocusOrVisibility);
     document.addEventListener("visibilitychange", handleFocusOrVisibility);
 
-    // Supabase Realtime subscription on users_streaks
-    let channel;
-    let isMounted = true;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session?.user && isMounted) {
-        const channelName = `streak_changes_${session.user.id}:${crypto.randomUUID()}`;
-        channel = supabase.channel(channelName);
-
-        channel.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "users_streaks",
-            filter: `user_id=eq.${session.user.id}`,
-          },
-          () => {
-            if (isMounted) fetchStreakData();
-          }
-        );
-
-        channel.subscribe();
-      }
-    });
-
     return () => {
-      isMounted = false;
       window.removeEventListener("hyper-tutor-streak-updated", handleUpdateEvent);
       window.removeEventListener("focus", handleFocusOrVisibility);
       document.removeEventListener("visibilitychange", handleFocusOrVisibility);
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
     };
   }, [fetchStreakData]);
 

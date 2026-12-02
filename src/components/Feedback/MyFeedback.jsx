@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { MessageSquare, Clock, CheckCircle2, AlertCircle, ShieldAlert, Sparkles, Plus, CornerDownRight } from "lucide-react";
 import { fetchMyFeedback, FEEDBACK_STATUSES } from "../../lib/feedback";
 import FeedbackModal from "./FeedbackModal";
-import supabase from "../../lib/supabase";
+import { useRealtimeTables } from "../../lib/realtime/index.js";
 
 const STATUS_BADGES = {
   [FEEDBACK_STATUSES.NEW]: { label: "Submitted", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
@@ -34,32 +34,20 @@ export default function MyFeedback({ user }) {
 
   useEffect(() => {
     loadFeedback();
-
-    if (!userId) return;
-
-    // Realtime channel for status changes or replies on my feedback
-    const channel = supabase
-      .channel("my-feedback-changes")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "feedback", filter: `user_id=eq.${userId}` },
-        () => {
-          loadFeedback();
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "feedback_replies" },
-        () => {
-          loadFeedback();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [userId, loadFeedback]);
+
+  useRealtimeTables({
+    subscriptions: userId
+      ? [
+          { table: "feedback", filter: `user_id=eq.${userId}` },
+          { table: "feedback_replies" },
+        ]
+      : [],
+    enabled: Boolean(userId),
+    onChange: loadFeedback,
+    onReconnect: loadFeedback,
+    onRecover: loadFeedback,
+  });
 
   return (
     <div className="max-w-4xl mx-auto p-4 md:p-6 space-y-6">

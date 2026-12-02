@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import supabase from '../lib/supabase';
 import { calculateEndTimeString, calculateMinutesBetween } from '../lib/plannerUtils';
+import { useRealtimeTables } from '../lib/realtime/index.js';
 
 export function generateRecurringOccurrences(rule, rangeFrom, rangeTo) {
   const occurrences = [];
@@ -97,6 +98,8 @@ export function usePlannerActivities(dateRange = {}) {
   const [timeBlocksList, setTimeBlocksList] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [realtimeUserId, setRealtimeUserId] = useState(null);
+  const realtimeRefreshTimerRef = useRef(null);
 
   const fetchActivities = useCallback(async () => {
     try {
@@ -287,6 +290,42 @@ export function usePlannerActivities(dateRange = {}) {
   useEffect(() => {
     fetchActivities();
   }, [fetchActivities]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active) setRealtimeUserId(session?.user?.id || null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshPlannerSoon = useCallback(() => {
+    clearTimeout(realtimeRefreshTimerRef.current);
+    realtimeRefreshTimerRef.current = setTimeout(fetchActivities, 300);
+  }, [fetchActivities]);
+
+  useRealtimeTables({
+    subscriptions: realtimeUserId
+      ? [
+          { table: "Study", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "study_plans", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "deadlines", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "time_blocks", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "recurring_sessions", filter: `user_id=eq.${realtimeUserId}` },
+        ]
+      : [],
+    enabled: Boolean(realtimeUserId),
+    onChange: refreshPlannerSoon,
+    onReconnect: fetchActivities,
+    onRecover: fetchActivities,
+  });
+
+  useEffect(
+    () => () => clearTimeout(realtimeRefreshTimerRef.current),
+    []
+  );
 
   return {
     activities,

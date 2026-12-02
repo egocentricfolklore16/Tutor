@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import {
   fetchActivityFeed,
   toggleActivityCheer,
-  subscribeToActivityEvents,
 } from "../services/feedService";
+import { useRealtimeTables } from "../../../lib/realtime/index.js";
 
 export function useActivityFeed({ filter = "all", limit = 20, currentUserId = null } = {}) {
   const [items, setItems] = useState([]);
@@ -59,33 +59,28 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
     }
   };
 
-  // Realtime live update listener
-  useEffect(() => {
-    const unsubscribe = subscribeToActivityEvents(async (newEvent) => {
-      if (!newEvent?.actor_profile && newEvent?.actor_id) {
-        try {
-          const { items: fetchedItems } = await fetchActivityFeed({ filter: "all", limit: 1 });
-          const enriched = fetchedItems?.find((i) => i.id === newEvent.id) || newEvent;
-          setItems((prev) => {
-            if (prev.some((item) => item.id === enriched.id)) return prev;
-            return [enriched, ...prev];
-          });
-          return;
-        } catch {
-          // Fallback if enrichment lookup fails
-        }
-      }
+  const realtimeRefreshTimerRef = useRef(null);
+  const refreshFeedSoon = useCallback(() => {
+    clearTimeout(realtimeRefreshTimerRef.current);
+    realtimeRefreshTimerRef.current = setTimeout(loadInitialFeed, 300);
+  }, [loadInitialFeed]);
 
-      setItems((prev) => {
-        if (prev.some((item) => item.id === newEvent.id)) return prev;
-        return [newEvent, ...prev];
-      });
-    });
+  useRealtimeTables({
+    subscriptions: [
+      { table: "activity_events" },
+      { table: "activity_feed" },
+      { table: "activity_cheers" },
+      { table: "activity_feed_reactions" },
+    ],
+    onChange: refreshFeedSoon,
+    onReconnect: loadInitialFeed,
+    onRecover: loadInitialFeed,
+  });
 
-    return () => {
-      unsubscribe();
-    };
-  }, []);
+  useEffect(
+    () => () => clearTimeout(realtimeRefreshTimerRef.current),
+    []
+  );
 
   const toggleCheer = useCallback(
     async (activityId) => {

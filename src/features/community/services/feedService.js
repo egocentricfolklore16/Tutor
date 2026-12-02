@@ -149,25 +149,3 @@ export async function publishActivityEvent(actorId, type, payload = {}, visibili
   return data;
 }
 
-/**
- * Subscribe to Realtime activity events
- */
-export function subscribeToActivityEvents(onEventReceived) {
-  const channelTopic = `public:activity_events:${crypto.randomUUID()}`;
-  const channel = supabase
-    .channel(channelTopic)
-    .on(
-      "postgres_changes",
-      { event: "INSERT", schema: "public", table: "activity_events" },
-      (payload) => {
-        if (payload?.new && typeof onEventReceived === "function") {
-          onEventReceived(payload.new);
-        }
-      }
-    )
-    .subscribe();
-
-  return () => {
-    supabase.removeChannel(channel);
-  };
-}

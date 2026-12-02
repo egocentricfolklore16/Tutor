@@ -3,12 +3,14 @@ import { ArrowRight, Award, Star } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import supabase from "../../lib/supabase";
 import { gamificationService, BadgeGrid } from "../../features/gamification";
+import { useRealtimeTables } from "../../lib/realtime";
 
 function AchievementsCard() {
   const navigate = useNavigate();
   const [achievements, setAchievements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [userId, setUserId] = useState(null);
 
   const fetchAchievements = useCallback(async () => {
     setLoading(true);
@@ -36,6 +38,30 @@ function AchievementsCard() {
   useEffect(() => {
     fetchAchievements();
   }, [fetchAchievements]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (active) setUserId(user?.id || null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useRealtimeTables({
+    subscriptions: userId
+      ? [
+          { table: "user_achievements", filter: `user_id=eq.${userId}` },
+          { table: "quest_claims", filter: `user_id=eq.${userId}` },
+          { table: "xp_events", filter: `user_id=eq.${userId}` },
+        ]
+      : [],
+    enabled: Boolean(userId),
+    onChange: fetchAchievements,
+    onReconnect: fetchAchievements,
+    onRecover: fetchAchievements,
+  });
 
   const hasEarned = achievements.some((a) => a.earned);
   const headingText = hasEarned ? "Your wins are adding up" : "Start earning achievements";

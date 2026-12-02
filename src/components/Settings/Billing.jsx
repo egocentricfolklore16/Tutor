@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Check, ShieldCheck, Loader2, AlertCircle, History, Calendar, CreditCard } from "lucide-react";
 import supabase from "../../lib/supabase.js";
 import PaystackCheckoutButton from "./PaystackCheckoutButton";
+import { useRealtimeTable } from "../../lib/realtime/index.js";
 
 export default function Billing({ user }) {
   const [plans, setPlans] = useState([]);
@@ -10,6 +11,7 @@ export default function Billing({ user }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downgradeMessage, setDowngradeMessage] = useState("");
+  const refreshTimerRef = useRef(null);
 
   const fetchBillingData = useCallback(async () => {
     if (!user?.id) return;
@@ -57,6 +59,25 @@ export default function Billing({ user }) {
   useEffect(() => {
     fetchBillingData();
   }, [fetchBillingData]);
+
+  const refreshBillingSoon = useCallback(() => {
+    clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(fetchBillingData, 300);
+  }, [fetchBillingData]);
+
+  useRealtimeTable({
+    table: "subscriptions",
+    filter: user?.id ? `user_id=eq.${user.id}` : undefined,
+    enabled: Boolean(user?.id),
+    onChange: refreshBillingSoon,
+    onReconnect: fetchBillingData,
+    onRecover: fetchBillingData,
+  });
+
+  useEffect(
+    () => () => clearTimeout(refreshTimerRef.current),
+    []
+  );
 
   // Callback passed to PaystackCheckoutButton -- refetches DB state after verified payment
   const handlePaymentSuccess = async () => {

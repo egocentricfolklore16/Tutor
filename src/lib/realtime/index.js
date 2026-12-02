@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import supabase from "../supabase";
 
 const entries = new Map();
@@ -395,9 +395,10 @@ export function RealtimeDebug() {
   }, []);
 
   if (!enabled) return null;
-  return (
-    <aside
-      style={{
+  return React.createElement(
+    "aside",
+    {
+      style: {
         position: "fixed",
         right: 12,
         bottom: 12,
@@ -410,15 +411,19 @@ export function RealtimeDebug() {
         background: "rgba(15, 23, 42, .94)",
         borderRadius: 8,
         font: "12px/1.4 monospace",
-      }}
-    >
-      <strong>Realtime: {channels.length} active channel(s)</strong>
-      {channels.map((channel) => (
-        <div key={channel.name}>
-          {channel.name} — {channel.status}
-          {channel.lastEventAt ? ` — ${channel.lastEventAt}` : ""}
-        </div>
-      ))}
-    </aside>
+      },
+    },
+    React.createElement(
+      "strong",
+      null,
+      `Realtime: ${channels.length} active channel(s)`
+    ),
+    ...channels.map((channel) =>
+      React.createElement(
+        "div",
+        { key: channel.name },
+        `${channel.name} — ${channel.status}${channel.lastEventAt ? ` — ${channel.lastEventAt}` : ""}`
+      )
+    )
   );
 }

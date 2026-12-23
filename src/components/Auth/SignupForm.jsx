@@ -188,7 +188,6 @@ const SignupPage = () => {
         provider: provider.toLowerCase(),
         options: {
           redirectTo: getRedirectUrl(),
-          scopes: "https://www.googleapis.com/auth/calendar.events",
         },
       });
       if (error) {

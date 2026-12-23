@@ -365,7 +365,7 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
           )}
         </div>
       </div>
-      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onLogout={confirmLogout} />
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onLogout={confirmLogout} user={user} />
     </>
   );
 }

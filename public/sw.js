@@ -1,11 +1,11 @@
 /* Hyper Tutor Service Worker for PWA & Web Push Notifications */
 
-const CACHE_NAME = 'hyper-tutor-shell-v1';
+const CACHE_NAME = 'hyper-tutor-shell-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/logo.png',
+  '/logo.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/maskable-192.png',
@@ -16,8 +16,9 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {
-        // Ignored
+      return cache.addAll(STATIC_ASSETS).catch((error) => {
+        console.error('Unable to precache app shell:', error);
+        throw error;
       });
     })
   );
@@ -64,7 +65,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
+        return caches.match('/index.html').then((cached) => cached || caches.match('/'));
       })
     );
     return;

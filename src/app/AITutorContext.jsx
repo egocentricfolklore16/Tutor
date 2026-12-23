@@ -337,6 +337,7 @@ export function AITutorProvider({ children, session }) {
       conversationId: sourceConversationId || null,
       sessionId: activeSessionId,
       clientState: state,
+      conversationHistory: messages,
     });
     setIsTyping(false);
 
@@ -385,7 +386,7 @@ export function AITutorProvider({ children, session }) {
     setHistoryRefreshVersion((version) => version + 1);
     if (activeSessionId && res.actions.length > 0) refreshSessionMaterials(activeSessionId);
     return res;
-  }, [offline, user, getTutorClientState, activeSessionId, appendToActive]);
+  }, [offline, user, getTutorClientState, activeSessionId, messages, appendToActive]);
 
   const sendMessage = useCallback(async (customText = null) => {
     const text = (customText !== null ? customText : currentMessage).trim();
@@ -439,7 +440,7 @@ export function AITutorProvider({ children, session }) {
       sourceConversationId: null,
       asEvent: true,
     });
-  }, [user?.id, activeSessionId, isTyping, performSend]);
+  }, [user?.id, activeSessionId, isTyping, messages.length, performSend]);
 
   useEffect(() => {
     if (!isOpen) kickoffKeyRef.current = "";
@@ -516,6 +517,7 @@ export function AITutorProvider({ children, session }) {
       conversationId: source,
       sessionId: activeSessionId || extra.session_id,
       clientState: state,
+      conversationHistory: messages,
     });
     if (res.error) return;
     if (res.conversationId) {
@@ -527,7 +529,7 @@ export function AITutorProvider({ children, session }) {
     if (conversationIdRef.current === (res.conversationId || source)) {
       appendToActive({ id: `ai-event-${Date.now()}`, sender: "ai", text: res.reply, actions: res.actions, eventType: type, isEvent: true });
     }
-  }, [user, focusMode, getTutorClientState, activeSessionId, appendToActive]);
+  }, [user, focusMode, getTutorClientState, activeSessionId, messages, appendToActive]);
 
   useEffect(() => {
     document.body.setAttribute("data-lumo-mode", mode);

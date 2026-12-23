@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Clock3, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import ResponsiveSheet from "../../common/ResponsiveSheet";
 import supabase from "../../../lib/supabase";
@@ -55,6 +55,7 @@ export default function ChatHistoryDrawer({
   const [editTitle, setEditTitle] = useState("");
   const [deleteId, setDeleteId] = useState(null);
   const [toast, setToast] = useState("");
+  const loadRef = useRef(null);
 
   const load = useCallback(async (append = false) => {
     if (!userId) return;
@@ -104,12 +105,13 @@ export default function ChatHistoryDrawer({
       setSubjects((previous) => ({ ...previous, ...lookup }));
     }
   }, [userId, search, offset]);
+  loadRef.current = load;
 
   useEffect(() => {
     if (!isOpen) return;
     const timer = setTimeout(() => {
       setOffset(0);
-      load(false);
+      loadRef.current(false);
     }, search ? 250 : 0);
     return () => clearTimeout(timer);
   }, [isOpen, search, refreshVersion]);

@@ -1,10 +1,11 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import LumoAvatar from "./LumoAvatar";
 import { useProfile } from "../../app/ProfileContext";
 import { useAITutor } from "../../app/AITutorContext";
-import AITutorChat from "../Study/studyEnviron/AITutorChat";
+
+const AITutorChat = lazy(() => import("../Study/studyEnviron/AITutorChat"));
 
 const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
   const {
@@ -82,22 +83,26 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
               : `fixed isolate right-0 top-0 h-[100dvh] w-full min-w-0 ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out md:top-16 md:h-[calc(100dvh-4rem)] md:w-[clamp(380px,32vw,460px)] md:min-w-[360px] max-w-full motion-reduce:transition-none`
           }
         >
-          <AITutorChat
-            isOpen={isOpen}
-            mode={mode}
-            setMode={setMode}
-            onClose={handleToggle}
-            messages={messages}
-            currentMessage={currentMessage}
-            onMessageChange={setCurrentMessage}
-            onSendMessage={handleSendMessage}
-            onClear={clearMessages}
-            isTyping={isTyping}
-            user={{ name: profile?.full_name, avatar: profile?.user_img }}
-            profile={profile}
-            onActionExecute={handleActionExecute}
-            width={mode === "fullpage" ? "100%" : 380}
-          />
+          {isOpen && (
+            <Suspense fallback={<div role="status" className="flex h-full items-center justify-center bg-white text-sm text-slate-500 dark:bg-[#18211f]">Loading Lumo...</div>}>
+              <AITutorChat
+                isOpen={isOpen}
+                mode={mode}
+                setMode={setMode}
+                onClose={handleToggle}
+                messages={messages}
+                currentMessage={currentMessage}
+                onMessageChange={setCurrentMessage}
+                onSendMessage={handleSendMessage}
+                onClear={clearMessages}
+                isTyping={isTyping}
+                user={{ name: profile?.full_name, avatar: profile?.user_img }}
+                profile={profile}
+                onActionExecute={handleActionExecute}
+                width={mode === "fullpage" ? "100%" : 380}
+              />
+            </Suspense>
+          )}
         </div>,
         document.body
       )}

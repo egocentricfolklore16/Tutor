@@ -8,7 +8,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "tasks done",
     icon: CalendarCheck2,
-    background: "bg-emerald-50 dark:bg-emerald-500/10",
     iconColor: "text-emerald-600 dark:text-emerald-400",
   },
   {
@@ -16,7 +15,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "pomodoros",
     icon: Flame,
-    background: "bg-sky-50 dark:bg-sky-500/10",
     iconColor: "text-sky-600 dark:text-sky-400",
   },
   {
@@ -24,7 +22,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "exams & deadlines",
     icon: GraduationCap,
-    background: "bg-amber-50 dark:bg-amber-500/10",
     iconColor: "text-amber-600 dark:text-amber-400",
   },
 ];
@@ -82,7 +79,7 @@ function PlannerStatsBar() {
 
   return (
     <section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="This week planner statistics">
-      {cards.map(({ key, label, subtext, icon: Icon, background, iconColor }) => (
+      {cards.map(({ key, label, subtext, icon: Icon, iconColor }) => (
         <div key={key} className={`relative min-h-32 min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/80 sm:p-4`}>
           <div className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-xl bg-slate-50 sm:right-4 sm:top-4 sm:h-10 sm:w-10 dark:bg-slate-800 ${iconColor}`}><Icon className="h-5 w-5" /></div>
           <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{label}</p>

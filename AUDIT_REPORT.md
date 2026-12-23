@@ -276,6 +276,24 @@ See **Phase 7 — Product improvements** (I-01–I-09) for existence, user value
 9. **Operations/performance:** Test Vercel production preview and direct-route refresh; inspect browser/network/Edge Function logs; profile repeated requests and large history; verify telemetry redaction, backups, and a restore drill.
 10. **Legal:** Have qualified counsel assess Nigerian NDPA obligations and any other applicable privacy, consumer, education, child-protection, retention, processor, and cross-border transfer requirements before serving minors.
 
+## Remediation follow-up (2026-12-23)
+
+The following repository-level remediations were applied after the static audit:
+
+- **B-01:** Imported the missing `X` icon used by the study-break notification.
+- **B-02:** Replaced the nonexistent `ai-chat` invocation with the checked-in `ai-tutor` contract for study sessions and `ai-tutor-chat` for general tutoring. Added request-shape tests. Deployed function availability and live round-trips remain unverified.
+- **B-04:** Routed the logout/dashboard feedback dialog through the existing `submitFeedback` service; success is shown only after the service confirms insertion, and failures are surfaced.
+- **B-05:** Disabled the unsupported downgrade action and explain that it cannot be processed in-app; subscription cancellation remains unimplemented.
+- **B-06:** Replaced the missing `/logo.png` precache entry with `/logo.svg`, versioned the shell cache, and made install-cache failures visible. All eight listed shell assets exist in the production build; a device cold-offline launch remains untested.
+- **Progress:** Progress history query failures now produce an error state instead of silently appearing as empty history.
+- **Auth/accessibility:** Removed Calendar event permissions from normal Google sign-in/sign-up (the dedicated calendar connection still requests them) and connected login labels to their inputs.
+- **Client reliability/quality:** Onboarding lookup failures are surfaced with retry; fixed the Node ESM realtime import, lint failures and hook warnings.
+- **Performance:** Route modules and the AI chat are lazy-loaded; vendor chunks are separated. The main entry is down from about 2.92 MB to 795.83 kB (222.30 kB gzip). Vite still reports the shared entry chunk above its 500 kB warning threshold.
+- **Dependencies:** Updated compatible frontend dependency versions and both lockfiles; `pnpm audit` and `npm audit` report no known vulnerabilities.
+
+Verification after these changes: `pnpm lint` passed; `pnpm test` passed all 346 tests; `pnpm build` passed; service-worker syntax and precache paths passed local checks.
+
+Still requiring owner/backend/legal or live-environment work: approved Terms and Privacy documents and age/guardian policy; account export/deletion; the planner schema split and other backend findings (B-03, B-08–B-13, R-01); a real downgrade workflow; and browser/device, accessibility, staging and production checks listed above. No legal text or backend behavior was fabricated as part of this frontend remediation.
 
 
 

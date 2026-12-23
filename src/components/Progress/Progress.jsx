@@ -35,14 +35,14 @@ function Progress() {
 
       const [
         { data: sessionData, error: sessionError },
-        { data: historyData },
+        { data: historyData, error: historyError },
         { count, error: resourceError }
       ] = await Promise.all([
         supabase.from("Study").select("id, Subject, Topic, Date, Duration").eq("user_id", user.id).neq("session_status", "completed"),
         supabase.from("study_history").select("id, subject, topic, completed_at, duration_minutes").eq("user_id", user.id),
         supabase.from("session_resources").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
-      if (sessionError || resourceError) { setStatus("error"); return; }
+      if (sessionError || historyError || resourceError) { setStatus("error"); return; }
 
       const historicalAsSessions = (historyData || []).map((h) => ({
         id: h.id,
@@ -116,7 +116,7 @@ function Progress() {
 
   if (status === "loading") return <LoadingCompanion message="Loading progress..." />;
   if (status === "unauthenticated") return <div className="p-8 text-slate-500">Sign in to view your progress.</div>;
-  if (status === "error") return <div className="m-8 rounded-lg bg-red-50 p-6 text-red-700 shadow-surface">Unable to load your progress.</div>;
+  if (status === "error") return <div role="alert" className="m-8 rounded-lg bg-red-50 p-6 text-red-700 shadow-surface">Unable to load your progress. Please refresh the page to try again.</div>;
 
   const completionRate = analytics.plannedHours ? Math.round((analytics.completedHours / analytics.plannedHours) * 100) : 0;
   const cards = [

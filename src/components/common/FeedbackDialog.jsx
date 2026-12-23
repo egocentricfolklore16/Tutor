@@ -1,36 +1,42 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ResponsiveSheet from "./ResponsiveSheet";
+import { FEEDBACK_TYPES, submitFeedback } from "../../lib/feedback.js";
 
-function FeedbackDialog({ open, onClose, onLogout }) {
+function FeedbackDialog({ open, onClose, onLogout, user }) {
   const [reason, setReason] = useState("Taking a break");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const submitFeedback = (event) => {
-    event.preventDefault();
-    const feedback = { reason, message: message.trim(), createdAt: new Date().toISOString() };
-    let existing = [];
-    const KEY = "hyper-tutor-feedback";
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          existing = parsed;
-        } else {
-          console.error(`Invalid feedback history shape in localStorage key '${KEY}'. Clearing key.`);
-          localStorage.removeItem(KEY);
-        }
-      }
-    } catch (err) {
-      console.error(`Error parsing JSON from localStorage key '${KEY}':`, err);
-      try {
-        localStorage.removeItem(KEY);
-      } catch {
-        // ignore
-      }
+  useEffect(() => {
+    if (open) {
+      setSubmitted(false);
+      setError("");
     }
-    localStorage.setItem(KEY, JSON.stringify([feedback, ...existing].slice(0, 25)));
+  }, [open]);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setError("");
+
+    const feedbackMessage = [`Reason: ${reason}`, message.trim()].filter(Boolean).join("\n\n");
+    const result = await submitFeedback(
+      {
+        user_id: user?.id || null,
+        type: FEEDBACK_TYPES.GENERAL,
+        category: "logout",
+        message: feedbackMessage,
+      },
+      { source: "logout-feedback" }
+    );
+
+    setIsSubmitting(false);
+    if (!result.success) {
+      setError(result.error || "Unable to send feedback. Please try again.");
+      return;
+    }
     setSubmitted(true);
   };
 
@@ -81,7 +87,7 @@ function FeedbackDialog({ open, onClose, onLogout }) {
           Thanks for helping us improve Hyper Tutor.
         </div>
       ) : (
-        <form onSubmit={submitFeedback} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
             What is the main reason you are leaving?
             <select
@@ -109,10 +115,12 @@ function FeedbackDialog({ open, onClose, onLogout }) {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
           >
-            Send feedback
+            {isSubmitting ? "Sending..." : "Send feedback"}
           </button>
+          {error && <p role="alert" className="text-left text-xs font-semibold text-rose-600 dark:text-rose-300">{error}</p>}
         </form>
       )}
     </ResponsiveSheet>

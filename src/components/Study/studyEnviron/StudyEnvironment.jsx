@@ -15,7 +15,7 @@ import {
   Maximize2,
   Minimize2,
   Coffee,
-  X,
+  X as CloseIcon,
   Star,
   Flame,
   Trophy,
@@ -471,7 +471,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
             onClick={() => setBreakNotification("")}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-amber-300 dark:hover:bg-amber-900"
           >
-            <X className="h-4 w-4" />
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
       )}

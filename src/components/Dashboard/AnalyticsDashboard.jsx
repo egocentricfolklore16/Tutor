@@ -2,20 +2,55 @@ import React, { useEffect, useMemo, useState } from "react";
 import supabase from "../../lib/supabase";
 import { toDate } from "../../lib/dates";
 import LoadingCompanion from "../common/LoadingCompanion";
-import WeeklyProgressChart from "../common/WeeklyProgressChart";
+import StudyTrendChart from "../Progress/StudyTrendChart";
 import { calculateWeeklyProgress } from "../common/weeklyProgressUtils";
+import { useProfile } from "../../app/ProfileContext";
+import { getDailyGoalMinutes } from "../../lib/weeklyHours";
 
 const AnalyticsDashboard = () => {
   const [sessions, setSessions] = useState([]);
+  const [trendSessions, setTrendSessions] = useState([]);
   const [status, setStatus] = useState("loading");
+  const { profile } = useProfile();
+  const dailyGoalHours = getDailyGoalMinutes(profile) / 60;
 
   useEffect(() => {
     const loadSessions = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setStatus("unauthenticated"); return; }
-      const { data, error } = await supabase.from("Study").select("id,Subject,Date,Duration,Status").eq("user_id", user.id).neq("session_status", "completed");
-      if (error) { setStatus("error"); console.error("Analytics fetch error:", error); return; }
+
+      const [
+        { data, error },
+        { data: history, error: historyError },
+      ] = await Promise.all([
+        supabase
+          .from("Study")
+          .select("id,Subject,Date,Duration,Status")
+          .eq("user_id", user.id)
+          .neq("session_status", "completed"),
+        supabase
+          .from("study_history")
+          .select("id, subject, topic, completed_at, duration_minutes")
+          .eq("user_id", user.id),
+      ]);
+
+      if (error || historyError) {
+        setStatus("error");
+        console.error("Analytics fetch error:", error || historyError);
+        return;
+      }
+
+      const historicalAsSessions = (history || []).map((item) => ({
+        id: item.id,
+        Subject: item.subject,
+        Topic: item.topic,
+        Date: item.completed_at,
+        Duration: (item.duration_minutes || 0) / 60,
+        isCompleted: true,
+      }));
+
       setSessions(data || []);
+      setTrendSessions([...(data || []), ...historicalAsSessions]);
       setStatus("ready");
     };
     loadSessions();
@@ -46,7 +81,13 @@ const AnalyticsDashboard = () => {
   return <div className="rounded-lg border border-gray-200/60 bg-white p-4 shadow-sm dark:border-slate-700/50 lg:p-5">
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <WeeklyProgressChart chart={weeklyProgress.chart} totalHours={weeklyProgress.totalHours} />
+        <StudyTrendChart
+          sessions={trendSessions}
+          dailyGoalHours={dailyGoalHours}
+          title="30-day study trend"
+          subtitle="Planned hours across your recent schedule"
+          plannedHoursTotal={analytics.plannedHours}
+        />
       </div>
       <div className="rounded-lg border border-gray-200/60 p-5 dark:border-slate-700/50"><h2 className="mb-4 text-lg font-semibold text-gray-900">Time by subject</h2>{analytics.subjects.length === 0 ? <p className="text-sm text-gray-500">Create a session to see subject trends.</p> : <div className="space-y-4">{analytics.subjects.map((subject, index) => { const percentage = analytics.plannedHours ? Math.round(subject.hours / analytics.plannedHours * 100) : 0; return <div key={subject.name}><div className="mb-1 flex justify-between text-sm"><span className="font-medium text-gray-700">{subject.name}</span><span className="text-gray-500">{subject.hours.toFixed(1)}h</span></div><div className="h-2 rounded-full bg-gray-100"><div className={`h-2 rounded-full ${index === 0 ? "bg-red-400" : index === 1 ? "bg-orange-400" : "bg-green-400"}`} style={{ width: `${percentage}%` }} /></div></div>; })}</div>}</div>
     </div>

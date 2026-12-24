@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect } from "react";
+import React, { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import LumoAvatar from "./LumoAvatar";
@@ -28,20 +28,6 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
   const { profile } = useProfile();
   const lumoState = isTyping ? "thinking" : messages.length > 0 ? "replied" : "thinking";
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousDocumentOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
-
-    return () => {
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousDocumentOverflow;
-    };
-  }, [isOpen]);
-
   const pathLower = location.pathname.toLowerCase();
   const isThreadPage = pathLower.includes("/chat/") && pathLower.split("/chat/")[1]?.trim().length > 0;
   const chatLayer = isStudyRoomOpen ? "z-[1100]" : "z-[60]";
@@ -49,8 +35,8 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
     return null;
   }
 
-  const handleSendMessage = () => {
-    sendMessage();
+  const handleSendMessage = (text) => {
+    sendMessage(text);
   };
 
   const handleActionExecute = (action) => {

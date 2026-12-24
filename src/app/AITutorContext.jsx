@@ -296,6 +296,7 @@ export function AITutorProvider({ children, session }) {
     if (offline) return { error: "offline" };
     if (!user) return { error: "auth" };
     let targetConversationId = sourceConversationId;
+    let userMessageSaved = false;
     if (saveUserMessage) {
       if (!targetConversationId) {
         const title = buildConversationTitle(studentMessage);
@@ -315,34 +316,30 @@ export function AITutorProvider({ children, session }) {
           .single();
         if (createError || !createdConversation?.id) {
           setConversationError("Couldn't save this chat. Please try again.");
-          return {
-            error: { status: 500, message: "Couldn't save this chat. Please try again." },
-            userMessageSaved: false,
-          };
-        }
-        targetConversationId = createdConversation.id;
-        if (conversationGeneration === conversationRequestRef.current) {
-          setConversationId(targetConversationId);
-          conversationIdRef.current = targetConversationId;
-          setConversationTitle(title);
-          localStorage.setItem(lastOpenKey(user.id), targetConversationId);
+        } else {
+          targetConversationId = createdConversation.id;
+          if (conversationGeneration === conversationRequestRef.current) {
+            setConversationId(targetConversationId);
+            conversationIdRef.current = targetConversationId;
+            setConversationTitle(title);
+            localStorage.setItem(lastOpenKey(user.id), targetConversationId);
+          }
         }
       }
 
-      const saveResult = await saveChatMessage(targetConversationId, "user", studentMessage);
-      if (saveResult.messageError) {
-        setConversationError("Couldn't save your message. Please try again.");
-        return {
-          error: { status: 500, message: "Couldn't save your message. Please try again." },
-          conversationId: targetConversationId,
-          userMessageSaved: false,
-        };
+      if (targetConversationId) {
+        const saveResult = await saveChatMessage(targetConversationId, "user", studentMessage);
+        if (saveResult.messageError) {
+          setConversationError("Couldn't save your message. Please try again.");
+        } else {
+          userMessageSaved = true;
+          if (saveResult.conversationError) setConversationError("Your message was saved, but chat history couldn't be updated.");
+          conversationCache.set(targetConversationId, [
+            ...(conversationCache.get(targetConversationId) || []),
+            { id: `user-${Date.now()}`, sender: "user", text: studentMessage },
+          ]);
+        }
       }
-      if (saveResult.conversationError) setConversationError("Your message was saved, but chat history couldn't be updated.");
-      conversationCache.set(targetConversationId, [
-        ...(conversationCache.get(targetConversationId) || []),
-        { id: `user-${Date.now()}`, sender: "user", text: studentMessage },
-      ]);
     }
     setIsTyping(true);
     const state = getTutorClientState();
@@ -366,9 +363,9 @@ export function AITutorProvider({ children, session }) {
           setMessages([]);
           localStorage.removeItem(lastOpenKey(user.id));
         }
-        return { ...res, conversationId: targetConversationId, userMessageSaved: saveUserMessage };
+        return { ...res, conversationId: targetConversationId, userMessageSaved };
       }
-      return { ...res, conversationId: targetConversationId, userMessageSaved: saveUserMessage };
+      return { ...res, conversationId: targetConversationId, userMessageSaved };
     }
 
     if (res.conversationId) {
@@ -391,7 +388,7 @@ export function AITutorProvider({ children, session }) {
       ]);
     }
 
-    if (saveUserMessage && targetConversationId) {
+    if (userMessageSaved && targetConversationId) {
       const saveResult = await saveChatMessage(targetConversationId, "assistant", res.reply, res.actions, asEvent);
       if (saveResult.messageError) setConversationError("Your reply arrived, but couldn't be saved to chat history.");
       else if (saveResult.conversationError) setConversationError("Your reply was saved, but chat history couldn't be updated.");

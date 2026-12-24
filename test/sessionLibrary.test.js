@@ -7,6 +7,7 @@ import {
   pauseSessionBeacon,
   resumeSession,
   heartbeatSession,
+  trackStudyRewardActivity,
 } from "../src/lib/sessionService.js";
 import supabase from "../src/lib/supabase.js";
 
@@ -192,10 +193,20 @@ test("Completing a session preserves all 4 Library material types for the user",
   };
 
   supabase.rpc = (fnName, params) => {
-    assert.equal(fnName, "complete_study_session");
+    if (fnName === "track_study_reward_activity") {
+      return Promise.resolve({ data: 600, error: null });
+    }
+    assert.equal(fnName, "complete_study_session_v2");
     assert.equal(params.p_session_id, 88);
     return Promise.resolve({
-      data: [{ history_id: "hist_88", current_streak: 3, xp_points: 50 }],
+      data: [{
+        history_id: "hist_88",
+        current_streak: 3,
+        xp_points: 50,
+        xp_earned: 50,
+        gems_earned: 5,
+        duration_minutes: 10,
+      }],
       error: null,
     });
   };
@@ -242,13 +253,26 @@ test("Completing a session preserves all 4 Library material types for the user",
 });
 
 test("Concurrent duplicate calls to completeSession execute safely without throwing exceptions", async () => {
-  let callCount = 0;
+  let trackingCallCount = 0;
+  let completionCallCount = 0;
   const originalRpc = supabase.rpc;
 
-  supabase.rpc = (_fnName, _params) => {
-    callCount++;
+  supabase.rpc = (fnName) => {
+    if (fnName === "track_study_reward_activity") {
+      trackingCallCount++;
+      return Promise.resolve({ data: 600, error: null });
+    }
+    assert.equal(fnName, "complete_study_session_v2");
+    completionCallCount++;
     return Promise.resolve({
-      data: [{ history_id: `hist_dup_${callCount}`, current_streak: 5, xp_points: 50 }],
+      data: [{
+        history_id: `hist_dup_${completionCallCount}`,
+        current_streak: 5,
+        xp_points: 50,
+        xp_earned: 50,
+        gems_earned: 5,
+        duration_minutes: 10,
+      }],
       error: null,
     });
   };
@@ -262,7 +286,8 @@ test("Concurrent duplicate calls to completeSession execute safely without throw
     assert.equal(results.length, 2);
     assert.equal(results[0].error, null);
     assert.equal(results[1].error, null);
-    assert.equal(callCount, 2);
+    assert.equal(trackingCallCount, 2);
+    assert.equal(completionCallCount, 2);
   } finally {
     supabase.rpc = originalRpc;
   }
@@ -287,14 +312,23 @@ test("completeSession validates session ID and user authentication", async () =>
   }
 });
 
-test("completeSession calls complete_study_session RPC with required parameters", async () => {
+test("completeSession calls the server-authoritative completion RPC without client reward amounts", async () => {
   let rpcCalledWith = null;
   const originalRpc = supabase.rpc;
 
   supabase.rpc = (fnName, params) => {
     rpcCalledWith = { fnName, params };
     return Promise.resolve({
-      data: [{ history_id: "hist_123", current_streak: 5, longest_streak: 7, xp_points: 100, gems: 10 }],
+      data: [{
+        history_id: "hist_123",
+        current_streak: 5,
+        longest_streak: 7,
+        xp_points: 100,
+        gems: 10,
+        xp_earned: 50,
+        gems_earned: 5,
+        duration_minutes: 20,
+      }],
       error: null,
     });
   };
@@ -303,18 +337,37 @@ test("completeSession calls complete_study_session RPC with required parameters"
     const res = await completeSession({
       id: 55,
       userId: "user_456",
-      durationSeconds: 1800,
       timeline: [{ type: "focus_started", timestamp: 1000 }],
-      xp: 50,
-      gems: 5,
     });
 
     assert.equal(res.error, null);
-    assert.equal(rpcCalledWith.fnName, "complete_study_session");
+    assert.equal(rpcCalledWith.fnName, "complete_study_session_v2");
     assert.equal(rpcCalledWith.params.p_session_id, 55);
-    assert.equal(rpcCalledWith.params.p_xp, 50);
-    assert.equal(rpcCalledWith.params.p_gems, 5);
+    assert.equal("p_xp" in rpcCalledWith.params, false);
+    assert.equal("p_gems" in rpcCalledWith.params, false);
     assert.equal(res.data.history_id, "hist_123");
+  } finally {
+    supabase.rpc = originalRpc;
+  }
+});
+
+test("trackStudyRewardActivity sends the active session id and marks resumes", async () => {
+  const originalRpc = supabase.rpc;
+  const calls = [];
+  supabase.rpc = (name, params) => {
+    calls.push({ name, params });
+    return Promise.resolve({ data: 30, error: null });
+  };
+
+  try {
+    assert.deepEqual(await trackStudyRewardActivity({ id: 55, isResume: true }), {
+      data: 30,
+      error: null,
+    });
+    assert.deepEqual(calls, [{
+      name: "track_study_reward_activity",
+      params: { p_session_id: 55, p_is_resume: true },
+    }]);
   } finally {
     supabase.rpc = originalRpc;
   }

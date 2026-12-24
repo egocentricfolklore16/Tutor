@@ -113,6 +113,8 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
             />
           </label>
 
+          {error && <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
+
           <button
             type="submit"
             disabled={isSubmitting}

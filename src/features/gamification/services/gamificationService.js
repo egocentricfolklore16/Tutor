@@ -200,15 +200,19 @@ export const gamificationService = {
   async purchaseStreakFreeze(userId) {
     if (!userId) return { success: false, error: "User ID required" };
     try {
-      // Direct spend via awardUserRewards negative delta or RPC spend_gems
-      const res = await awardUserRewards(userId, { gems: -50 });
-      if (res.error) throw res.error;
-      // Also update freeze_tokens_available on users_streaks
-      const { data: currentStreak, error: selectErr } = await supabase.from("users_streaks").select("freeze_tokens_available").eq("user_id", userId).maybeSingle();
-      if (selectErr && selectErr.code !== "PGRST116") throw selectErr;
-      const newTokens = (currentStreak?.freeze_tokens_available ?? 0) + 1;
-      const { error: updateErr } = await supabase.from("users_streaks").update({ freeze_tokens_available: newTokens }).eq("user_id", userId);
-      if (updateErr) throw updateErr;
+      const { data, error } = await supabase.rpc("purchase_streak_freeze");
+      if (error) throw error;
+      if (!data?.success) {
+        return { success: false, error: data?.error || "Unable to purchase a freeze token." };
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("hyper-tutor-rewards-updated", {
+            detail: { xp: 0, gems: -50 },
+          })
+        );
+        window.dispatchEvent(new Event("hyper-tutor-streak-updated"));
+      }
       return { success: true, error: null };
     } catch (err) {
       return { success: false, error: err.message || "Failed to purchase Streak Freeze." };

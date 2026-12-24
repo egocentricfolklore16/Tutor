@@ -1,5 +1,4 @@
 import supabase from "./supabase.js";
-import { awardUserRewards } from "./gamification.js";
 
 export const FEEDBACK_TYPES = {
   BUG: "bug",
@@ -208,47 +207,17 @@ export async function processFeedbackReward(userId, feedbackId) {
     });
 
     if (!rpcErr && rpcData) {
-      if (rpcData.granted) {
-        awardUserRewards(userId, { xp: 10 });
-      }
       return rpcData;
     }
+    if (rpcErr) {
+      console.error("Feedback reward RPC failed:", rpcErr);
+      return { granted: false, reason: "unavailable" };
+    }
+    return { granted: false, reason: "unavailable" };
   } catch (err) {
-    console.warn("RPC grant_feedback_bonus unavailable, trying table fallback:", err);
+    console.error("Feedback reward RPC failed:", err);
+    return { granted: false, reason: "unavailable" };
   }
-
-  // Fallback: table query and insert
-  try {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-
-    const { data: existingRewards } = await supabase
-      .from("feedback_rewards")
-      .select("id")
-      .eq("user_id", userId)
-      .gte("granted_at", todayStart.toISOString());
-
-    if (existingRewards && existingRewards.length > 0) {
-      return { granted: false, reason: "daily_limit_reached" };
-    }
-
-    const { error: insertErr } = await supabase.from("feedback_rewards").insert({
-      user_id: userId,
-      feedback_id: feedbackId,
-      reward_type: "feedback_bonus",
-      reward_value: 10,
-      granted_at: new Date().toISOString(),
-    });
-
-    if (!insertErr) {
-      await awardUserRewards(userId, { xp: 10 });
-      return { granted: true, reward_type: "feedback_bonus", reward_value: 10 };
-    }
-  } catch (fallbackErr) {
-    console.error("Fallback processFeedbackReward failed:", fallbackErr);
-  }
-
-  return { granted: false, reason: "failed" };
 }
 
 /**

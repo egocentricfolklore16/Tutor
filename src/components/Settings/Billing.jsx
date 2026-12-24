@@ -13,7 +13,11 @@ export default function Billing({ user }) {
   const refreshTimerRef = useRef(null);
 
   const fetchBillingData = useCallback(async () => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      setLoading(false);
+      setError("Sign in to view billing details.");
+      return;
+    }
     setLoading(true);
     setError("");
 

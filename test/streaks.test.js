@@ -358,69 +358,29 @@ test("markSlipAsRecovered validates inputs and updates recovered_at timestamp", 
   }
 });
 
-test("updateStreakForActivity executes RPC and falls back to users_streaks upsert on failure", async () => {
+test("updateStreakForActivity refuses client-side streak writes", async () => {
   const noIdRes = await updateStreakForActivity(null);
   assert.ok(noIdRes.error);
 
   const originalRpc = supabase.rpc;
   const originalFrom = supabase.from;
-
-  let rpcParams = null;
-  supabase.rpc = (fnName, params) => {
-    rpcParams = { fnName, params };
-    return Promise.resolve({ data: { current_streak: 8, longest_streak: 10 }, error: null });
+  let rpcCalled = false;
+  let tableWriteCalled = false;
+  supabase.rpc = () => {
+    rpcCalled = true;
+    return Promise.resolve({ data: null, error: null });
   };
-
+  supabase.from = (table) => {
+    if (table === "users_streaks") {
+      return { upsert: () => { tableWriteCalled = true; } };
+    }
+    return originalFrom(table);
+  };
   try {
-    // Successful RPC execution
-    const res = await updateStreakForActivity("user_123", { timeZone: "UTC", cutoffHour: 3 });
-    assert.equal(res.error, null);
-    assert.equal(rpcParams.fnName, "update_user_streak");
-    assert.equal(rpcParams.params.activity_user_id, "user_123");
-
-    // Test RPC failure triggering direct fallback upsert
-    supabase.rpc = () => Promise.resolve({ data: null, error: new Error("RPC failure") });
-
-    let upsertPayload = null;
-    supabase.from = (table) => {
-      if (table === "users_streaks") {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: () =>
-                Promise.resolve({
-                  data: {
-                    user_id: "user_123",
-                    current_streak: 5,
-                    longest_streak: 8,
-                    last_active_date: "2026-05-10",
-                    freeze_tokens_available: 0,
-                  },
-                  error: null,
-                }),
-            }),
-          }),
-          upsert: (payload) => {
-            upsertPayload = payload;
-            return {
-              select: () => ({
-                maybeSingle: () => Promise.resolve({ data: { ...payload }, error: null }),
-              }),
-            };
-          },
-        };
-      }
-      return originalFrom(table);
-    };
-
-    const fallbackRes = await updateStreakForActivity("user_123", {
-      now: new Date("2026-05-11T12:00:00Z"),
-      timeZone: "UTC",
-    });
-
-    assert.equal(fallbackRes.error, null);
-    assert.equal(upsertPayload.current_streak, 6);
-    assert.equal(upsertPayload.last_active_date, "2026-05-11");
+    const res = await updateStreakForActivity("user_123");
+    assert.match(res.error.message, /verified study-session completion/);
+    assert.equal(rpcCalled, false);
+    assert.equal(tableWriteCalled, false);
   } finally {
     supabase.rpc = originalRpc;
     supabase.from = originalFrom;

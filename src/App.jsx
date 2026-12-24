@@ -85,7 +85,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [onboardingLoading, setOnboardingLoading] = useState(false);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
-  const [onboardingError, setOnboardingError] = useState("");
+  const [, setOnboardingError] = useState("");
 
   const sessionRef = useRef(session);
   useEffect(() => {

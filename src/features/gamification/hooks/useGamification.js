@@ -91,7 +91,6 @@ export function useGamification() {
       loading: streakState.loading,
       error: streakState.error,
       refreshStreak: streakState.refreshStreak,
-      recordActivity: streakState.recordActivity,
     },
     xp: {
       total: xpPoints,

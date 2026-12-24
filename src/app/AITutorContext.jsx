@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useRef, useEffect, useCallb
 import { useLocation } from "react-router-dom";
 import invokeAiTutor, { refreshSessionMaterials } from "../lib/aiTutor";
 import supabase from "../lib/supabase";
+import { buildConversationTitle } from "../lib/aiConversationTitle";
 
 const AITutorContext = createContext(null);
 const conversationCache = new Map();
@@ -247,66 +248,10 @@ export function AITutorProvider({ children, session }) {
     setIsLoadingConversation(false);
   }, [user?.id]);
 
-  const loadLatest = useCallback(async (sessionId = activeSessionId) => {
-    if (!user?.id) return;
-    setConversationError("");
-    setIsLoadingConversation(true);
-    let query = supabase
-      .from("ai_conversations")
-      .select("*, ai_messages!inner(id)")
-      .eq("user_id", user.id)
-      .eq("archived", false)
-      .eq("ai_messages.role", "user");
-    if (sessionId) query = query.eq("session_id", sessionId);
-    const { data, error } = await query.order("last_message_at", { ascending: false }).limit(1).maybeSingle();
-    setIsLoadingConversation(false);
-    if (error) {
-      setConversationError("Couldn't load your chats. Please try again.");
-      return;
-    }
-    if (data?.id) {
-      await loadMessages(data.id);
-      return;
-    }
-    if (sessionId) {
-      const { data: overall } = await supabase
-        .from("ai_conversations")
-        .select("*, ai_messages!inner(id)")
-        .eq("user_id", user.id)
-        .eq("archived", false)
-        .eq("ai_messages.role", "user")
-        .order("last_message_at", { ascending: false }).limit(1).maybeSingle();
-      if (overall?.id) await loadMessages(overall.id);
-    }
-  }, [user?.id, activeSessionId, loadMessages]);
-
-  const openRestore = useCallback(async () => {
-    if (!user?.id) return;
-    const savedId = localStorage.getItem(lastOpenKey(user.id));
-    if (savedId) {
-      const { data } = await supabase.from("ai_conversations").select("*").eq("id", savedId).eq("archived", false).maybeSingle();
-      if (data?.id) {
-        await loadMessages(savedId);
-        return;
-      }
-      localStorage.removeItem(lastOpenKey(user.id));
-    }
-    await loadLatest(activeSessionId);
-  }, [user?.id, activeSessionId, loadLatest, loadMessages]);
-
-  useEffect(() => {
-    if (!isOpen || !user?.id) return;
-    const key = `${user.id}:${activeSessionId || "all"}`;
-    if (openingKeyRef.current === key) return;
-    openingKeyRef.current = key;
-    openRestore();
-  }, [isOpen, user?.id, activeSessionId, openRestore]);
-
   useEffect(() => {
     const refetch = () => {
       if (document.visibilityState === "visible" && user?.id) {
         if (conversationIdRef.current) loadMessages(conversationIdRef.current);
-        else openRestore();
       }
     };
     window.addEventListener("focus", refetch);
@@ -315,26 +260,97 @@ export function AITutorProvider({ children, session }) {
       window.removeEventListener("focus", refetch);
       document.removeEventListener("visibilitychange", refetch);
     };
-  }, [user?.id, loadMessages, openRestore]);
+  }, [user?.id, loadMessages]);
 
   const appendToActive = useCallback((message) => {
     setMessages((previous) => [...previous, message]);
   }, []);
 
+  const saveChatMessage = useCallback(async (id, role, content, actions = [], isEvent = false) => {
+    const now = new Date().toISOString();
+    const { error: messageError } = await supabase.from("ai_messages").insert({
+      conversation_id: id,
+      role,
+      content,
+      actions,
+      is_event: isEvent,
+      created_at: now,
+    });
+    if (messageError) return { messageError, conversationError: null };
+
+    const { error: conversationErrorResult } = await supabase
+      .from("ai_conversations")
+      .update({ updated_at: now, last_message_at: now })
+      .eq("id", id)
+      .eq("user_id", user.id);
+    return { messageError: null, conversationError: conversationErrorResult };
+  }, [user?.id]);
+
   const performSend = useCallback(async ({
     studentMessage,
     sourceConversationId,
     asEvent = false,
+    saveUserMessage = false,
+    conversationGeneration = conversationRequestRef.current,
   }) => {
     if (offline) return { error: "offline" };
     if (!user) return { error: "auth" };
+    let targetConversationId = sourceConversationId;
+    if (saveUserMessage) {
+      if (!targetConversationId) {
+        const title = buildConversationTitle(studentMessage);
+        const now = new Date().toISOString();
+        const { data: createdConversation, error: createError } = await supabase
+          .from("ai_conversations")
+          .insert({
+            user_id: user.id,
+            session_id: activeSessionId || null,
+            title,
+            archived: false,
+            created_at: now,
+            updated_at: now,
+            last_message_at: now,
+          })
+          .select("id")
+          .single();
+        if (createError || !createdConversation?.id) {
+          setConversationError("Couldn't save this chat. Please try again.");
+          return {
+            error: { status: 500, message: "Couldn't save this chat. Please try again." },
+            userMessageSaved: false,
+          };
+        }
+        targetConversationId = createdConversation.id;
+        if (conversationGeneration === conversationRequestRef.current) {
+          setConversationId(targetConversationId);
+          conversationIdRef.current = targetConversationId;
+          setConversationTitle(title);
+          localStorage.setItem(lastOpenKey(user.id), targetConversationId);
+        }
+      }
+
+      const saveResult = await saveChatMessage(targetConversationId, "user", studentMessage);
+      if (saveResult.messageError) {
+        setConversationError("Couldn't save your message. Please try again.");
+        return {
+          error: { status: 500, message: "Couldn't save your message. Please try again." },
+          conversationId: targetConversationId,
+          userMessageSaved: false,
+        };
+      }
+      if (saveResult.conversationError) setConversationError("Your message was saved, but chat history couldn't be updated.");
+      conversationCache.set(targetConversationId, [
+        ...(conversationCache.get(targetConversationId) || []),
+        { id: `user-${Date.now()}`, sender: "user", text: studentMessage },
+      ]);
+    }
     setIsTyping(true);
     const state = getTutorClientState();
     if (asEvent) state.event = state.event || {};
 
     const res = await invokeAiTutor({
       studentMessage,
-      conversationId: sourceConversationId || null,
+      conversationId: targetConversationId || null,
       sessionId: activeSessionId,
       clientState: state,
       conversationHistory: messages,
@@ -350,13 +366,14 @@ export function AITutorProvider({ children, session }) {
           setMessages([]);
           localStorage.removeItem(lastOpenKey(user.id));
         }
-        return res;
+        return { ...res, conversationId: targetConversationId, userMessageSaved: saveUserMessage };
       }
-      return res;
+      return { ...res, conversationId: targetConversationId, userMessageSaved: saveUserMessage };
     }
 
     if (res.conversationId) {
-      if (!sourceConversationId || conversationIdRef.current === sourceConversationId) {
+      if (conversationGeneration === conversationRequestRef.current
+        && (!sourceConversationId || conversationIdRef.current === sourceConversationId)) {
         setConversationId(res.conversationId);
         conversationIdRef.current = res.conversationId;
         if (res.title) setConversationTitle(res.title);
@@ -374,7 +391,14 @@ export function AITutorProvider({ children, session }) {
       ]);
     }
 
-    if (conversationIdRef.current === (res.conversationId || sourceConversationId)) {
+    if (saveUserMessage && targetConversationId) {
+      const saveResult = await saveChatMessage(targetConversationId, "assistant", res.reply, res.actions, asEvent);
+      if (saveResult.messageError) setConversationError("Your reply arrived, but couldn't be saved to chat history.");
+      else if (saveResult.conversationError) setConversationError("Your reply was saved, but chat history couldn't be updated.");
+    }
+
+    if (conversationGeneration === conversationRequestRef.current
+      && conversationIdRef.current === (res.conversationId || targetConversationId || sourceConversationId)) {
       appendToActive({
         id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         sender: "ai",
@@ -386,12 +410,13 @@ export function AITutorProvider({ children, session }) {
     setHistoryRefreshVersion((version) => version + 1);
     if (activeSessionId && res.actions.length > 0) refreshSessionMaterials(activeSessionId);
     return res;
-  }, [offline, user, getTutorClientState, activeSessionId, messages, appendToActive]);
+  }, [offline, user, getTutorClientState, activeSessionId, messages, appendToActive, saveChatMessage]);
 
   const sendMessage = useCallback(async (customText = null) => {
     const text = (customText !== null ? customText : currentMessage).trim();
     if (!text || isTyping || !user || offline) return;
     const sourceConversationId = conversationIdRef.current;
+    const conversationGeneration = conversationRequestRef.current;
     const userMessage = {
       id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       sender: "user",
@@ -400,15 +425,21 @@ export function AITutorProvider({ children, session }) {
     setMessages((previous) => [...previous, userMessage]);
     if (customText === null) setCurrentMessage("");
 
-    const res = await performSend({ studentMessage: text, sourceConversationId });
+    const res = await performSend({
+      studentMessage: text,
+      sourceConversationId,
+      saveUserMessage: true,
+      conversationGeneration,
+    });
     if (res?.error) {
-      const friendly = res.error === "offline"
+      const friendly = res.error?.message
+        || (res.error === "offline"
         ? "You're offline. Your message will send when you're back online."
         : res.error?.status === 429
           ? "You've reached the request limit. Please take a short break."
           : res.error?.status === 503
             ? "Lumo is busy. Please try again shortly."
-            : "Lumo couldn't answer right now. Please try again.";
+            : "Lumo couldn't answer right now. Please try again.");
       setMessages((previous) => [...previous, {
         id: `ai-error-${Date.now()}`,
         sender: "ai",
@@ -416,17 +447,21 @@ export function AITutorProvider({ children, session }) {
         actions: [],
         isError: true,
         retryText: text,
-        retryConversationId: sourceConversationId,
+        retryConversationId: res?.conversationId || sourceConversationId,
+        retryNeedsSave: !res?.userMessageSaved,
       }]);
     }
   }, [currentMessage, isTyping, user, offline, performSend]);
 
   const retryFailed = useCallback(async (message) => {
     if (!message?.retryText || isTyping) return;
+    const conversationGeneration = conversationRequestRef.current;
     setMessages((previous) => previous.filter((item) => item.id !== message.id));
     await performSend({
       studentMessage: message.retryText,
       sourceConversationId: message.retryConversationId,
+      saveUserMessage: Boolean(message.retryNeedsSave),
+      conversationGeneration,
     });
   }, [isTyping, performSend]);
 
@@ -460,9 +495,22 @@ export function AITutorProvider({ children, session }) {
     setConversationTitle("New chat");
     setMessages([]);
     setCurrentMessage("");
+    setIsLoadingConversation(false);
     setConversationError("");
     if (user?.id) localStorage.removeItem(lastOpenKey(user.id));
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      openingKeyRef.current = "";
+      return;
+    }
+    if (!user?.id) return;
+    const key = `${user.id}:${activeSessionId || "all"}`;
+    if (openingKeyRef.current === key) return;
+    openingKeyRef.current = key;
+    newChat();
+  }, [isOpen, user?.id, activeSessionId, newChat]);
 
   const clearAllChats = useCallback(async () => {
     if (!user?.id) return { error: "auth" };
@@ -531,6 +579,11 @@ export function AITutorProvider({ children, session }) {
     }
   }, [user, focusMode, getTutorClientState, activeSessionId, messages, appendToActive]);
 
+  const retryConversationLoad = useCallback(() => {
+    const id = conversationIdRef.current;
+    return id ? loadMessages(id) : Promise.resolve();
+  }, [loadMessages]);
+
   useEffect(() => {
     document.body.setAttribute("data-lumo-mode", mode);
     if (mode === "fullpage") {
@@ -567,7 +620,7 @@ export function AITutorProvider({ children, session }) {
       conversationId, conversationTitle, setConversationTitle,
       userId: user?.id || null,
       selectConversation: loadMessages, loadEarlierMessages, isLoadingConversation,
-      conversationError, retryConversationLoad: openRestore, offline, historyRefreshVersion,
+      conversationError, retryConversationLoad, offline, historyRefreshVersion,
     }}>
       {children}
     </AITutorContext.Provider>

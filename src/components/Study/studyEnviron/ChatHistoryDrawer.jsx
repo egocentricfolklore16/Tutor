@@ -4,6 +4,7 @@ import ResponsiveSheet from "../../common/ResponsiveSheet";
 import supabase from "../../../lib/supabase";
 import Avatar from "../../common/Avatar";
 import { useProfile } from "../../../app/ProfileContext";
+import { buildConversationTitle } from "../../../lib/aiConversationTitle";
 
 function relativeTime(value) {
   const timestamp = new Date(value).getTime();
@@ -63,7 +64,7 @@ export default function ChatHistoryDrawer({
     setError("");
     let query = supabase
       .from("ai_conversations")
-      .select("*, ai_messages!inner(id, content, role)")
+      .select("*, ai_messages!inner(id, content, role, created_at)")
       .eq("user_id", userId)
       .eq("archived", false)
       .eq("ai_messages.role", "user")
@@ -79,18 +80,31 @@ export default function ChatHistoryDrawer({
     const next = (data || [])
       .filter((item) => Array.isArray(item.ai_messages) && item.ai_messages.some((message) => message.role === "user"))
       .map((item) => {
-        const firstUser = item.ai_messages.find((message) => message.role === "user");
-        const fallbackTitle = firstUser?.content?.trim().slice(0, 60);
+        const firstUser = [...item.ai_messages]
+          .filter((message) => message.role === "user")
+          .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())[0];
+        const fallbackTitle = buildConversationTitle(firstUser?.content);
+        const needsTitle = !item.title || item.title.trim() === "New chat";
         return {
           ...item,
-          title: (!item.title || item.title.trim() === "New chat") && fallbackTitle
-            ? fallbackTitle
-            : item.title || "New chat",
+          title: needsTitle ? fallbackTitle : item.title,
+          needsGeneratedTitle: needsTitle && fallbackTitle !== "New chat",
         };
       });
     setConversations((previous) => append ? [...previous, ...next] : next);
     setOffset((append ? offset : 0) + next.length);
     setHasMore(next.length === 30);
+
+    const titlesToSave = next.filter((item) => item.needsGeneratedTitle);
+    const titleResults = await Promise.all(titlesToSave.map(async (item) => {
+      const { error: titleError } = await supabase
+        .from("ai_conversations")
+        .update({ title: item.title, updated_at: new Date().toISOString() })
+        .eq("id", item.id)
+        .eq("user_id", userId);
+      return titleError;
+    }));
+    if (titleResults.some(Boolean)) setToast("Some chat titles couldn't be saved.");
 
     const sessionIds = [...new Set(next.map((item) => item.session_id).filter(Boolean))];
     if (sessionIds.length) {

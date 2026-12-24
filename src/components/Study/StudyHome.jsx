@@ -1008,8 +1008,9 @@ function StudyHome() {
         isOpen={formOpen}
         onClose={() => setFormOpen(false)}
         title={formMode === "edit" ? "Edit course" : formMode === "duplicate" ? "Duplicate course" : "New course"}
+        maxWidth="max-w-md"
       >
-        <form onSubmit={saveSession} className="space-y-4 text-slate-900 dark:text-slate-100" noValidate>
+        <form onSubmit={saveSession} className="space-y-3 text-slate-900 dark:text-slate-100" noValidate>
           <div>
             <label htmlFor="session-subject" className="mb-1 block text-sm font-semibold">
               Subject
@@ -1021,7 +1022,7 @@ function StudyHome() {
               onChange={changeForm}
               placeholder="e.g. Mathematics"
               required
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
 
@@ -1036,7 +1037,7 @@ function StudyHome() {
               onChange={changeForm}
               placeholder="e.g. Calculus"
               required
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
 
@@ -1050,7 +1051,7 @@ function StudyHome() {
               value={form.status}
               onChange={changeForm}
               required
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
             >
               <option value="">Choose importance</option>
               <option value="Not so Important">Not so Important</option>
@@ -1072,7 +1073,7 @@ function StudyHome() {
                 value={form.date}
                 onChange={changeForm}
                 required
-                className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
             <div>
@@ -1086,7 +1087,7 @@ function StudyHome() {
                 value={form.time}
                 onChange={changeForm}
                 required
-                className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
               />
             </div>
           </div>
@@ -1102,7 +1103,7 @@ function StudyHome() {
                   type="button"
                   aria-pressed={Number(form.hours) === minutes / 60}
                   onClick={() => setForm((current) => ({ ...current, hours: String(minutes / 60) }))}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-emerald-500 aria-pressed:border-emerald-600 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800 dark:border-slate-700 dark:text-slate-200 dark:aria-pressed:bg-emerald-950/50"
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-semibold text-slate-700 hover:border-emerald-500 aria-pressed:border-emerald-600 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-800 dark:border-slate-700 dark:text-slate-200 dark:aria-pressed:bg-emerald-950/50"
                 >
                   {minutes} min
                 </button>
@@ -1119,7 +1120,7 @@ function StudyHome() {
                 value={form.hours}
                 onChange={changeForm}
                 required
-                className="w-full rounded-lg border border-slate-300 bg-white p-3 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
+                className="w-full rounded-lg border border-slate-300 bg-white p-2 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
               />
               <span className="shrink-0 text-sm text-slate-500">hours</span>
             </div>

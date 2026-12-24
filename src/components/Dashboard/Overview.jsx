@@ -13,7 +13,7 @@ import AchievementsCard from "./AchievementsCard";
 import { ArrowRight, Bot, CalendarCheck2, MessageSquare, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
-import { useGamification, DailyGoalRing, QuestList } from "../../features/gamification";
+import { useGamification, QuestList } from "../../features/gamification";
 import PageContainer from "../common/PageContainer";
 import supabase from "../../lib/supabase";
 import FeedbackDialog from "../common/FeedbackDialog";
@@ -157,13 +157,8 @@ function Overview() {
         </section>
 
         {/* Daily goals and quests are the first dashboard module after the hero. */}
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12 grid gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-4">
-            <DailyGoalRing currentMinutes={todayMinutes} targetMinutes={targetMinutes} />
-          </div>
-          <div className="min-w-0 xl:col-span-8">
-            <QuestList />
-          </div>
+        <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
+          <QuestList currentMinutes={todayMinutes} targetMinutes={targetMinutes} />
         </div>
 
         <div className="min-w-0 xl:col-span-2 2xl:col-span-12">

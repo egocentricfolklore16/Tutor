@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, FileText, Pause, Play, Volume2, Square } from "lucide-react";
 import ReactMarkdown from "react-markdown";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import supabase from "../../lib/supabase";
 import LoadingCompanion from "../common/LoadingCompanion";
 
@@ -50,6 +50,7 @@ function splitSpeechText(text, maxLength = 220) {
 function NoteDetail() {
   const { Studyid, noteId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [note, setNote] = useState(null);
   const [sessionStatus, setSessionStatus] = useState("");
   const [status, setStatus] = useState("loading");
@@ -197,6 +198,10 @@ function NoteDetail() {
   }[sessionStatus.trim().toLowerCase()] || {
     page: "bg-slate-50 dark:bg-slate-950", accent: "text-slate-700 dark:text-slate-300", button: "bg-slate-600 hover:bg-slate-700", border: "border-slate-200 dark:border-slate-800", soft: "border-slate-100 dark:border-slate-800",
   };
+  const historyReturnPath = location.state?.returnTo;
+  const backPath = typeof historyReturnPath === "string" && /^\/courses\/history\/[^/]+$/.test(historyReturnPath)
+    ? historyReturnPath
+    : `/courses/${Studyid}`;
 
   if (status === "loading") return <LoadingCompanion message="Loading note..." />;
   if (status === "error") return <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8"><div className="mx-auto max-w-3xl rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-red-700 dark:text-red-300">Unable to load this note.</div></main>;
@@ -205,7 +210,7 @@ function NoteDetail() {
     <div className={`min-h-screen ${theme.page}`}>
       <main className="px-5 py-8 md:px-10">
       <div className="mx-auto max-w-3xl">
-        <button type="button" onClick={() => navigate(`/courses/${Studyid}`)} className={`mb-6 inline-flex items-center gap-2 text-sm font-semibold ${theme.accent}`}>
+        <button type="button" onClick={() => navigate(backPath)} className={`mb-6 inline-flex items-center gap-2 text-sm font-semibold ${theme.accent}`}>
           <ArrowLeft className="h-4 w-4" /> Back to notes
         </button>
         <article className={`rounded-xl border ${theme.border} bg-white dark:bg-slate-900 p-6 shadow-sm md:p-10`}>

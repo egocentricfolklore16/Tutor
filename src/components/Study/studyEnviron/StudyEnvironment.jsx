@@ -15,6 +15,7 @@ import {
   Maximize2,
   Minimize2,
   Coffee,
+  X,
   Star,
   Flame,
   Trophy,

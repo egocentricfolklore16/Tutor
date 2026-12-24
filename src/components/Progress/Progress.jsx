@@ -116,7 +116,7 @@ function Progress() {
 
   if (status === "loading") return <LoadingCompanion message="Loading progress..." />;
   if (status === "unauthenticated") return <div className="p-8 text-slate-500">Sign in to view your progress.</div>;
-  if (status === "error") return <div className="m-8 rounded-lg bg-red-50 p-6 text-red-700 shadow-surface">Unable to load your progress.</div>;
+  if (status === "error") return <div role="alert" className="m-8 rounded-lg bg-red-50 p-6 text-red-700 shadow-surface">Unable to load your progress. Please refresh the page to try again.</div>;
 
   const completionRate = analytics.plannedHours ? Math.round((analytics.completedHours / analytics.plannedHours) * 100) : 0;
   const cards = [

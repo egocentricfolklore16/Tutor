@@ -8,7 +8,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "tasks done",
     icon: CalendarCheck2,
-    background: "bg-emerald-50 dark:bg-emerald-500/10",
     iconColor: "text-emerald-600 dark:text-emerald-400",
   },
   {
@@ -16,7 +15,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "pomodoros",
     icon: Flame,
-    background: "bg-sky-50 dark:bg-sky-500/10",
     iconColor: "text-sky-600 dark:text-sky-400",
   },
   {
@@ -24,7 +22,6 @@ const cards = [
     label: "THIS WEEK",
     subtext: "exams & deadlines",
     icon: GraduationCap,
-    background: "bg-amber-50 dark:bg-amber-500/10",
     iconColor: "text-amber-600 dark:text-amber-400",
   },
 ];

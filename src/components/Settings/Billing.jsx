@@ -134,7 +134,7 @@ export default function Billing({ user }) {
         {plans.map((plan) => {
           const isCurrent = currentPlanId === plan.id;
           const isFreePlan = plan.id === "free";
-          const isPaidPlan = plan.id === "pro" || plan.id === "elite";
+          const isPaidPlan = !isFreePlan;
           const features = Array.isArray(plan.features) ? plan.features : [];
 
           return (
@@ -189,20 +189,34 @@ export default function Billing({ user }) {
                   >
                     Current Plan
                   </button>
-                ) : isFreePlan && (currentPlanId === "pro" || currentPlanId === "elite") ? (
-                  <div className="space-y-2">
+                ) : isFreePlan && currentPlanId !== "free" ? (
+                  <>
                     <button
                       type="button"
                       disabled
-                      aria-describedby={`downgrade-unavailable-${plan.id}`}
-                      className="w-full cursor-not-allowed rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-500 opacity-70"
+                      aria-describedby="downgrade-unavailable"
+                      className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-500"
                     >
                       Downgrade unavailable
                     </button>
-                    <p id={`downgrade-unavailable-${plan.id}`} className="text-xs leading-5 text-slate-500">
-                      Contact support to manage your current subscription. No changes were made.
+                    <p id="downgrade-unavailable" className="mt-2 text-xs leading-5 text-slate-500">
+                      Downgrade requests cannot be processed in the app yet.
                     </p>
-                  </div>
+                  </>
+                ) : isPaidPlan ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby={`paid-plan-unavailable-${plan.id}`}
+                      className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-500"
+                    >
+                      Checkout unavailable
+                    </button>
+                    <p id={`paid-plan-unavailable-${plan.id}`} className="mt-2 text-xs leading-5 text-slate-500">
+                      Paid-plan pricing is still being confirmed, so checkout is disabled.
+                    </p>
+                  </>
                 ) : (
                   <PaystackCheckoutButton
                     planId={plan.id}

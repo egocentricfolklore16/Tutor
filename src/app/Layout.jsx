@@ -9,6 +9,7 @@ import GlobalAITutorFab from "../components/common/GlobalAITutorFab";
 import InstallPrompt from "../components/InstallPrompt";
 import NotificationPromptCard from "../components/Notifications/NotificationPromptCard";
 import BottomNavBar from "../components/common/BottomNavBar";
+import LegalLinks from "../components/Legal/LegalLinks";
 import { ProfileProvider, useProfile } from "./ProfileContext";
 import { AITutorProvider } from "./AITutorContext";
 import { GuideProvider } from "../features/guide/GuideProvider";
@@ -144,6 +145,9 @@ function Layout({ session, needsOnboarding }) {
               </div>
             )}
           </div>
+          <footer className="mt-10 border-t border-slate-200 px-5 py-4 pb-20 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 md:px-10 md:pb-4">
+            <LegalLinks />
+          </footer>
         </div>
 
         {/* Mobile Navigation Tab Bar */}

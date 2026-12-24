@@ -67,7 +67,7 @@ function Overview() {
   const { streak } = useGamification();
   const { currentStreak, longestStreak, todayCompleted, freezeTokens, weekDays, loading: streakLoading, error: streakError, refreshStreak } = streak;
   const [userName, setUserName] = useState("");
-  const [_userId, setUserId] = useState(null);
+  const [user, setUser] = useState(null);
   const [todayMinutes, setTodayMinutes] = useState(0);
   const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
   const [feedbackVisible, setFeedbackVisible] = useState(true);
@@ -82,7 +82,7 @@ function Overview() {
     const getUserAndMinutes = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        setUserId(user.id);
+        setUser(user);
         const todayStr = new Date().toISOString().slice(0, 10);
         const { data: tracking } = await supabase
           .from("daily_session_tracking")
@@ -228,7 +228,7 @@ function Overview() {
           <button type="button" title="Close feedback" aria-label="Close feedback" onClick={() => setFeedbackVisible(false)} className="absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200 text-xs text-slate-600 shadow-sm transition hover:bg-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 motion-reduce:transition-none">×</button>
         </div>
       </div>}
-      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
+      <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={user} />
     </PageContainer>
   );
 }

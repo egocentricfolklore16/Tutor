@@ -1,19 +1,65 @@
-import supabase from "./supabase";
+import supabase from "./supabase.js";
+
+export function createTutorRequest({
+  studentMessage,
+  sessionId = null,
+  clientState = {},
+  conversationHistory = [],
+}) {
+  const history = conversationHistory
+    .filter((message) => message && (message.sender === "user" || message.sender === "ai"))
+    .map((message) => ({
+      role: message.sender === "user" ? "user" : "assistant",
+      content: String(message.text || "").slice(0, 4000),
+    }))
+    .slice(-19);
+  const message = String(studentMessage || "").slice(0, 4000);
+
+  if (sessionId != null) {
+    const numericSessionId = Number(sessionId);
+    if (!Number.isFinite(numericSessionId)) {
+      throw new Error("A valid study session is required to use the session tutor.");
+    }
+
+    return {
+      functionName: "ai-tutor",
+      body: {
+        session_id: numericSessionId,
+        messages: [...history, { role: "user", content: message }],
+        client_state: clientState,
+      },
+    };
+  }
+
+  return {
+    functionName: "ai-tutor-chat",
+    body: {
+      message,
+      conversationHistory: history,
+    },
+  };
+}
 
 export async function invokeAiTutor({
   studentMessage,
   conversationId = null,
   sessionId = null,
   clientState = {},
+  conversationHistory = [],
 }) {
-  const body = {
-    student_message: String(studentMessage || "").slice(0, 4000),
-  };
-  if (conversationId) body.conversation_id = conversationId;
-  if (sessionId) body.current_study_session_id = Number(sessionId);
-  if (clientState && typeof clientState === "object") body.client_state = clientState;
+  let request;
+  try {
+    request = createTutorRequest({
+      studentMessage,
+      sessionId,
+      clientState,
+      conversationHistory,
+    });
+  } catch (requestError) {
+    return { error: { status: 400, message: requestError.message } };
+  }
 
-  const { data, error } = await supabase.functions.invoke("ai-chat", { body });
+  const { data, error } = await supabase.functions.invoke(request.functionName, { body: request.body });
 
   if (error) {
     const status = error.status;
@@ -21,7 +67,7 @@ export async function invokeAiTutor({
     if (status === 401) message = "Please sign in again.";
     else if (status === 429) message = "You've reached the request limit. Please take a short break.";
     else if (status === 503) message = "Lumo is busy. Please try again shortly.";
-    else if (status === 404) message = "Conversation not found";
+    else if (status === 404) message = "The study session or tutor conversation is no longer available.";
     return { error: { status, message } };
   }
 
@@ -31,8 +77,8 @@ export async function invokeAiTutor({
 
   return {
     reply: data?.reply || "",
-    actions: Array.isArray(data?.actions_taken) ? data.actions_taken : [],
-    conversationId: data?.conversation_id || null,
+    actions: Array.isArray(data?.actions) ? data.actions : [],
+    conversationId: data?.conversation_id || conversationId,
     title: data?.title || null,
   };
 }
@@ -71,8 +117,7 @@ export async function sendAiTutorMessage({
   history = [],
   sessionId = null,
 }) {
-  void history;
-  return invokeAiTutor({ studentMessage: message, sessionId });
+  return invokeAiTutor({ studentMessage: message, sessionId, conversationHistory: history });
 }
 
 export default invokeAiTutor;

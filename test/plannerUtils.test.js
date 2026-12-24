@@ -8,6 +8,7 @@ import {
   suggestNextFreeSlot,
   getPlannerDefaults,
   getStudySessionDefaults,
+  getFailedPlannerQueries,
 } from '../src/lib/plannerUtils.js';
 import { plannerActivitySchema } from '../src/lib/plannerSchema.js';
 
@@ -31,6 +32,19 @@ test('formatTimeSlot converts 24h string to 12h AM/PM format', () => {
 test('calculateEndTimeString calculates accurate end time string', () => {
   assert.equal(calculateEndTimeString('14:00', 45), '2:45 PM');
   assert.equal(calculateEndTimeString('23:30', 60), '12:30 AM');
+});
+
+test('getFailedPlannerQueries identifies every failed planner section without hiding partial failures', () => {
+  assert.deepEqual(
+    getFailedPlannerQueries([
+      { label: 'study sessions', error: null },
+      { label: 'deadlines', error: new Error('schema missing') },
+      { label: 'protected time', error: null },
+      { label: 'recurring sessions', error: new Error('permission denied') },
+    ]),
+    ['deadlines', 'recurring sessions']
+  );
+  assert.deepEqual(getFailedPlannerQueries([{ label: 'study sessions', error: null }]), []);
 });
 
 test('generateRecurrencePreview computes correct summary and next dates', () => {

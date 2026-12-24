@@ -1,35 +1,38 @@
-import { useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
-import Community from "./components/Community/community.jsx";
-import SignupPage from "./components/Auth/SignupForm.jsx";
 import AuthLayout from "./components/Auth/AuthLayout.jsx";
-import Layout from "./app/Layout.jsx";
-import Overview from "./components/Dashboard/Overview.jsx";
-import Study from "./components/Study/StudyHome.jsx";
-import LoginPage from "./components/Auth/LoginForm.jsx";
-import NotFound from "./components/common/NotFound.jsx";
 import supabase from "./lib/supabase.js";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
-import PlannerPage from "./components/Planner/Planner.jsx";
-import StudyEnvironment from "./components/Study/studyEnviron/StudyEnvironment.jsx";
-import Library from "./components/Library/Library.jsx";
-import Progress from "./components/Progress/Progress.jsx";
-import NoteDetail from "./components/Study/NoteDetail.jsx";
-import Onboarding from "./components/Auth/Onboarding.jsx";
-import AuthCallback from "./components/Auth/callback/page.jsx";
-import AuthConfirm from "./components/Auth/AuthConfirm.jsx";
-import AuthConfirmed from "./components/Auth/AuthConfirmed.jsx";
-import Settings from "./components/Settings/Settings.jsx";
-import FAQ from "./components/FAQ/FAQ.jsx";
-import StudyHistoryDetail from "./components/Study/StudyHistoryDetail.jsx";
 import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import SplashScreen from "./components/common/SplashScreen.jsx";
-import NotificationsPage from "./components/Notifications/NotificationsPage.jsx";
-import AchievementsPage from "./components/Community/AchievementsPage.jsx";
-import Shop from "./components/Shop/Shop.jsx";
 import { syncAndCheckAchievements } from "./lib/achievementSync.js";
 import ScrollToTop from "./components/common/ScrollToTop.jsx";
 import { disablePush } from "./lib/push.js";
+
+const Community = lazy(() => import("./components/Community/community.jsx"));
+const Layout = lazy(() => import("./app/Layout.jsx"));
+const NotFound = lazy(() => import("./components/common/NotFound.jsx"));
+const SignupPage = lazy(() => import("./components/Auth/SignupForm.jsx"));
+const Overview = lazy(() => import("./components/Dashboard/Overview.jsx"));
+const Study = lazy(() => import("./components/Study/StudyHome.jsx"));
+const LoginPage = lazy(() => import("./components/Auth/LoginForm.jsx"));
+const PlannerPage = lazy(() => import("./components/Planner/Planner.jsx"));
+const StudyEnvironment = lazy(() => import("./components/Study/studyEnviron/StudyEnvironment.jsx"));
+const Library = lazy(() => import("./components/Library/Library.jsx"));
+const Progress = lazy(() => import("./components/Progress/Progress.jsx"));
+const NoteDetail = lazy(() => import("./components/Study/NoteDetail.jsx"));
+const Onboarding = lazy(() => import("./components/Auth/Onboarding.jsx"));
+const AuthCallback = lazy(() => import("./components/Auth/callback/page.jsx"));
+const AuthConfirm = lazy(() => import("./components/Auth/AuthConfirm.jsx"));
+const AuthConfirmed = lazy(() => import("./components/Auth/AuthConfirmed.jsx"));
+const Settings = lazy(() => import("./components/Settings/Settings.jsx"));
+const FAQ = lazy(() => import("./components/FAQ/FAQ.jsx"));
+const StudyHistoryDetail = lazy(() => import("./components/Study/StudyHistoryDetail.jsx"));
+const NotificationsPage = lazy(() => import("./components/Notifications/NotificationsPage.jsx"));
+const AchievementsPage = lazy(() => import("./components/Community/AchievementsPage.jsx"));
+const Shop = lazy(() => import("./components/Shop/Shop.jsx"));
+const TermsOfService = lazy(() => import("./components/Legal/TermsOfService.jsx"));
+const PrivacyPolicy = lazy(() => import("./components/Legal/PrivacyPolicy.jsx"));
 
 function LegacyStudyRouteRedirect() {
   const location = useLocation();
@@ -39,6 +42,8 @@ function LegacyStudyRouteRedirect() {
 
 async function checkOnboardingCompletion(userId) {
   const cacheKey = `hyper-tutor:onboarding:${userId}`;
+  let lastError;
+
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const request = supabase
@@ -54,22 +59,25 @@ async function checkOnboardingCompletion(userId) {
       const completed = Boolean(profile?.onboarding_completed);
       try {
         localStorage.setItem(cacheKey, completed ? "true" : "false");
-      } catch {
-        // The onboarding cache is optional when browser storage is unavailable.
+      } catch (storageError) {
+        console.warn("Unable to cache onboarding status:", storageError);
       }
       return completed;
-    } catch (_error) {
+    } catch (error) {
+      lastError = error;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
     }
   }
+
   try {
     const cached = localStorage.getItem(cacheKey);
     if (cached === "true") return true;
     if (cached === "false") return false;
-  } catch {
-    // The onboarding cache is optional when browser storage is unavailable.
+  } catch (storageError) {
+    console.warn("Unable to read cached onboarding status:", storageError);
   }
-  return false;
+
+  throw lastError || new Error("Unable to determine onboarding status.");
 }
 
 function App() {
@@ -168,12 +176,14 @@ function App() {
 
       if (event === "SIGNED_OUT") {
         if (sessionRef.current?.user?.id) {
-          disablePush(sessionRef.current.user.id).catch(() => {});
+          disablePush(sessionRef.current.user.id).catch((error) => {
+            console.error("Unable to disable push notifications after sign-out:", error);
+          });
         }
         setSession(null);
         setNeedsOnboarding(false);
         setOnboardingError("");
-        const publicPaths = ["/login", "/signup", "/auth/callback", "/auth/confirm", "/auth/confirmed", "/"];
+        const publicPaths = ["/login", "/signup", "/terms", "/privacy", "/auth/callback", "/auth/confirm", "/auth/confirmed", "/"];
         const currentPath = window.location.pathname;
         if (!publicPaths.includes(currentPath)) {
           window.location.href = "/login";
@@ -218,11 +228,27 @@ function App() {
         <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
           <LoadingCompanion message="Loading Hyper Tutor..." />
         </div>
+      ) : onboardingError ? (
+        <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-center text-white">
+          <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <p role="alert" className="text-sm leading-6 text-slate-200">{onboardingError}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 min-h-11 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
       ) : (
         <BrowserRouter>
           <ScrollToTop />
-          {session ? (
-            <Routes>
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-950 p-6"><LoadingCompanion message="Loading page..." /></div>}>
+            {session ? (
+              <Routes>
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
@@ -250,9 +276,11 @@ function App() {
                 <Route path="Settings" element={<Settings />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
-            </Routes>
-          ) : (
-            <Routes>
+              </Routes>
+            ) : (
+              <Routes>
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
@@ -282,8 +310,9 @@ function App() {
                 }
               />
               <Route path="*" element={<Navigate to="/login" replace />} />
-            </Routes>
-          )}
+              </Routes>
+            )}
+          </Suspense>
         </BrowserRouter>
       )}
     </ErrorBoundary>

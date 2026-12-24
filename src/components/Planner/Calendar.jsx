@@ -15,6 +15,8 @@ const GRID_BORDER_COLOR = 'border-slate-200 dark:border-slate-800';
 
 const Calendar = ({
   currentDate,
+  selectedDate = currentDate,
+  setSelectedDate,
   sessions,
   handleDrop,
   setSelectedSession,
@@ -166,8 +168,8 @@ const Calendar = ({
   }, [minHour, maxHour]);
 
   const renderMobileDayView = () => {
-    const currentDateKey = getLocalDateKey(currentDate);
-    const selectedDaySessions = sessionsByDate.get(currentDateKey) || [];
+    const selectedDateKey = getLocalDateKey(selectedDate);
+    const selectedDaySessions = sessionsByDate.get(selectedDateKey) || [];
 
     return (
       <div className="md:hidden space-y-4">
@@ -175,14 +177,15 @@ const Calendar = ({
         <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
           {weekDays.map((day) => {
             const dayKey = getLocalDateKey(day);
-            const isSelected = dayKey === currentDateKey;
+            const isSelected = dayKey === selectedDateKey;
             const isToday = dayKey === getLocalDateKey(new Date());
             const isTargetDay = isPreferredStudyDay(day, profile?.study_days);
             return (
               <button
                 key={dayKey}
                 type="button"
-                onClick={() => onAddActivity(new Date(day))}
+                onClick={() => setSelectedDate?.(new Date(day))}
+                aria-pressed={isSelected}
                 title={isTargetDay ? "Target study day" : undefined}
                 className={`relative flex min-h-11 min-w-[48px] flex-col items-center rounded-xl p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
                   isSelected
@@ -209,11 +212,11 @@ const Calendar = ({
         <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {currentDate.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+              {selectedDate.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
             </h3>
             <button
               type="button"
-              onClick={() => onAddActivity(new Date(currentDate))}
+              onClick={() => onAddActivity(new Date(selectedDate))}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none"
             >
               <Plus className="h-4 w-4" />

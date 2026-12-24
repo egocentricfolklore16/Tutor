@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import ResponsiveSheet from "./ResponsiveSheet";
-import supabase from "../../lib/supabase";
-import { FEEDBACK_TYPES, submitFeedback as sendFeedback } from "../../lib/feedback";
+import { FEEDBACK_TYPES, submitFeedback } from "../../lib/feedback.js";
 
-function FeedbackDialog({ open, onClose, onLogout }) {
+function FeedbackDialog({ open, onClose, onLogout, user }) {
   const [reason, setReason] = useState("Taking a break");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -17,35 +16,28 @@ function FeedbackDialog({ open, onClose, onLogout }) {
     }
   }, [open]);
 
-  const submitFeedback = async (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting) return;
     setIsSubmitting(true);
     setError("");
 
-    try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-
-      const result = await sendFeedback({
+    const feedbackMessage = [`Reason: ${reason}`, message.trim()].filter(Boolean).join("\n\n");
+    const result = await submitFeedback(
+      {
         user_id: user?.id || null,
         type: FEEDBACK_TYPES.GENERAL,
-        category: reason,
-        message: message.trim(),
-      });
+        category: "logout",
+        message: feedbackMessage,
+      },
+      { source: "logout-feedback" }
+    );
 
-      if (!result.success) {
-        setError(result.error || "Couldn't send your feedback. Please try again.");
-        return;
-      }
-
-      setSubmitted(true);
-    } catch (err) {
-      console.error("Feedback submission failed:", err);
-      setError("Couldn't send your feedback. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+    setIsSubmitting(false);
+    if (!result.success) {
+      setError(result.error || "Unable to send feedback. Please try again.");
+      return;
     }
+    setSubmitted(true);
   };
 
   return (
@@ -95,7 +87,7 @@ function FeedbackDialog({ open, onClose, onLogout }) {
           Thanks for helping us improve Hyper Tutor.
         </div>
       ) : (
-        <form onSubmit={submitFeedback} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
             What is the main reason you are leaving?
             <select
@@ -126,10 +118,11 @@ function FeedbackDialog({ open, onClose, onLogout }) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
           >
             {isSubmitting ? "Sending..." : "Send feedback"}
           </button>
+          {error && <p role="alert" className="text-left text-xs font-semibold text-rose-600 dark:text-rose-300">{error}</p>}
         </form>
       )}
     </ResponsiveSheet>

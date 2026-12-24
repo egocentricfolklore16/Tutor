@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import supabase from '../lib/supabase';
-import { calculateEndTimeString, calculateMinutesBetween } from '../lib/plannerUtils';
+import {
+  calculateEndTimeString,
+  calculateMinutesBetween,
+  getFailedPlannerQueries,
+} from '../lib/plannerUtils.js';
 import { useRealtimeTables } from '../lib/realtime/index.js';
 
 export function generateRecurringOccurrences(rule, rangeFrom, rangeTo) {
@@ -145,10 +149,21 @@ export function usePlannerActivities(dateRange = {}) {
           .eq('is_active', true),
       ]);
 
-      if (studyRes.error) console.error('Error fetching Study table:', studyRes.error);
-      if (deadlinesRes.error) console.error('Error fetching deadlines:', deadlinesRes.error);
-      if (timeBlocksRes.error) console.error('Error fetching time_blocks:', timeBlocksRes.error);
-      if (recurringRes.error) console.error('Error fetching recurring_sessions:', recurringRes.error);
+      const failedQueries = getFailedPlannerQueries([
+        { label: 'study sessions', error: studyRes.error },
+        { label: 'deadlines', error: deadlinesRes.error },
+        { label: 'protected time', error: timeBlocksRes.error },
+        { label: 'recurring sessions', error: recurringRes.error },
+      ]);
+      if (failedQueries.length > 0) {
+        console.error('Planner queries failed:', {
+          study: studyRes.error,
+          deadlines: deadlinesRes.error,
+          timeBlocks: timeBlocksRes.error,
+          recurring: recurringRes.error,
+        });
+        throw new Error(`Unable to load ${failedQueries.join(', ')}. Please retry.`);
+      }
 
       // Map Study sessions (normal one-off only)
       const studyMapped = (studyRes.data || []).map((session) => {
@@ -281,6 +296,10 @@ export function usePlannerActivities(dateRange = {}) {
       setTimeBlocksList(rawTimeBlocks);
     } catch (err) {
       console.error('Failed to fetch planner activities:', err);
+      setActivities([]);
+      setRecurringRules([]);
+      setDeadlinesList([]);
+      setTimeBlocksList([]);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsLoading(false);

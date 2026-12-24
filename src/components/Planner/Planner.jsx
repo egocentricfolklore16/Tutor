@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Filter,
   Loader2,
-  Timer,
   CheckCircle,
 } from "lucide-react";
 import Calendar from "./Calendar";
@@ -30,11 +29,13 @@ import {
   useDeleteActivity,
 } from "../../hooks/usePlanner";
 import { useCombinedSessions } from "../../hooks/useCombinedSessions";
+import { getLocalDateKey } from "../../lib/plannerUtils.js";
 
 const PlannerPage = () => {
   const { profile } = useProfile();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [activityFilter, setActivityFilter] = useState("all");
   const [selectedSession, setSelectedSession] = useState(null);
   const [activityMode, setActivityMode] = useState(null);
   const [editingActivity, setEditingActivity] = useState(null);
@@ -92,6 +93,16 @@ const PlannerPage = () => {
     });
   }, [mergedActivities, removedSessionIds]);
 
+  const calendarActivities = useMemo(() => {
+    if (activityFilter === "all") return visibleActivities;
+    return visibleActivities.filter((activity) => {
+      const type = activity.activityType || activity.type;
+      if (activityFilter === "deadlines") return type === "deadline";
+      if (activityFilter === "time_blocks") return type === "time_block";
+      return type !== "deadline" && type !== "time_block";
+    });
+  }, [activityFilter, visibleActivities]);
+
   const { createActivity, isSaving: isCreating } = useCreateActivity();
   const { updateActivity, isSaving: isUpdating } = useUpdateActivity();
   const { deleteActivity } = useDeleteActivity();
@@ -124,15 +135,17 @@ const PlannerPage = () => {
   };
 
   const setPlannerDate = (event) => {
+    if (!event.target.value) return;
     const [year, month, day] = event.target.value.split("-").map(Number);
     const nextDate = new Date(year, month - 1, day);
+    if (Number.isNaN(nextDate.getTime())) return;
     setSelectedDate(nextDate);
     setCurrentDate(nextDate);
   };
 
   const formatWeekRange = () => {
     const start = new Date(currentDate);
-    start.setDate(currentDate.getDate() - currentDate.getDay() + 1);
+    start.setDate(currentDate.getDate() - currentDate.getDay());
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     const startLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -366,31 +379,32 @@ const PlannerPage = () => {
                 {formatWeekRange()}
               </h2>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-2">
+            <div className="mt-2 grid grid-cols-2 gap-2">
               <label className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs text-slate-600 sm:gap-2 sm:px-4 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                 <CalendarDays className="h-4 w-4 shrink-0 text-slate-500" />
                 <span className="sr-only">Select date</span>
                 <input
                   type="date"
-                  value={selectedDate.toISOString().slice(0, 10)}
+                  value={getLocalDateKey(selectedDate)}
                   onChange={setPlannerDate}
                   className="min-w-0 w-full bg-transparent text-[10px] font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 sm:text-xs dark:text-slate-100"
                 />
               </label>
-              <button
-                type="button"
-                className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 sm:gap-2 sm:px-4 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 motion-reduce:transition-none"
-              >
+              <label className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 sm:gap-2 sm:px-4 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                 <Filter className="h-4 w-4 text-slate-500" />
-                Filter
-              </button>
-              <button
-                type="button"
-                className="inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 sm:gap-2 sm:px-4 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 motion-reduce:transition-none"
-              >
-                <Timer className="h-4 w-4 text-slate-500" />
-                Focus
-              </button>
+                <span className="sr-only">Filter activities</span>
+                <select
+                  aria-label="Filter activities"
+                  value={activityFilter}
+                  onChange={(event) => setActivityFilter(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-200 sm:text-sm"
+                >
+                  <option value="all">All activities</option>
+                  <option value="study">Study sessions</option>
+                  <option value="deadlines">Deadlines</option>
+                  <option value="time_blocks">Protected time</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -405,7 +419,7 @@ const PlannerPage = () => {
               currentDate={currentDate}
               selectedDate={selectedDate}
               setSelectedDate={setSelectedDate}
-              sessions={visibleActivities}
+              sessions={calendarActivities}
               handleDrop={() => {}}
               setSelectedSession={setSelectedSession}
               selectedSession={selectedSession}

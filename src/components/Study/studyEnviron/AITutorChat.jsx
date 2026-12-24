@@ -548,8 +548,8 @@ const AITutorChat = ({
                   setSidebarCollapsed(true);
                   try {
                     localStorage.setItem("hyper-tutor:chat-history-collapsed", "true");
-                  } catch {
-                    // Chat history visibility still works without browser storage.
+                  } catch (error) {
+                    console.warn("Unable to save chat history panel state:", error);
                   }
                 } else {
                   setIsHistoryOpen(false);
@@ -624,8 +624,8 @@ const AITutorChat = ({
                     const next = !collapsed;
                     try {
                       localStorage.setItem("hyper-tutor:chat-history-collapsed", String(next));
-                    } catch {
-                      // Chat history visibility still works without browser storage.
+                    } catch (error) {
+                      console.warn("Unable to save chat history panel state:", error);
                     }
                     return next;
                   })

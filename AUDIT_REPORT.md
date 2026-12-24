@@ -281,6 +281,33 @@ See **Phase 7 — Product improvements** (I-01–I-09) for existence, user value
 
 The study break icon import, feedback submission/error states, explicit disabled downgrade UX, service-worker precache error handling, progress-history error handling, server-authoritative study completion/freeze purchase client paths, anchored timezone reads, and Node-compatible realtime import were updated in this checkout. Focused test updates were added. The migration remains unapplied and could not be checked with `psql`; live runtime was not tested. No database or deployment operation was performed.
 
+## Remediation follow-up (2026-12-23)
+
+The following repository-level remediations were applied after the static audit:
+
+- **B-01:** Imported the missing `X` icon used by the study-break notification.
+- **B-02:** Replaced the nonexistent `ai-chat` invocation with the checked-in `ai-tutor` contract for study sessions and `ai-tutor-chat` for general tutoring. Added request-shape tests. Deployed function availability and live round-trips remain unverified.
+- **B-04:** Routed the logout/dashboard feedback dialog through the existing `submitFeedback` service; success is shown only after the service confirms insertion, and failures are surfaced.
+- **B-05:** Disabled the unsupported downgrade action and explain that it cannot be processed in-app; subscription cancellation remains unimplemented.
+- **B-06:** Replaced the missing `/logo.png` precache entry with `/logo.svg`, versioned the shell cache, and made install-cache failures visible. All eight listed shell assets exist in the production build; a device cold-offline launch remains untested.
+- **Progress:** Progress history query failures now produce an error state instead of silently appearing as empty history.
+- **Auth/accessibility:** Removed Calendar event permissions from normal Google sign-in/sign-up (the dedicated calendar connection still requests them) and connected login labels to their inputs.
+- **Client reliability/quality:** Onboarding lookup failures are surfaced with retry; fixed the Node ESM realtime import, lint failures and hook warnings.
+- **Performance:** Route modules, authenticated layout, not-found route, and AI chat are lazy-loaded; achievement icons use a bounded named-icon map instead of importing the whole icon library. The main entry is now 33.86 kB (12.21 kB gzip); the largest production chunk is 440.68 kB, so Vite's 500 kB warning is cleared.
+- **Dependencies:** Updated compatible frontend dependency versions and both lockfiles; `pnpm audit` and `npm audit` report no known vulnerabilities.
+- **Auth UI:** Sign-in no longer opens fake Terms/Privacy alerts, and signup now uses native form submission/required-field validation with connected field labels. Approved policy documents are still needed before the signup consent can be considered complete.
+- **Planner UI:** Mobile day tabs now select the agenda date instead of opening the add dialog; the date picker uses local date keys, the week label matches the Sunday-first grid, and the calendar filter works. Removed the inert Focus control.
+- **Billing UI:** Disabled paid-plan checkout while the displayed paid prices remain explicitly marked as unconfirmed.
+- **Community UI:** Made Friend Picker actions keyboard-accessible and added visible, retryable friend-load errors and visible chat-creation failures.
+- **Gamification UI:** Added button semantics, Enter/Space activation, and visible keyboard focus for interactive badge cards.
+- **Planner data state:** Planner now surfaces failures from any required session/deadline/protected-time/recurring query and clears stale data rather than rendering an incomplete calendar as authoritative.
+- **Study history:** Detail fetch exceptions no longer leave the screen loading indefinitely; the error has Retry, clickable timeline notes support keyboard use, and history-origin note navigation returns to its history item.
+
+Verification after these changes: `pnpm lint` passed; `pnpm test` passed all 346 tests; `pnpm build` passed without a chunk-size warning; `git diff --check` passed; service-worker syntax and precache paths passed local checks. Browser/device, staging, and production checks remain outstanding.
+
+Latest continuation verification: `pnpm lint` passed; `pnpm test` passed all 347 tests (including the new planner partial-failure test); `pnpm build` passed without a chunk-size warning; `git diff --check` passed.
+
+Still requiring owner/backend/legal or live-environment work: approved Terms and Privacy documents and age/guardian policy; account export/deletion; the planner schema split and other backend findings (B-03, B-08–B-13, R-01); a real downgrade workflow; and browser/device, accessibility, staging and production checks listed above. No legal text or backend behavior was fabricated as part of this frontend remediation.
 
 
 

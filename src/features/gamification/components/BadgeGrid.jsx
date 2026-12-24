@@ -66,9 +66,16 @@ export default function BadgeGrid({
           return (
             <div
               key={badge.id || badge.title}
+              role={onBadgeClick ? "button" : undefined}
+              tabIndex={onBadgeClick ? 0 : undefined}
               onClick={() => onBadgeClick?.(badge)}
+              onKeyDown={(event) => {
+                if (!onBadgeClick || (event.key !== "Enter" && event.key !== " ")) return;
+                event.preventDefault();
+                if (!event.repeat) onBadgeClick(badge);
+              }}
               className={`flex flex-col items-center justify-between rounded-xl border border-current/20 p-2.5 text-center transition ${
-                onBadgeClick ? "cursor-pointer hover:scale-102" : ""
+                onBadgeClick ? "cursor-pointer hover:scale-102 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70" : ""
               } ${isEarned ? "bg-white/80 dark:bg-white/10" : "bg-white/40 dark:bg-slate-800/40 opacity-70"}`}
             >
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-current/15">
@@ -108,9 +115,16 @@ export default function BadgeGrid({
         return (
           <div
             key={badge.id || badge.title}
+            role={onBadgeClick ? "button" : undefined}
+            tabIndex={onBadgeClick ? 0 : undefined}
             onClick={() => onBadgeClick?.(badge)}
+            onKeyDown={(event) => {
+              if (!onBadgeClick || (event.key !== "Enter" && event.key !== " ")) return;
+              event.preventDefault();
+              if (!event.repeat) onBadgeClick(badge);
+            }}
             className={`relative flex flex-col justify-between rounded-3xl border p-4 transition ${
-              onBadgeClick ? "cursor-pointer transform hover:scale-102" : ""
+              onBadgeClick ? "cursor-pointer transform hover:scale-102 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70" : ""
             } ${
               isEarned
                 ? "border-amber-300 bg-gradient-to-b from-amber-50 to-white shadow-xs dark:border-amber-500/40 dark:from-amber-950/20 dark:to-[#14171c]"

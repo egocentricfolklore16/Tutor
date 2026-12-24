@@ -194,57 +194,30 @@ test("gamificationService.checkAndClaimQuests triggers claimCompletedQuests, emi
   }
 });
 
-test("gamificationService.purchaseStreakFreeze validates userId, deducts gems, and updates streak tokens", async () => {
+test("gamificationService.purchaseStreakFreeze delegates the atomic purchase to the server", async () => {
   const noIdRes = await gamificationService.purchaseStreakFreeze(null);
   assert.equal(noIdRes.success, false);
   assert.equal(noIdRes.error, "User ID required");
 
   const originalRpc = (await import("../src/lib/supabase.js")).default.rpc;
-  const originalFrom = (await import("../src/lib/supabase.js")).default.from;
   const supabase = (await import("../src/lib/supabase.js")).default;
-
-  let gemsAwarded = null;
-  let updatedTokens = null;
+  let rpcCall = null;
 
   supabase.rpc = (fn, params) => {
-    if (fn === "award_user_rewards") {
-      gemsAwarded = params.gems_amount;
-      return Promise.resolve({ data: [{ xp_points: 100, gems: 10 }], error: null });
-    }
-    return originalRpc(fn, params);
-  };
-
-  supabase.from = (table) => {
-    if (table === "users_streaks") {
-      return {
-        select: () => ({
-          eq: () => ({
-            maybeSingle: () =>
-              Promise.resolve({
-                data: { freeze_tokens_available: 1 },
-                error: null,
-              }),
-          }),
-        }),
-        update: (payload) => {
-          updatedTokens = payload.freeze_tokens_available;
-          return {
-            eq: () => Promise.resolve({ error: null }),
-          };
-        },
-      };
-    }
-    return originalFrom(table);
+    rpcCall = { fn, params };
+    return Promise.resolve({
+      data: { success: true, gems: 10, freeze_tokens: 2 },
+      error: null,
+    });
   };
 
   try {
     const res = await gamificationService.purchaseStreakFreeze("user_freeze_buyer");
     assert.equal(res.success, true);
     assert.equal(res.error, null);
-    assert.equal(gemsAwarded, -50, "Purchasing freeze token must deduct 50 gems");
-    assert.equal(updatedTokens, 2, "Freeze token count must increment from 1 to 2");
+    assert.equal(rpcCall.fn, "purchase_streak_freeze");
+    assert.equal(rpcCall.params, undefined);
   } finally {
     supabase.rpc = originalRpc;
-    supabase.from = originalFrom;
   }
 });

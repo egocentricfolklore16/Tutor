@@ -4,6 +4,7 @@ import {
   pauseSessionBeacon,
   resumeSession,
   heartbeatSession,
+  trackStudyRewardActivity,
   completeSession,
   deleteSession,
 } from "../lib/sessionService";
@@ -71,12 +72,20 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     resumeSession({ id: session.id }).then(({ error }) => {
       if (error && mounted) {
         console.warn("Could not set session active on mount:", error);
+        return;
       }
+      if (mounted) trackStudyRewardActivity({ id: session.id, isResume: true });
     });
 
     const heartbeatInterval = setInterval(() => {
-      if (sessionIdRef.current && isStudyingRef.current && !isFinishedRef.current) {
+      if (
+        sessionIdRef.current &&
+        isStudyingRef.current &&
+        !isFinishedRef.current &&
+        document.visibilityState === "visible"
+      ) {
         heartbeatSession({ id: sessionIdRef.current });
+        trackStudyRewardActivity({ id: sessionIdRef.current });
       }
     }, 30000);
 
@@ -157,8 +166,6 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
         userId,
         durationSeconds,
         timeline,
-        xp: 50,
-        gems: 5,
       });
 
       setIsCompleting(false);
@@ -198,7 +205,8 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
   const resume = useCallback(async () => {
     setIsStudying(true);
     if (session?.id && !isFinishedRef.current) {
-      await resumeSession({ id: session.id });
+      const { error } = await resumeSession({ id: session.id });
+      if (!error) await trackStudyRewardActivity({ id: session.id, isResume: true });
     }
   }, [session?.id]);
 

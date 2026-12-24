@@ -546,7 +546,11 @@ const AITutorChat = ({
               onClose={() => {
                 if (mode === "fullpage") {
                   setSidebarCollapsed(true);
-                  try { localStorage.setItem("hyper-tutor:chat-history-collapsed", "true"); } catch (_error) {}
+                  try {
+                    localStorage.setItem("hyper-tutor:chat-history-collapsed", "true");
+                  } catch {
+                    // Chat history visibility still works without browser storage.
+                  }
                 } else {
                   setIsHistoryOpen(false);
                 }
@@ -618,7 +622,11 @@ const AITutorChat = ({
               onClick={() => mode === "fullpage"
                 ? setSidebarCollapsed((collapsed) => {
                     const next = !collapsed;
-                    try { localStorage.setItem("hyper-tutor:chat-history-collapsed", String(next)); } catch (_error) {}
+                    try {
+                      localStorage.setItem("hyper-tutor:chat-history-collapsed", String(next));
+                    } catch {
+                      // Chat history visibility still works without browser storage.
+                    }
                     return next;
                   })
                 : setIsHistoryOpen((open) => !open)}

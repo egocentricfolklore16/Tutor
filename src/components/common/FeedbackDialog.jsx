@@ -1,37 +1,51 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ResponsiveSheet from "./ResponsiveSheet";
+import supabase from "../../lib/supabase";
+import { FEEDBACK_TYPES, submitFeedback as sendFeedback } from "../../lib/feedback";
 
 function FeedbackDialog({ open, onClose, onLogout }) {
   const [reason, setReason] = useState("Taking a break");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  const submitFeedback = (event) => {
-    event.preventDefault();
-    const feedback = { reason, message: message.trim(), createdAt: new Date().toISOString() };
-    let existing = [];
-    const KEY = "hyper-tutor-feedback";
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          existing = parsed;
-        } else {
-          console.error(`Invalid feedback history shape in localStorage key '${KEY}'. Clearing key.`);
-          localStorage.removeItem(KEY);
-        }
-      }
-    } catch (err) {
-      console.error(`Error parsing JSON from localStorage key '${KEY}':`, err);
-      try {
-        localStorage.removeItem(KEY);
-      } catch {
-        // ignore
-      }
+  useEffect(() => {
+    if (open) {
+      setSubmitted(false);
+      setError("");
     }
-    localStorage.setItem(KEY, JSON.stringify([feedback, ...existing].slice(0, 25)));
-    setSubmitted(true);
+  }, [open]);
+
+  const submitFeedback = async (event) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setError("");
+
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+
+      const result = await sendFeedback({
+        user_id: user?.id || null,
+        type: FEEDBACK_TYPES.GENERAL,
+        category: reason,
+        message: message.trim(),
+      });
+
+      if (!result.success) {
+        setError(result.error || "Couldn't send your feedback. Please try again.");
+        return;
+      }
+
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Feedback submission failed:", err);
+      setError("Couldn't send your feedback. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -107,11 +121,14 @@ function FeedbackDialog({ open, onClose, onLogout }) {
             />
           </label>
 
+          {error && <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">{error}</p>}
+
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+            disabled={isSubmitting}
+            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Send feedback
+            {isSubmitting ? "Sending..." : "Send feedback"}
           </button>
         </form>
       )}

@@ -1,5 +1,4 @@
 import supabase from "./supabase.js";
-import { getUserTimeZone } from "./streaks.js";
 import { syncAndCheckAchievements } from "./achievementSync.js";
 
 /**
@@ -153,7 +152,26 @@ export const heartbeatSession = async ({ id }) => {
   }
 };
 
-export const completeSession = async ({ id, userId, durationSeconds = 0, timeline = [], xp = 50, gems = 5 }) => {
+export const trackStudyRewardActivity = async ({ id, isResume = false }) => {
+  if (!id) return { error: new Error("Missing session ID") };
+
+  try {
+    const { data, error } = await supabase.rpc("track_study_reward_activity", {
+      p_session_id: id,
+      p_is_resume: isResume,
+    });
+    if (error) {
+      console.error("Study reward activity tracking RPC error:", error);
+      return { error };
+    }
+    return { data, error: null };
+  } catch (err) {
+    console.error("Unexpected error tracking study reward activity:", err);
+    return { error: err };
+  }
+};
+
+export const completeSession = async ({ id, userId, timeline = [] }) => {
   if (!id) return { error: new Error("Missing session ID") };
 
   try {
@@ -165,13 +183,11 @@ export const completeSession = async ({ id, userId, durationSeconds = 0, timelin
 
     if (!activeUserId) return { error: new Error("User not authenticated") };
 
-    const { data, error } = await supabase.rpc("complete_study_session", {
+    await trackStudyRewardActivity({ id });
+
+    const { data, error } = await supabase.rpc("complete_study_session_v2", {
       p_session_id: id,
-      p_xp: xp,
-      p_gems: gems,
       p_timeline: timeline,
-      p_user_timezone: getUserTimeZone(),
-      p_cutoff_hour: 3,
     });
 
     if (error) {
@@ -180,6 +196,8 @@ export const completeSession = async ({ id, userId, durationSeconds = 0, timelin
     }
 
     const result = Array.isArray(data) ? data[0] : data;
+    const xpEarned = Number(result?.xp_earned) || 0;
+    const gemsEarned = Number(result?.gems_earned) || 0;
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(
@@ -187,14 +205,22 @@ export const completeSession = async ({ id, userId, durationSeconds = 0, timelin
           detail: {
             id: result?.history_id,
             session_id: id,
-            duration_minutes: Math.round(durationSeconds / 60),
+            duration_minutes: Number(result?.duration_minutes) || 0,
             completed_at: new Date().toISOString(),
             status: "completed",
-            xp_earned: xp,
+            xp_earned: xpEarned,
             timeline,
           },
         })
       );
+      if (xpEarned > 0 || gemsEarned > 0) {
+        window.dispatchEvent(
+          new CustomEvent("hyper-tutor-rewards-updated", {
+            detail: { xp: xpEarned, gems: gemsEarned },
+          })
+        );
+      }
+      window.dispatchEvent(new Event("hyper-tutor-streak-updated"));
     }
 
     // Trigger achievement sync after session completion

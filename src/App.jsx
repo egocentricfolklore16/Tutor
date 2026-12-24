@@ -52,7 +52,11 @@ async function checkOnboardingCompletion(userId) {
       const { data: profile, error } = await Promise.race([request, timeout]);
       if (error) throw error;
       const completed = Boolean(profile?.onboarding_completed);
-      try { localStorage.setItem(cacheKey, completed ? "true" : "false"); } catch (_error) {}
+      try {
+        localStorage.setItem(cacheKey, completed ? "true" : "false");
+      } catch {
+        // The onboarding cache is optional when browser storage is unavailable.
+      }
       return completed;
     } catch (_error) {
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
@@ -62,7 +66,9 @@ async function checkOnboardingCompletion(userId) {
     const cached = localStorage.getItem(cacheKey);
     if (cached === "true") return true;
     if (cached === "false") return false;
-  } catch (_error) {}
+  } catch {
+    // The onboarding cache is optional when browser storage is unavailable.
+  }
   return false;
 }
 
@@ -71,7 +77,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [onboardingLoading, setOnboardingLoading] = useState(false);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
-  const [onboardingError, setOnboardingError] = useState("");
+  const [, setOnboardingError] = useState("");
 
   const sessionRef = useRef(session);
   useEffect(() => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import supabase from "../supabase";
+import supabase from "../supabase.js";
 
 const entries = new Map();
 const statusSubscribers = new Set();

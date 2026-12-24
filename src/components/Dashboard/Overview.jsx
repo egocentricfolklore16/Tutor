@@ -17,7 +17,6 @@ import { useGamification, QuestList } from "../../features/gamification";
 import PageContainer from "../common/PageContainer";
 import supabase from "../../lib/supabase";
 import FeedbackDialog from "../common/FeedbackDialog";
-import { getDailyGoalMinutes } from "../../lib/weeklyHours";
 
 // Typing Animation Component
 const TypingText = ({ text, typingSpeed = 75, showCursor = true }) => {
@@ -68,7 +67,6 @@ function Overview() {
   const { currentStreak, longestStreak, todayCompleted, freezeTokens, weekDays, loading: streakLoading, error: streakError, refreshStreak } = streak;
   const [userName, setUserName] = useState("");
   const [user, setUser] = useState(null);
-  const [todayMinutes, setTodayMinutes] = useState(0);
   const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
   const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -76,27 +74,14 @@ function Overview() {
   const hour = new Date().getHours();
   const timeOfDay = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
 
-  const targetMinutes = getDailyGoalMinutes(profile);
-
   useEffect(() => {
-    const getUserAndMinutes = async () => {
+    const getUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         setUser(user);
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const { data: tracking } = await supabase
-          .from("daily_session_tracking")
-          .select("total_duration_seconds")
-          .eq("user_id", user.id)
-          .eq("activity_date", todayStr)
-          .maybeSingle();
-
-        if (tracking?.total_duration_seconds) {
-          setTodayMinutes(Math.round(tracking.total_duration_seconds / 60));
-        }
       }
     };
-    getUserAndMinutes();
+    getUser();
   }, []);
 
   useEffect(() => {
@@ -156,9 +141,9 @@ function Overview() {
           </div>
         </section>
 
-        {/* Daily goals and quests are the first dashboard module after the hero. */}
+        {/* Challenges are the first dashboard module after the hero. */}
         <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
-          <QuestList currentMinutes={todayMinutes} targetMinutes={targetMinutes} />
+          <QuestList />
         </div>
 
         <div className="min-w-0 xl:col-span-2 2xl:col-span-12">

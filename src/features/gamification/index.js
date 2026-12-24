@@ -10,7 +10,6 @@ export { RoadmapNode } from "./components/RoadmapNode.jsx";
 export { RoadmapPath } from "./components/RoadmapPath.jsx";
 export { NodeDetailSheet } from "./components/NodeDetailSheet.jsx";
 export { CelebrationLayer } from "./components/CelebrationLayer.jsx";
-export { DailyGoalRing } from "./components/DailyGoalRing.jsx";
 export { GemWallet } from "./components/GemWallet.jsx";
 export { LevelProgress } from "./components/LevelProgress.jsx";
 export { QuestList } from "./components/QuestList.jsx";

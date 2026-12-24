@@ -18,7 +18,6 @@ import {
 import { Link } from "react-router-dom";
 import { toDate, toTime } from "../../../lib/dates";
 import { useProfile } from "../../../app/ProfileContext.jsx";
-import { DailyGoalRing } from "./DailyGoalRing.jsx";
 import { useGamification } from "../hooks/useGamification.js";
 import { gamificationService } from "../services/gamificationService.js";
 
@@ -128,7 +127,7 @@ function ChallengeSkeleton() {
   );
 }
 
-export function QuestList({ currentMinutes = 0, targetMinutes = 30 }) {
+export function QuestList() {
   const { refreshProfile } = useProfile();
   const { xp } = useGamification();
   const [questData, setQuestData] = useState(null);
@@ -209,35 +208,13 @@ export function QuestList({ currentMinutes = 0, targetMinutes = 30 }) {
     .filter((quest) => quest.kind === "daily")
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   const weeklyQuest = questsList.find((quest) => quest.kind === "weekly");
-  const dailyResetLabel = formatResetTime(questData?.daily_resets_at);
   const weeklyResetLabel = formatResetTime(questData?.weekly_resets_at);
   const levelXp = Math.max(0, Number(xp.xpInCurrentLevel) || 0);
   const levelTarget = Math.max(0, Number(xp.xpForNextLevel) || 0);
   const levelPercent = getProgressPercent(levelXp, levelTarget, false);
 
   return (
-    <section className="space-y-4 pb-6 sm:space-y-5 sm:pb-8" aria-labelledby="daily-quests-heading">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-center gap-2">
-          <Sparkles className="h-5 w-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-          <div className="min-w-0">
-            <h2 id="daily-quests-heading" className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Daily quests &amp; challenges
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300">Small wins earn XP and gems</p>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-              <Clock className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              <span>{dailyResetLabel}</span>
-              <span aria-hidden="true" className="mx-0.5 text-slate-400 dark:text-slate-500">·</span>
-              <span>{dailyQuests.filter((quest) => quest.completed).length}/{dailyQuests.length} done</span>
-            </div>
-          </div>
-        </div>
-        <div className="w-full md:max-w-[350px]">
-          <DailyGoalRing currentMinutes={currentMinutes} targetMinutes={targetMinutes} />
-        </div>
-      </div>
-
+    <section className="space-y-4 pb-6 sm:space-y-5 sm:pb-8" aria-label="Weekly challenge and study challenges">
       {isLoading && !questData ? (
         <ChallengeSkeleton />
       ) : error ? (

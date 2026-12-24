@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -24,12 +24,16 @@ function StudyHistoryDetail() {
       .toLowerCase()
       .replace(/\b\w/g, (character) => character.toUpperCase());
 
-  useEffect(() => {
-    if (!historyId) return;
+  const fetchHistoryDetail = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+    setHistoryItem(null);
 
-    const fetchHistoryDetail = async () => {
-      setIsLoading(true);
-      setError("");
+    try {
+      if (!historyId) {
+        setError("History item not found.");
+        return;
+      }
 
       const { data, error: fetchError } = await supabase
         .from("study_history")
@@ -37,17 +41,19 @@ function StudyHistoryDetail() {
         .eq("id", historyId)
         .single();
 
-      if (fetchError) {
-        console.error("Fetch history detail error:", fetchError);
-        setError("Unable to load history entry.");
-      } else {
-        setHistoryItem(data);
-      }
+      if (fetchError) throw fetchError;
+      setHistoryItem(data);
+    } catch (fetchError) {
+      console.error("Fetch history detail error:", fetchError);
+      setError("Unable to load history entry.");
+    } finally {
       setIsLoading(false);
-    };
-
-    fetchHistoryDetail();
+    }
   }, [historyId]);
+
+  useEffect(() => {
+    fetchHistoryDetail();
+  }, [fetchHistoryDetail]);
 
   if (isLoading) {
     return <LoadingCompanion message="Loading session history..." />;
@@ -58,11 +64,21 @@ function StudyHistoryDetail() {
       <div className="p-6 text-center">
         <p className="text-red-600 mb-4">{error || "History item not found."}</p>
         <button
+          type="button"
           onClick={() => navigate("/courses")}
           className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Study
         </button>
+        {error && (
+          <button
+            type="button"
+            onClick={fetchHistoryDetail}
+            className="ml-2 inline-flex items-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -86,7 +102,9 @@ function StudyHistoryDetail() {
 
   const handleEventClick = (event) => {
     if (event.type === "note" && event.refId) {
-      navigate(`/courses/${historyItem.id}/notes/${event.refId}`);
+      navigate(`/courses/${historyItem.id}/notes/${event.refId}`, {
+        state: { returnTo: `/courses/history/${historyItem.id}` },
+      });
     }
   };
 
@@ -173,8 +191,16 @@ function StudyHistoryDetail() {
                 <div
                   key={event.id || index}
                   onClick={() => isClickable && handleEventClick(event)}
+                  onKeyDown={(keyboardEvent) => {
+                    if (!isClickable || keyboardEvent.target !== keyboardEvent.currentTarget) return;
+                    if (keyboardEvent.key !== "Enter" && keyboardEvent.key !== " ") return;
+                    keyboardEvent.preventDefault();
+                    handleEventClick(event);
+                  }}
+                  role={isClickable ? "link" : undefined}
+                  tabIndex={isClickable ? 0 : undefined}
                   className={`relative flex items-start gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#18211f] p-4 pl-12 shadow-sm transition ${
-                    isClickable ? "cursor-pointer hover:border-emerald-400" : ""
+                    isClickable ? "cursor-pointer hover:border-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" : ""
                   }`}
                 >
                   <span className="absolute left-3 top-4 flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 ring-4 ring-white dark:ring-[#18211f]">

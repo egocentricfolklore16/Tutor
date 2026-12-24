@@ -123,11 +123,12 @@ const SignupPage = () => {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (loading) return;
     setFormError("");
 
-    if (!formData.userName || !formData.email || !formData.password) {
+    if (!formData.userName.trim() || !formData.email.trim() || !formData.password) {
       setFormError("Please fill in all required fields.");
       setTimeout(() => errorRef.current?.focus(), 50);
       return;
@@ -303,15 +304,16 @@ const SignupPage = () => {
 
           {/* Form */}
           <div className="auth-form-content rounded-xl p-0">
-            <div className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-4">
               {/* Full Name */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="signup-name" className="block text-sm font-medium text-gray-300 mb-2">
                   Full Name *
                 </label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
+                    id="signup-name"
                     type="text"
                     name="userName"
                     value={formData.userName}
@@ -325,12 +327,13 @@ const SignupPage = () => {
 
               {/* Email */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="signup-email" className="block text-sm font-medium text-gray-300 mb-2">
                   Email Address *
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
+                    id="signup-email"
                     ref={emailInputRef}
                     type="email"
                     name="email"
@@ -345,12 +348,13 @@ const SignupPage = () => {
 
               {/* Password */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="signup-password" className="block text-sm font-medium text-gray-300 mb-2">
                   Password *
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
+                    id="signup-password"
                     type={showPassword ? "text" : "password"}
                     name="password"
                     value={formData.password}
@@ -387,12 +391,13 @@ const SignupPage = () => {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="signup-confirm-password" className="block text-sm font-medium text-gray-300 mb-2">
                   Confirm Password *
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
+                    id="signup-confirm-password"
                     type={showConfirmPassword ? "text" : "password"}
                     name="confirmPassword"
                     value={formData.confirmPassword}
@@ -439,41 +444,40 @@ const SignupPage = () => {
 
               {/* Submit */}
               <button
-                type="button"
+                type="submit"
                 disabled={loading}
-                onClick={handleSubmit}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? "Creating Account..." : "Create Account"}
               </button>
+            </form>
 
-              {/* Divider */}
-              <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-emerald-800/30"></div>
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-[#1a2f1a] text-gray-400">Or sign up with</span>
-                </div>
+            {/* Divider */}
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-emerald-800/30"></div>
               </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="px-2 bg-[#1a2f1a] text-gray-400">Or sign up with</span>
+              </div>
+            </div>
 
-              {/* Social Signup */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleSocialSignup("Google")}
-                  className="flex items-center justify-center px-4 py-2 border border-emerald-800/30 rounded-lg text-gray-300 hover:bg-[#0f1f0f] transition-colors"
-                >
-                  Google
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSocialSignup("Facebook")}
-                  className="flex items-center justify-center px-4 py-2 border border-emerald-800/30 rounded-lg text-gray-300 hover:bg-[#0f1f0f] transition-colors"
-                >
-                  Facebook
-                </button>
-              </div>
+            {/* Social Signup */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => handleSocialSignup("Google")}
+                className="flex items-center justify-center px-4 py-2 border border-emerald-800/30 rounded-lg text-gray-300 hover:bg-[#0f1f0f] transition-colors"
+              >
+                Google
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSocialSignup("Facebook")}
+                className="flex items-center justify-center px-4 py-2 border border-emerald-800/30 rounded-lg text-gray-300 hover:bg-[#0f1f0f] transition-colors"
+              >
+                Facebook
+              </button>
             </div>
 
             {/* Login link */}

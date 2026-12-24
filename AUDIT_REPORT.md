@@ -288,10 +288,19 @@ The following repository-level remediations were applied after the static audit:
 - **Progress:** Progress history query failures now produce an error state instead of silently appearing as empty history.
 - **Auth/accessibility:** Removed Calendar event permissions from normal Google sign-in/sign-up (the dedicated calendar connection still requests them) and connected login labels to their inputs.
 - **Client reliability/quality:** Onboarding lookup failures are surfaced with retry; fixed the Node ESM realtime import, lint failures and hook warnings.
-- **Performance:** Route modules and the AI chat are lazy-loaded; vendor chunks are separated. The main entry is down from about 2.92 MB to 795.83 kB (222.30 kB gzip). Vite still reports the shared entry chunk above its 500 kB warning threshold.
+- **Performance:** Route modules, authenticated layout, not-found route, and AI chat are lazy-loaded; achievement icons use a bounded named-icon map instead of importing the whole icon library. The main entry is now 33.86 kB (12.21 kB gzip); the largest production chunk is 440.68 kB, so Vite's 500 kB warning is cleared.
 - **Dependencies:** Updated compatible frontend dependency versions and both lockfiles; `pnpm audit` and `npm audit` report no known vulnerabilities.
+- **Auth UI:** Sign-in no longer opens fake Terms/Privacy alerts, and signup now uses native form submission/required-field validation with connected field labels. Approved policy documents are still needed before the signup consent can be considered complete.
+- **Planner UI:** Mobile day tabs now select the agenda date instead of opening the add dialog; the date picker uses local date keys, the week label matches the Sunday-first grid, and the calendar filter works. Removed the inert Focus control.
+- **Billing UI:** Disabled paid-plan checkout while the displayed paid prices remain explicitly marked as unconfirmed.
+- **Community UI:** Made Friend Picker actions keyboard-accessible and added visible, retryable friend-load errors and visible chat-creation failures.
+- **Gamification UI:** Added button semantics, Enter/Space activation, and visible keyboard focus for interactive badge cards.
+- **Planner data state:** Planner now surfaces failures from any required session/deadline/protected-time/recurring query and clears stale data rather than rendering an incomplete calendar as authoritative.
+- **Study history:** Detail fetch exceptions no longer leave the screen loading indefinitely; the error has Retry, clickable timeline notes support keyboard use, and history-origin note navigation returns to its history item.
 
-Verification after these changes: `pnpm lint` passed; `pnpm test` passed all 346 tests; `pnpm build` passed; service-worker syntax and precache paths passed local checks.
+Verification after these changes: `pnpm lint` passed; `pnpm test` passed all 346 tests; `pnpm build` passed without a chunk-size warning; `git diff --check` passed; service-worker syntax and precache paths passed local checks. Browser/device, staging, and production checks remain outstanding.
+
+Latest continuation verification: `pnpm lint` passed; `pnpm test` passed all 347 tests (including the new planner partial-failure test); `pnpm build` passed without a chunk-size warning; `git diff --check` passed.
 
 Still requiring owner/backend/legal or live-environment work: approved Terms and Privacy documents and age/guardian policy; account export/deletion; the planner schema split and other backend findings (B-03, B-08–B-13, R-01); a real downgrade workflow; and browser/device, accessibility, staging and production checks listed above. No legal text or backend behavior was fabricated as part of this frontend remediation.
 

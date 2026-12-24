@@ -130,7 +130,7 @@ export default function Billing({ user }) {
         {plans.map((plan) => {
           const isCurrent = currentPlanId === plan.id;
           const isFreePlan = plan.id === "free";
-          const isPaidPlan = plan.id === "pro" || plan.id === "elite";
+          const isPaidPlan = !isFreePlan;
           const features = Array.isArray(plan.features) ? plan.features : [];
 
           return (
@@ -185,7 +185,7 @@ export default function Billing({ user }) {
                   >
                     Current Plan
                   </button>
-                ) : isFreePlan && (currentPlanId === "pro" || currentPlanId === "elite") ? (
+                ) : isFreePlan && currentPlanId !== "free" ? (
                   <>
                     <button
                       type="button"
@@ -197,6 +197,20 @@ export default function Billing({ user }) {
                     </button>
                     <p id="downgrade-unavailable" className="mt-2 text-xs leading-5 text-slate-500">
                       Downgrade requests cannot be processed in the app yet.
+                    </p>
+                  </>
+                ) : isPaidPlan ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled
+                      aria-describedby={`paid-plan-unavailable-${plan.id}`}
+                      className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-500"
+                    >
+                      Checkout unavailable
+                    </button>
+                    <p id={`paid-plan-unavailable-${plan.id}`} className="mt-2 text-xs leading-5 text-slate-500">
+                      Paid-plan pricing is still being confirmed, so checkout is disabled.
                     </p>
                   </>
                 ) : (

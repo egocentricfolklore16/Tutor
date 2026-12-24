@@ -8,14 +8,22 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [startingChatId, setStartingChatId] = useState(null);
+  const [friendsError, setFriendsError] = useState("");
+  const [chatError, setChatError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!isOpen || !currentUserId) return;
+    if (!isOpen) return;
 
     let mounted = true;
     const fetchFriends = async () => {
       setLoading(true);
+      setFriendsError("");
       try {
+        if (!currentUserId) {
+          throw new Error("Sign in to view your friends.");
+        }
+
         const { data: rows, error } = await supabase
           .from("friendships")
           .select("*")
@@ -34,16 +42,20 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
               const { data, error: pErr } = await supabase.rpc("get_public_profile", {
                 p_user_id: uid,
               });
-              if (pErr) return null;
+              if (pErr) throw pErr;
               return { user_id: uid, ...data };
             })
           );
-          if (mounted) setFriends(profsList.filter(Boolean));
+          if (mounted) setFriends(profsList);
         } else {
           if (mounted) setFriends([]);
         }
       } catch (err) {
         console.error("Error fetching friends for picker:", err);
+        if (mounted) {
+          setFriends([]);
+          setFriendsError("Unable to load your friends. Please try again.");
+        }
       } finally {
         if (mounted) setLoading(false);
       }
@@ -53,9 +65,10 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
     return () => {
       mounted = false;
     };
-  }, [isOpen, currentUserId]);
+  }, [isOpen, currentUserId, reloadKey]);
 
   const handleStartChat = async (friendUserId) => {
+    setChatError("");
     setStartingChatId(friendUserId);
     try {
       const { data: convId, error } = await supabase.rpc(
@@ -70,6 +83,7 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
       }
     } catch (err) {
       console.error("Error starting direct conversation:", err);
+      setChatError("Unable to start this chat. Please try again.");
     } finally {
       setStartingChatId(null);
     }
@@ -105,6 +119,7 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search friends"
               placeholder="Search friends..."
               className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-xs text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#18211f] dark:text-white"
             />
@@ -113,7 +128,25 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
 
         {/* Friends List */}
         <div className="space-y-2">
-          {loading ? (
+          {chatError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+              {chatError}
+            </p>
+          )}
+          {friendsError ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center dark:border-rose-900 dark:bg-rose-950/40">
+              <p role="alert" className="text-xs leading-5 text-rose-700 dark:text-rose-200">
+                {friendsError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-xs font-semibold text-rose-700 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-rose-200"
+              >
+                Try again
+              </button>
+            </div>
+          ) : loading ? (
             <div className="flex min-h-[200px] flex-col items-center justify-center">
               <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
               <p className="mt-2 text-xs text-slate-500">Loading friends...</p>
@@ -127,12 +160,15 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
               const isStarting = startingChatId === friend.user_id;
 
               return (
-                <div
+                <button
                   key={friend.user_id}
-                  onClick={() => !isStarting && handleStartChat(friend.user_id)}
-                  className="flex cursor-pointer items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3 transition hover:border-emerald-500 dark:border-slate-800/80 dark:bg-[#18211f] dark:hover:border-emerald-600"
+                  type="button"
+                  onClick={() => handleStartChat(friend.user_id)}
+                  disabled={Boolean(startingChatId)}
+                  aria-busy={isStarting}
+                  className="flex min-h-16 w-full items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3 text-left transition hover:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:cursor-wait disabled:opacity-60 dark:border-slate-800/80 dark:bg-[#18211f] dark:hover:border-emerald-600"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex min-w-0 items-center gap-3">
                     {friend.user_img ? (
                       <img
                         src={friend.user_img}
@@ -140,31 +176,27 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
                         className="h-10 w-10 rounded-full object-cover shrink-0"
                       />
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
                         {(friend.full_name || friend.username || "U").charAt(0).toUpperCase()}
-                      </div>
+                      </span>
                     )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
                         {friend.full_name || friend.username}
-                      </p>
-                      <p className="text-xs text-slate-500">@{friend.username}</p>
-                    </div>
-                  </div>
+                      </span>
+                      <span className="block text-xs text-slate-500">@{friend.username}</span>
+                    </span>
+                  </span>
 
-                  <button
-                    type="button"
-                    disabled={isStarting}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
-                  >
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs">
                     {isStarting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <MessageSquare className="h-3.5 w-3.5" />
                     )}
                     <span>Chat</span>
-                  </button>
-                </div>
+                  </span>
+                </button>
               );
             })
           )}

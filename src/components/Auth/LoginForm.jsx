@@ -211,7 +211,9 @@ const LoginPage = () => {
           </div>
           <label className="flex items-center gap-2 text-sm text-slate-500"><input type="checkbox" name="rememberMe" checked={formData.rememberMe} onChange={handleInputChange} className="h-4 w-4 rounded border-slate-300 accent-emerald-600" />Remember me</label>
           <button type="submit" disabled={loading} className="w-full rounded-xl bg-emerald-600 px-4 py-3.5 text-sm font-black text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed">{loading ? "Signing in..." : "Continue"}</button>
-          <p className="text-center text-xs leading-5 text-slate-400">By continuing you agree to <button type="button" className="font-semibold text-slate-600" onClick={() => alert("Terms of Service to be implemented!")}>Terms</button> and <button type="button" className="font-semibold text-slate-600" onClick={() => alert("Privacy Policy to be implemented!")}>Privacy Policy</button></p>
+          <p className="text-center text-xs leading-5 text-slate-400">
+            Terms of Service and Privacy Policy are not available in this app yet.
+          </p>
           <p className="pt-3 text-center text-sm text-slate-500">Don&apos;t have an account? <button type="button" onClick={handleClick} className="font-bold text-emerald-700 hover:text-emerald-800">Create Account</button></p>
         </form>
     </div>

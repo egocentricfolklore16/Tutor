@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import AuthLayout from "./components/Auth/AuthLayout.jsx";
-import Layout from "./app/Layout.jsx";
-import NotFound from "./components/common/NotFound.jsx";
 import supabase from "./lib/supabase.js";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
@@ -12,6 +10,8 @@ import ScrollToTop from "./components/common/ScrollToTop.jsx";
 import { disablePush } from "./lib/push.js";
 
 const Community = lazy(() => import("./components/Community/community.jsx"));
+const Layout = lazy(() => import("./app/Layout.jsx"));
+const NotFound = lazy(() => import("./components/common/NotFound.jsx"));
 const SignupPage = lazy(() => import("./components/Auth/SignupForm.jsx"));
 const Overview = lazy(() => import("./components/Dashboard/Overview.jsx"));
 const Study = lazy(() => import("./components/Study/StudyHome.jsx"));

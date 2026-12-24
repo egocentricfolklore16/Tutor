@@ -46,6 +46,9 @@ export const getLocalDateKey = (v) => {
   return '';
 };
 
+export const getFailedPlannerQueries = (queries) =>
+  queries.filter(({ error }) => error).map(({ label }) => label);
+
 const AMPM_REGEX = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i;
 const HHMM_REGEX = /^(\d{1,2}):(\d{2})/;
 

@@ -11,7 +11,7 @@ import NotificationPromptCard from "../components/Notifications/NotificationProm
 import BottomNavBar from "../components/common/BottomNavBar";
 import LegalLinks from "../components/Legal/LegalLinks";
 import { ProfileProvider, useProfile } from "./ProfileContext";
-import { AITutorProvider } from "./AITutorContext";
+import { AITutorProvider, useAITutor } from "./AITutorContext";
 import { GuideProvider } from "../features/guide/GuideProvider";
 import "../features/guide/lumo-guide.css";
 
@@ -23,8 +23,41 @@ function GlobalStudyCompanion() {
   return <StudyCompanion topic={profile?.current_topic || "your studies"} />;
 }
 
-function Layout({ session, needsOnboarding }) {
+function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
   const navigate = useNavigate();
+  const { isOpen } = useAITutor();
+
+  return (
+    <div
+      data-lumo-floating-controls
+      className={`fixed bottom-20 left-4 right-4 ${
+        isStudyRoomOpen ? "z-[1100]" : "z-[40]"
+      } ${isOpen ? "hidden" : "flex"} flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none md:bottom-6 md:left-auto md:right-6 md:w-[380px] md:px-0`}
+    >
+      <GlobalAITutorFab session={session} isStudyRoomOpen={isStudyRoomOpen} />
+      {!isCoursesHome && (
+        <button
+          type="button"
+          onClick={() => navigate("/courses", { state: { openCreateSession: true } })}
+          data-guide="new-session"
+          aria-hidden={isStudyRoomOpen}
+          tabIndex={isStudyRoomOpen ? -1 : undefined}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none ${
+            isStudyRoomOpen ? "invisible pointer-events-none" : ""
+          }`}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New Course
+        </button>
+      )}
+      <div className={isStudyRoomOpen ? "invisible pointer-events-none" : ""} aria-hidden={isStudyRoomOpen}>
+        <InstallPrompt userId={user?.id} />
+      </div>
+    </div>
+  );
+}
+
+function Layout({ session, needsOnboarding }) {
   const [isOpen, setIsOpen] = useState(true);
   const [isDesktop, setIsDesktop] = useState(() => {
     if (typeof window === "undefined") return true;
@@ -78,35 +111,6 @@ function Layout({ session, needsOnboarding }) {
 
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;
 
-  const floatingControls = (
-    <div
-      data-lumo-floating-controls
-      className={`fixed bottom-20 left-4 right-4 ${
-        isStudyRoomOpen ? "z-[1100]" : "z-[40]"
-      } flex flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none md:bottom-6 md:left-auto md:right-6 md:w-[380px] md:px-0`}
-    >
-      <GlobalAITutorFab session={session} isStudyRoomOpen={isStudyRoomOpen} />
-      {!isCoursesHome && (
-        <button
-          type="button"
-          onClick={() => navigate("/courses", { state: { openCreateSession: true } })}
-          data-guide="new-session"
-          aria-hidden={isStudyRoomOpen}
-          tabIndex={isStudyRoomOpen ? -1 : undefined}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none ${
-            isStudyRoomOpen ? "invisible pointer-events-none" : ""
-          }`}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New Course
-        </button>
-      )}
-      <div className={isStudyRoomOpen ? "invisible pointer-events-none" : ""} aria-hidden={isStudyRoomOpen}>
-        <InstallPrompt userId={user?.id} />
-      </div>
-    </div>
-  );
-
   return (
     <ProfileProvider user={user}>
       <AITutorProvider session={session}>
@@ -153,7 +157,24 @@ function Layout({ session, needsOnboarding }) {
         {/* Mobile Navigation Tab Bar */}
         <BottomNavBar />
 
-        {isStudyRoomOpen ? createPortal(floatingControls, document.body) : floatingControls}
+        {isStudyRoomOpen
+          ? createPortal(
+              <FloatingControls
+                session={session}
+                isStudyRoomOpen={isStudyRoomOpen}
+                isCoursesHome={isCoursesHome}
+                user={user}
+              />,
+              document.body
+            )
+          : (
+              <FloatingControls
+                session={session}
+                isStudyRoomOpen={isStudyRoomOpen}
+                isCoursesHome={isCoursesHome}
+                user={user}
+              />
+            )}
         <Suspense fallback={null}>
           {!isStudyRoomOpen && (
             <>

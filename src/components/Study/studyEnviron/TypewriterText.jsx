@@ -3,7 +3,10 @@ import ReactMarkdown from "react-markdown";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
-import { sanitizePartialMarkdown } from "../../../lib/sanitizePartialMarkdown.js";
+import {
+  normalizeMathDelimiters,
+  sanitizePartialMarkdown,
+} from "../../../lib/sanitizePartialMarkdown.js";
 
 const TypewriterText = ({
   text = "",
@@ -103,7 +106,10 @@ const TypewriterText = ({
   }, [fullText, startFullyRendered]);
 
   const rawPartial = fullText.slice(0, displayedLength);
-  const sanitizedMarkdown = isTyping ? sanitizePartialMarkdown(rawPartial) : fullText;
+  const normalizedMarkdown = normalizeMathDelimiters(isTyping ? rawPartial : fullText);
+  const sanitizedMarkdown = isTyping
+    ? sanitizePartialMarkdown(normalizedMarkdown)
+    : normalizedMarkdown;
 
   return (
     <div

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import LumoAvatar from "./LumoAvatar";
@@ -28,6 +28,20 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
   const { profile } = useProfile();
   const lumoState = isTyping ? "thinking" : messages.length > 0 ? "replied" : "thinking";
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousDocumentOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousDocumentOverflow;
+    };
+  }, [isOpen]);
+
   const pathLower = location.pathname.toLowerCase();
   const isThreadPage = pathLower.includes("/chat/") && pathLower.split("/chat/")[1]?.trim().length > 0;
   const chatLayer = isStudyRoomOpen ? "z-[1100]" : "z-[60]";
@@ -48,7 +62,7 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
 
   return (
     <>
-      <div className={`${mode === "fullpage" ? "hidden" : "flex"} w-full justify-end`}>
+      <div className={`${mode === "fullpage" || isOpen ? "hidden" : "flex"} w-full justify-end`}>
         <button
           type="button"
           onClick={handleToggle}
@@ -77,10 +91,10 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
           aria-label={mode === "closed" ? undefined : "Lumo AI tutor"}
           className={
             mode === "closed"
-              ? `fixed inset-0 md:left-auto md:right-0 md:w-[380px] ${chatLayer} pointer-events-none translate-x-full opacity-0 transition-all duration-200 ease-in-out motion-reduce:transition-none`
+              ? `fixed inset-0 md:left-auto md:right-0 md:top-16 md:w-[420px] ${chatLayer} pointer-events-none translate-x-full opacity-0 transition-all duration-200 ease-in-out motion-reduce:transition-none`
               : mode === "fullpage"
               ? `fixed isolate inset-0 h-[100dvh] w-full ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out motion-reduce:transition-none`
-              : `fixed isolate right-0 top-0 h-[100dvh] w-full min-w-0 ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out md:top-16 md:h-[calc(100dvh-4rem)] md:w-[clamp(380px,32vw,460px)] md:min-w-[360px] max-w-full motion-reduce:transition-none`
+              : `fixed isolate inset-0 w-full min-w-0 ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out md:left-auto md:right-0 md:top-16 md:w-[420px] max-w-full motion-reduce:transition-none`
           }
         >
           {isOpen && (
@@ -99,7 +113,7 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
                 user={{ name: profile?.full_name, avatar: profile?.user_img }}
                 profile={profile}
                 onActionExecute={handleActionExecute}
-                width={mode === "fullpage" ? "100%" : 380}
+                width="100%"
               />
             </Suspense>
           )}

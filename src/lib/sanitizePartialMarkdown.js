@@ -25,9 +25,59 @@ export function sanitizePartialMarkdown(text) {
     const withoutDoubleDollars = result.replace(/\$\$[\s\S]*?\$\$/g, "");
     const singleDollars = withoutDoubleDollars.match(/(?<!\\)\$/g);
     if (singleDollars && singleDollars.length % 2 !== 0) {
-      result += "$";
+      const lastOpeningDollar = withoutDoubleDollars.lastIndexOf("$");
+      const partialMath = withoutDoubleDollars.slice(lastOpeningDollar + 1);
+      const looksLikeCurrency =
+        /^\s*\d/.test(partialMath) && !/[=+\-*/^_\\{}]/.test(partialMath);
+      if (!looksLikeCurrency) result += "$";
     }
   }
 
   return result;
+}
+
+export function normalizeMathDelimiters(text) {
+  let normalized = "";
+  let inCodeFence = false;
+  let inInlineCode = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    if (!inInlineCode && text.startsWith("```", index)) {
+      inCodeFence = !inCodeFence;
+      normalized += "```";
+      index += 2;
+      continue;
+    }
+
+    if (!inCodeFence && text[index] === "`") {
+      inInlineCode = !inInlineCode;
+      normalized += text[index];
+      continue;
+    }
+
+    if (!inCodeFence && !inInlineCode && text.startsWith("\\(", index)) {
+      normalized += "$";
+      index += 1;
+      continue;
+    }
+    if (!inCodeFence && !inInlineCode && text.startsWith("\\)", index)) {
+      normalized += "$";
+      index += 1;
+      continue;
+    }
+    if (!inCodeFence && !inInlineCode && text.startsWith("\\[", index)) {
+      normalized += "$$";
+      index += 1;
+      continue;
+    }
+    if (!inCodeFence && !inInlineCode && text.startsWith("\\]", index)) {
+      normalized += "$$";
+      index += 1;
+      continue;
+    }
+
+    normalized += text[index];
+  }
+
+  return normalized;
 }

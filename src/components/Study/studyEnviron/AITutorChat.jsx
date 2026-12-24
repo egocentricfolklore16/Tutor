@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback, lazy, Suspense } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowUp,
   BookOpen,
   Calendar,
@@ -70,7 +69,6 @@ const AITutorChat = ({
     strictness = "hints_then_answer",
     updateStrictness,
     conversationId,
-    conversationTitle,
     selectConversation,
     newChat,
     retryFailed,
@@ -413,6 +411,16 @@ const AITutorChat = ({
         ),
         th: ({ children }) => <th className="bg-slate-100 p-2 font-semibold dark:bg-slate-800">{children}</th>,
         td: ({ children }) => <td className="p-2">{children}</td>,
+        div: ({ className, children, ...props }) => (
+          <div
+            className={className?.includes("katex-display")
+              ? `${className} my-2 max-w-full overflow-x-auto overflow-y-hidden`
+              : className}
+            {...props}
+          >
+            {children}
+          </div>
+        ),
       };
 
       const handleAnimationComplete = () => {
@@ -434,7 +442,7 @@ const AITutorChat = ({
               <span>Lumo</span>
             </div>
 
-            <div className="relative max-w-[90%] break-words rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+            <div className="relative w-full min-w-0 break-words rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
               <TypewriterText
                 text={bubbleText}
                 shouldAnimate={shouldAnimate}
@@ -531,7 +539,7 @@ const AITutorChat = ({
     <>
       <div
         ref={panelRef}
-        className="relative flex h-full w-full max-w-full bg-white transition dark:bg-[#18211f] motion-reduce:transition-none"
+        className="relative flex h-full min-h-0 w-full max-w-full overflow-hidden bg-white transition dark:bg-[#18211f] motion-reduce:transition-none"
         style={{
           width: mode === "fullpage" ? "100%" : typeof width === "number" ? `${width}px` : width,
           maxWidth: "100vw",
@@ -570,49 +578,23 @@ const AITutorChat = ({
             />
           )}
         </Suspense>
-        <div className="flex min-w-0 flex-1 flex-col bg-white dark:bg-[#18211f]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white dark:bg-[#18211f]">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3 pt-[max(1rem,env(safe-area-inset-top))] dark:border-slate-800 dark:bg-[#18211f] sm:p-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              title="Back"
-              aria-label="Back"
-              onClick={onClose}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 md:hidden"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
+        <div className="flex shrink-0 items-center justify-between gap-1 border-b border-slate-200 bg-slate-50 px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] dark:border-slate-800 dark:bg-[#18211f] sm:px-3">
+          <div className="flex min-w-0 shrink items-center gap-2">
             <LumoAvatar size="sm" state={lumoState} className="shrink-0" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Lumo</h2>
-                <span className="max-w-[120px] truncate text-[10px] text-slate-500 dark:text-slate-400">{conversationTitle}</span>
-                <button
-                  type="button"
-                  onClick={() => setIsModeSwitcherOpen(true)}
-                  title="Switch strictness mode"
-                  aria-label="Switch strictness mode"
-                  className="hidden h-11 items-center justify-center gap-1 rounded-xl bg-emerald-100 px-2 text-[10px] font-bold text-emerald-800 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-950/80 dark:text-emerald-300 sm:inline-flex"
-                >
-                  <SlidersHorizontal className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span className="hidden sm:inline">{currentModeLabel}</span>
-                </button>
-              </div>
-              <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:block">Your AI study partner</p>
-            </div>
+            <h2 className="truncate text-base font-bold text-slate-900 dark:text-slate-100">Lumo</h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
-              title="Prompts menu"
-              aria-label="Prompts menu"
-              onClick={() => setIsPromptsSheetOpen(true)}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-950/60 dark:text-emerald-300 sm:h-11 sm:w-auto sm:gap-1 sm:px-3 sm:text-xs sm:font-semibold"
+              title={`Tutor mode: ${currentModeLabel}`}
+              aria-label={`Tutor mode: ${currentModeLabel}`}
+              onClick={() => setIsModeSwitcherOpen(true)}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-emerald-700 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
             >
-              <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span className="hidden sm:inline">Prompts</span>
+              <SlidersHorizontal className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -630,7 +612,7 @@ const AITutorChat = ({
                     return next;
                   })
                 : setIsHistoryOpen((open) => !open)}
-              className={`${mode === "fullpage" ? "hidden sm:inline-flex" : "inline-flex"} h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             >
               <Clock className="h-4 w-4" />
             </button>
@@ -672,36 +654,15 @@ const AITutorChat = ({
               title="Close Lumo"
               aria-label="Close Lumo"
               onClick={onClose}
-              className="hidden h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 md:inline-flex"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              title="Close AI tutor"
-              aria-label="Close AI tutor"
-              onClick={onClose}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:hover:bg-slate-800 dark:hover:text-slate-200 md:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-5 w-5" />
-            </button>
-          </div>
-          <div className="flex w-full items-center justify-between gap-2 sm:hidden">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">Your AI study partner</span>
-            <button
-              type="button"
-              onClick={() => setIsModeSwitcherOpen(true)}
-              aria-label={`Tutor mode: ${currentModeLabel}`}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Tutor mode
             </button>
           </div>
         </div>
 
         {/* Messages / Empty State Container */}
-        <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 lg:p-6" role="log" aria-live="polite">
+        <div ref={messagesContainerRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden p-4 lg:p-5" role="log" aria-live="polite">
           <div className={`mx-auto w-full space-y-4 ${mode === "fullpage" ? "max-w-3xl" : ""}`}>
             {offline && (
               <div role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
@@ -769,13 +730,13 @@ const AITutorChat = ({
                       </button>
                     </div>
 
-                    <div className="flex gap-2 overflow-x-auto pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="flex flex-wrap gap-2 pb-2 pt-1">
                       {FEATURED_PROMPTS.map((prompt) => (
                         <button
                           key={prompt.id}
                           type="button"
                           onClick={() => handleSelectPrompt(prompt.text)}
-                          className="group relative flex min-h-11 min-w-[160px] max-w-[220px] shrink-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 motion-reduce:transition-none"
+                          className="group relative flex min-h-11 min-w-0 max-w-full flex-1 basis-[160px] flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 motion-reduce:transition-none"
                         >
                           <span className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                             {prompt.label}
@@ -818,10 +779,10 @@ const AITutorChat = ({
         </div>
 
         {/* Input & Active Conversation Quick Chips */}
-        <div className="border-t border-slate-200 bg-slate-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-[#18211f]">
+        <div className="shrink-0 border-t border-slate-200 bg-slate-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-[#18211f]">
           <div className={`mx-auto w-full ${mode === "fullpage" ? "max-w-3xl" : ""}`}>
             {messages.length > 0 && (
-              <div className="mb-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsPromptsSheetOpen(true)}
@@ -835,7 +796,7 @@ const AITutorChat = ({
                     key={`quick-${prompt.id}`}
                     type="button"
                     onClick={() => handleSelectPrompt(prompt.text)}
-                    className="min-h-11 shrink-0 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 motion-reduce:transition-none"
+                    className="min-h-11 max-w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 motion-reduce:transition-none"
                   >
                     {prompt.label}: {prompt.text}
                   </button>

@@ -157,11 +157,11 @@ function Overview() {
         </section>
 
         {/* Daily goals and quests are the first dashboard module after the hero. */}
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12 grid gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-4">
+        <div className="min-w-0 xl:col-span-2 2xl:col-span-12 grid gap-4 xl:grid-cols-12">
+          <div className="min-w-0 xl:col-span-4">
             <DailyGoalRing currentMinutes={todayMinutes} targetMinutes={targetMinutes} />
           </div>
-          <div className="lg:col-span-8">
+          <div className="min-w-0 xl:col-span-8">
             <QuestList />
           </div>
         </div>
@@ -180,7 +180,7 @@ function Overview() {
             <PerformanceDashboard />
           </div>
         </div>
-        <div className="xl:col-span-4">
+        <div className="min-w-0 xl:col-span-2 2xl:col-span-4">
           <StudyCompanion topic={profile?.current_topic || "your studies"} />
         </div>
       </div>

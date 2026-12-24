@@ -150,7 +150,7 @@ export function QuestList() {
 
       {/* Quests Grid */}
       {isLoading && !questData ? (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex h-32 flex-col justify-between animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#18211f]">
               <div className="space-y-2">
@@ -162,7 +162,7 @@ export function QuestList() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {dailyQuests.map((quest) => {
             const target = quest.target || 1;
             const progress = quest.progress || 0;
@@ -178,7 +178,7 @@ export function QuestList() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{quest.title}</h3>
+                    <h3 className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{quest.title}</h3>
                     {isClaimed ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                         <CheckCircle2 className="h-3 w-3" /> Claimed

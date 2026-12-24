@@ -4,13 +4,12 @@ import supabase from "../../lib/supabase";
 import { toDate } from "../../lib/dates";
 import LoadingCompanion from "../common/LoadingCompanion";
 import PageContainer from "../common/PageContainer";
+import WeeklyProgressChart from "../common/WeeklyProgressChart";
+import { calculateWeeklyProgress } from "../common/weeklyProgressUtils";
 import AchievementsCard from "../Dashboard/AchievementsCard";
 import Leaderboard from "../Dashboard/Leaderboard";
-import StudyTrendChart from "./StudyTrendChart";
 import { useNavigate } from "react-router-dom";
 import { useGamification, LevelRoadmap, LEVEL_MILESTONES } from "../../features/gamification";
-import { useProfile } from "../../app/ProfileContext";
-import { getDailyGoalMinutes } from "../../lib/weeklyHours";
 import ProgressMascot from "../mascot/ProgressMascot";
 
 const dateKey = (value) => {
@@ -20,13 +19,10 @@ const dateKey = (value) => {
 
 function Progress() {
   const navigate = useNavigate();
-  const { profile } = useProfile();
   const { xp, gems, refreshAll } = useGamification();
   const [sessions, setSessions] = useState([]);
   const [resourceCount, setResourceCount] = useState(0);
   const [status, setStatus] = useState("loading");
-
-  const dailyGoalHours = useMemo(() => getDailyGoalMinutes(profile) / 60, [profile]);
 
   useEffect(() => {
     const loadProgress = async () => {
@@ -113,6 +109,10 @@ function Progress() {
       topSubjects,
     };
   }, [sessions]);
+  const weeklyProgress = useMemo(
+    () => calculateWeeklyProgress(sessions.filter((session) => !session.isCompleted)),
+    [sessions]
+  );
 
   if (status === "loading") return <LoadingCompanion message="Loading progress..." />;
   if (status === "unauthenticated") return <div className="p-8 text-slate-500">Sign in to view your progress.</div>;
@@ -166,13 +166,7 @@ function Progress() {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <section className="lg:col-span-2">
-            <StudyTrendChart
-              sessions={sessions}
-              dailyGoalHours={dailyGoalHours}
-              title="30-day study trend"
-              subtitle="Planned hours across your recent schedule"
-              plannedHoursTotal={analytics.plannedHours}
-            />
+            <WeeklyProgressChart chart={weeklyProgress.chart} totalHours={weeklyProgress.totalHours} />
           </section>
           <section className="rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]"><h2 className="font-semibold text-slate-900 dark:text-white">Consistency snapshot</h2><div className="mt-5 space-y-5"><div><div className="flex justify-between text-sm"><span className="text-slate-500">Study days</span><strong className="text-slate-800 dark:text-slate-200">{analytics.studyDays}</strong></div><div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-emerald-400" style={{ width: `${Math.min(analytics.studyDays / 30 * 100, 100)}%` }} /></div></div><div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-4"><span className="text-slate-500">Upcoming sessions</span><strong className="text-slate-800 dark:text-slate-200">{analytics.upcoming}</strong></div><div className="flex items-center justify-between"><span className="text-slate-500">Subjects explored</span><strong className="text-slate-800 dark:text-slate-200">{analytics.subjects}</strong></div></div></section>
         </div>

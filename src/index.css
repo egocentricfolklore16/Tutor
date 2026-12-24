@@ -208,6 +208,10 @@ body {
 }
 
 .roadmap-hero {
+  background-image: none;
+}
+
+.dark .roadmap-hero {
   background-image:
     radial-gradient(ellipse at 92% 5%, rgb(16 185 129 / 0.22), transparent 35%),
     linear-gradient(125deg, #0b1220 0%, #111c2c 60%, #102522 100%);

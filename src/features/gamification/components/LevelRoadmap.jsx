@@ -298,28 +298,28 @@ export function LevelRoadmap({
         )}
       </Modal>
 
-      <div className="roadmap-hero relative overflow-hidden rounded-2xl bg-slate-950 p-4 text-white sm:p-5">
+      <div className="roadmap-hero relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-950 dark:text-white">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-950">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-orange-600 dark:bg-amber-400 dark:text-slate-950">
               <Zap className="h-6 w-6 fill-current" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-widest text-amber-300">Your learning roadmap</p>
-              <h2 className="mt-0.5 text-lg font-bold text-white">Level {level} <span className="font-medium text-slate-300">· {currentZone?.name || "Your journey"}</span></h2>
+              <p className="text-xs font-semibold uppercase tracking-widest text-amber-800 dark:text-amber-300">Your learning roadmap</p>
+              <h2 className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">Level {level} <span className="font-medium text-slate-700 dark:text-slate-300">· {currentZone?.name || "Your journey"}</span></h2>
             </div>
           </div>
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 py-1 pl-2 pr-3">
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-3 dark:border-white/10 dark:bg-white/5">
               <img src="/logo8-removebg-preview.png" alt="" className="roadmap-mascot-float h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12" />
-              <p className="max-w-32 text-xs font-medium leading-4 text-emerald-100 sm:max-w-36">Ready to learn something new?</p>
+              <p className="max-w-32 text-xs font-medium leading-4 text-slate-700 dark:text-emerald-100 sm:max-w-36">Ready to learn something new?</p>
             </div>
             <button
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
               aria-label={isRefreshing ? "Refreshing roadmap" : "Refresh roadmap"}
-              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold text-slate-100 transition hover:bg-white/10 disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 dark:border-white/15 dark:bg-transparent dark:text-slate-100 dark:hover:bg-white/10"
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">{isRefreshing ? "Refreshing" : "Refresh"}</span>
@@ -330,25 +330,25 @@ export function LevelRoadmap({
         <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
             <div className="mb-2 flex items-center justify-between gap-3 text-xs">
-              <span className="font-semibold text-slate-200">Progress to Level {level + 1}</span>
-              <span className="shrink-0 text-slate-300">{xpInLevel.toLocaleString()} / {xpForLevel.toLocaleString()} XP</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">Progress to Level {level + 1}</span>
+              <span className="shrink-0 text-slate-600 dark:text-slate-300">{xpInLevel.toLocaleString()} / {xpForLevel.toLocaleString()} XP</span>
             </div>
             <div
-              className="h-2.5 overflow-hidden rounded-full bg-white/15"
+              className="h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-white/15"
               role="progressbar"
               aria-label={`Progress to level ${level + 1}`}
               aria-valuemin={0}
               aria-valuemax={xpForLevel}
               aria-valuenow={Math.min(xpForLevel, Math.max(0, xpInLevel))}
             >
-              <div className="roadmap-progress-fill h-full rounded-full bg-amber-400 transition-[width] duration-500" style={{ width: `${xpProgressPercent}%` }} />
+              <div className="roadmap-progress-fill h-full rounded-full bg-amber-700 transition-[width] duration-500 dark:bg-amber-400" style={{ width: `${xpProgressPercent}%` }} />
             </div>
-            <p className="mt-2 text-xs text-slate-400">{Math.max(0, xpForLevel - xpInLevel).toLocaleString()} XP to your next level · {totalXp.toLocaleString()} XP earned overall</p>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{Math.max(0, xpForLevel - xpInLevel).toLocaleString()} XP to your next level · {totalXp.toLocaleString()} XP earned overall</p>
           </div>
           <button
             type="button"
             onClick={() => scrollToCurrentLevel(true)}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 dark:focus-visible:ring-white"
           >
             <ArrowUp className="h-4 w-4" /> Jump to my level
           </button>

@@ -1,4 +1,5 @@
 import React from "react";
+import LegalLinks from "../Legal/LegalLinks";
 
 const AuthLayout = ({ children }) => (
   <main className="auth-shell min-h-screen bg-white text-slate-900 lg:grid lg:grid-cols-2">
@@ -10,6 +11,7 @@ const AuthLayout = ({ children }) => (
       <div className="flex flex-1 items-center justify-center py-12">
         <div className="w-full max-w-[440px]">{children}</div>
       </div>
+      <LegalLinks className="justify-center border-t border-slate-200 pt-3 text-sm lg:justify-start" />
     </section>
     <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-100 to-cyan-100 px-8 py-12 text-emerald-950 lg:flex lg:flex-col lg:items-center lg:justify-center">
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">

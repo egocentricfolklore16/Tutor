@@ -429,13 +429,12 @@ const PlannerPage = () => {
             />
           </div>
 
+          <div className="mb-6 flex flex-col gap-4">
             <PlannerStatsBar />
             <DeadlineManager
               sessions={visibleActivities}
               onAddActivity={() => handleAddActivity(selectedDate, "deadline")}
             />
-
-          <div className="mb-6 flex flex-col gap-4">
             <RecurringSetup
               sessions={visibleActivities}
               onUpdateRecurring={handleUpdateRecurringFrequency}

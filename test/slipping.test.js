@@ -48,6 +48,22 @@ describe('isSlipping pure helper', () => {
     assert.strictEqual(duration.display, '1h 1m overdue');
   });
 
+  test('formats multi-day overdue duration as days, hours, and minutes', () => {
+    const session = {
+      Date: '2025-05-24',
+      Start: '00:00',
+      completed: false,
+      session_status: 'active',
+    };
+    const now = new Date(2025, 5, 21, 21, 5, 0, 0);
+
+    const duration = getOverdueDuration(session, now);
+    assert.strictEqual(duration.days, 28);
+    assert.strictEqual(duration.hours, 21);
+    assert.strictEqual(duration.minutes, 5);
+    assert.strictEqual(duration.display, '28d 21h 5m overdue');
+  });
+
   test('returns false for a future session', () => {
     const now = new Date(2025, 4, 24, 12, 0, 0, 0); // 12:00 PM
     const session = {

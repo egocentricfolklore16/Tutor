@@ -483,22 +483,25 @@ export function isSlipping(session, now = new Date()) {
 }
 
 /**
- * Computes overdue duration object and display string ("Xh Ym overdue" or "Ym overdue").
+ * Computes overdue duration and formats multi-day delays as days, hours, and minutes.
  */
 export function getOverdueDuration(session, now = new Date()) {
   const startMs = getSessionStartMs(session);
   if (!startMs) {
-    return { hours: 0, minutes: 0, totalMinutes: 0, display: '0m overdue' };
+    return { days: 0, hours: 0, minutes: 0, totalMinutes: 0, display: '0m overdue' };
   }
 
   const nowMs = typeof now === 'number' ? now : toTime(now);
   const diffMs = Math.max(0, nowMs - startMs);
   const totalMinutes = Math.floor(diffMs / 60000);
-  const hours = Math.floor(totalMinutes / 60);
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
   const minutes = totalMinutes % 60;
 
   let display = '';
-  if (hours > 0 && minutes > 0) {
+  if (days > 0) {
+    display = `${days}d ${hours}h ${minutes}m overdue`;
+  } else if (hours > 0 && minutes > 0) {
     display = `${hours}h ${minutes}m overdue`;
   } else if (hours > 0) {
     display = `${hours}h overdue`;
@@ -506,5 +509,5 @@ export function getOverdueDuration(session, now = new Date()) {
     display = `${minutes}m overdue`;
   }
 
-  return { hours, minutes, totalMinutes, display };
+  return { days, hours, minutes, totalMinutes, display };
 }

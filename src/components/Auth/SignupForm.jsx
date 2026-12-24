@@ -3,6 +3,7 @@ import { Eye, EyeOff, Mail, Lock, User, Check, RefreshCw } from "lucide-react";
 import supabase from "../../lib/supabase.js";
 import { useNavigate } from "react-router-dom";
 import { mapAuthError } from "../../lib/authErrors.js";
+import LegalLinks from "../Legal/LegalLinks";
 
 const SignupPage = () => {
   const navigate = useNavigate();
@@ -440,6 +441,10 @@ const SignupPage = () => {
                     I agree to the Terms of Service and Privacy Policy
                   </label>
                 </div>
+                <p className="text-xs leading-5 text-amber-700">
+                  Both policies are drafts and have not been approved.
+                </p>
+                <LegalLinks className="ml-6 text-xs" />
               </div>
 
               {/* Submit */}

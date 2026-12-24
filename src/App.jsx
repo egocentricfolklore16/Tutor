@@ -31,6 +31,8 @@ const StudyHistoryDetail = lazy(() => import("./components/Study/StudyHistoryDet
 const NotificationsPage = lazy(() => import("./components/Notifications/NotificationsPage.jsx"));
 const AchievementsPage = lazy(() => import("./components/Community/AchievementsPage.jsx"));
 const Shop = lazy(() => import("./components/Shop/Shop.jsx"));
+const TermsOfService = lazy(() => import("./components/Legal/TermsOfService.jsx"));
+const PrivacyPolicy = lazy(() => import("./components/Legal/PrivacyPolicy.jsx"));
 
 function LegacyStudyRouteRedirect() {
   const location = useLocation();
@@ -83,7 +85,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [onboardingLoading, setOnboardingLoading] = useState(false);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
-  const [onboardingError, setOnboardingError] = useState("");
+  const [, setOnboardingError] = useState("");
 
   const sessionRef = useRef(session);
   useEffect(() => {
@@ -181,7 +183,7 @@ function App() {
         setSession(null);
         setNeedsOnboarding(false);
         setOnboardingError("");
-        const publicPaths = ["/login", "/signup", "/auth/callback", "/auth/confirm", "/auth/confirmed", "/"];
+        const publicPaths = ["/login", "/signup", "/terms", "/privacy", "/auth/callback", "/auth/confirm", "/auth/confirmed", "/"];
         const currentPath = window.location.pathname;
         if (!publicPaths.includes(currentPath)) {
           window.location.href = "/login";
@@ -245,6 +247,8 @@ function App() {
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-950 p-6"><LoadingCompanion message="Loading page..." /></div>}>
             {session ? (
               <Routes>
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
@@ -275,6 +279,8 @@ function App() {
               </Routes>
             ) : (
               <Routes>
+              <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />

@@ -135,18 +135,13 @@ export function useStreak() {
       }
 
       const userId = session.user.id;
-      const userTz = getUserTimeZone();
-      const todayCutoffStr = getLocalCutoffDate(new Date(), userTz, 3);
+      const { data: anchoredTimezone, error: timezoneError } = await supabase.rpc(
+        "get_user_streak_timezone"
+      );
+      if (timezoneError) throw timezoneError;
 
-      // Check stale streak on mount/fetch
-      try {
-        await supabase.rpc("check_stale_streak", {
-          p_user_timezone: userTz,
-          p_cutoff_hour: 3,
-        });
-      } catch (err) {
-        console.warn("check_stale_streak warning:", err);
-      }
+      const userTz = anchoredTimezone || getUserTimeZone();
+      const todayCutoffStr = getLocalCutoffDate(new Date(), userTz, 3);
 
       // Fetch user_streaks record
       const { data: streakRow, error: streakErr } = await supabase
@@ -294,25 +289,6 @@ export function useStreak() {
     };
   }, [fetchStreakData]);
 
-  const recordActivity = async () => {
-    try {
-      const userTz = getUserTimeZone();
-      const { data, error: rpcErr } = await supabase.rpc("record_study_activity", {
-        p_user_timezone: userTz,
-        p_cutoff_hour: 3,
-      });
-
-      if (rpcErr) throw rpcErr;
-
-      window.dispatchEvent(new Event("hyper-tutor-streak-updated"));
-      await fetchStreakData();
-      return data;
-    } catch (err) {
-      console.error("Error recording study activity:", err);
-      throw err;
-    }
-  };
-
   return {
     currentStreak,
     longestStreak,
@@ -324,7 +300,6 @@ export function useStreak() {
     loading,
     error,
     refreshStreak: fetchStreakData,
-    recordActivity,
   };
 }
 

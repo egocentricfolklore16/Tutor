@@ -48,6 +48,14 @@ test("a weak spot joins its topic, needs practice, and leaves once resolved", ()
   assert.equal(status({ attempts, gaps: [{ ...gap, status: "resolved" }] }, "Cells"), "strong");
 });
 
+test("quizzes and cards keep their topic after the session is finished and deleted", () => {
+  const added = [{ item_id: "quiz1", subject: "Biology", topic: "Cells" }, { item_id: "card1", subject: "Biology", topic: "Cells" }];
+  const attempts = [{ ...quiz("Cells", [true, true, true, true]), quiz_id: "quiz1", session_quizzes: { title: "Quiz", Study: null } }];
+  const schedules = [{ flashcard_id: "card1", repetitions: 2, lapses: 0, session_flashcards: { Study: null } }];
+  const skills = buildSkillMap({ attempts, schedules, added });
+  assert.deepEqual(skills.map(({ topic, subject, correct, checks }) => [topic, subject, correct, checks]), [["Cells", "Biology", 5, 5]]);
+});
+
 test("damaged or deleted records are skipped", () => {
   const input = { attempts: [{ answers: null, session_quizzes: null }, { answers: "x", session_quizzes: { title: "T" } }], schedules: [{ repetitions: 2, session_flashcards: null }], gaps: [{ concept: null }], ownGaps: [null, ""] };
   assert.deepEqual(buildSkillMap(input), []);

@@ -16,18 +16,19 @@ export function useSkillMap() {
   const load = useCallback(async () => {
     if (!userId) return;
     setFailed(false);
-    const [attempts, schedules, gaps] = await Promise.all([
-      supabase.from("session_quiz_attempts").select("answers, created_at, session_quizzes(title, Study(Subject, Topic))").eq("user_id", userId).order("created_at", { ascending: false }).limit(300),
-      supabase.from("flashcard_schedules").select("repetitions, lapses, session_flashcards(Study(Subject, Topic))").eq("user_id", userId).limit(1000),
+    const [attempts, schedules, added, gaps] = await Promise.all([
+      supabase.from("session_quiz_attempts").select("quiz_id, answers, created_at, session_quizzes(title, Study(Subject, Topic))").eq("user_id", userId).order("created_at", { ascending: false }).limit(300),
+      supabase.from("flashcard_schedules").select("flashcard_id, repetitions, lapses, session_flashcards(Study(Subject, Topic))").eq("user_id", userId).limit(1000),
+      supabase.from("learning_events").select("item_id, subject, topic").eq("user_id", userId).in("event", ["quiz_added", "card_added"]).not("topic", "is", null).order("created_at", { ascending: false }).limit(1000),
       supabase.from("knowledge_gaps").select("id, concept, evidence, status").eq("student_id", userId).order("created_at", { ascending: false }).limit(200),
     ]);
-    const error = attempts.error || schedules.error || gaps.error;
+    const error = attempts.error || schedules.error || added.error || gaps.error;
     if (error) {
       console.error("Unable to load the skill map:", error);
       setFailed(true);
       return;
     }
-    setRows({ attempts: attempts.data || [], schedules: schedules.data || [], gaps: gaps.data || [] });
+    setRows({ attempts: attempts.data || [], schedules: schedules.data || [], added: added.data || [], gaps: gaps.data || [] });
   }, [userId]);
 
   useEffect(() => {

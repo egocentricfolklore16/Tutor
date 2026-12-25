@@ -3,7 +3,7 @@ export const validateDisplayName = (name) => {
   const trimmed = name.trim();
   if (trimmed.length < 2) return "Name must be at least 2 characters.";
   if (trimmed.length > 24) return "Name must be 24 characters or less.";
-  if (!/^[a-zA-Z0-9 '-]+$/.test(trimmed)) {
+  if (!/^[\p{L}\p{M}\p{N} '’-]+$/u.test(trimmed)) {
     return "Name can only contain letters, numbers, spaces, hyphens, and apostrophes.";
   }
   return null;
@@ -42,8 +42,8 @@ export const QUESTION_STEPS = [
     helper: "Select your main focus so we can tailor recommendations.",
     type: "single",
     options: [
-      "Pass an exam",
-      "Improve grades",
+      "Prepare for an exam",
+      "Improve my grades",
       "Learn a new skill",
       "Just curious",
     ],

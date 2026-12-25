@@ -427,7 +427,7 @@ export function StudyTrendChart({
         {isEmpty ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center dark:border-slate-800 dark:bg-slate-900/20">
             <p className="text-sm font-medium text-slate-600 dark:text-slate-400">No study time planned yet</p>
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Schedule sessions in your planner to track your learning velocity over time.
             </p>
           </div>
@@ -590,7 +590,7 @@ export function StudyTrendChart({
             Active days
           </p>
           <p className="mt-0.5 text-sm font-bold text-slate-800 dark:text-slate-100 tabular-nums">
-            {stats.activeDays} <span className="text-slate-400 font-normal">of {stats.totalDays}</span>
+            {stats.activeDays} <span className="text-slate-500 dark:text-slate-400 font-normal">of {stats.totalDays}</span>
           </p>
         </div>
         <div>

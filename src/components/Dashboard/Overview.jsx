@@ -3,6 +3,7 @@ import Leaderboard from "./Leaderboard";
 import PerformanceDashboard from "./AnalyticsDashboard";
 import StudyStreak from "./StudyStreak";
 import AISuggestions from "./AISuggestions";
+import ContinueCard from "./ContinueCard";
 import DueCardsCard from "./DueCardsCard";
 import KeepsSlipping from "./KeepsSlipping";
 import StudyCompanion from "../Study/studyEnviron/StudyCompanion";
@@ -10,8 +11,7 @@ import DashboardStatsBar from "./DashboardStatsBar";
 import QuickShortcuts from "./QuickShortcuts";
 import CommunitySpotlight from "./CommunitySpotlight";
 import AchievementsCard from "./AchievementsCard";
-import { ArrowRight, CalendarCheck2, MessageSquare, Sun } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { MessageSquare, Sun } from "lucide-react";
 import { useProfile } from "../../app/ProfileContext";
 import { useGamification, QuestList } from "../../features/gamification";
 import PageContainer from "../common/PageContainer";
@@ -61,7 +61,6 @@ const TypingText = ({ text, typingSpeed = 75, showCursor = true }) => {
 };
 
 function Overview() {
-  const navigate = useNavigate();
   const { profile, isLoading: isProfileLoading } = useProfile();
   const { streak } = useGamification();
   const { currentStreak, longestStreak, todayCompleted, freezeTokens, weekDays, loading: streakLoading, error: streakError, refreshStreak } = streak;
@@ -94,7 +93,7 @@ function Overview() {
         heading: `${timeOfDay}, ${user}`,
         paragraph: knowledgeGaps.length
           ? `You have ${knowledgeGaps.length} concept${knowledgeGaps.length === 1 ? "" : "s"} to revisit before your next session.`
-          : "Pick up where you left off with a focused tutoring session.",
+          : "One small step today is enough.",
       });
     }
   }, [isProfileLoading, userName, knowledgeGaps.length]);
@@ -122,26 +121,11 @@ function Overview() {
 
           <p className="mt-2 pl-14 text-sm text-slate-600 dark:text-slate-400">{greeting.paragraph}</p>
           {profile?.primary_goal && <p className="mt-1 pl-14 text-xs text-slate-500 dark:text-slate-400">Focus: <span className="font-semibold text-slate-700 dark:text-slate-300">{profile.primary_goal}</span></p>}
-
-          <div className="mt-4 flex min-w-0 flex-row items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50/70 px-3 py-2 dark:border-amber-600/80 dark:bg-amber-950/40">
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-orange-500 dark:bg-amber-500" />
-              <CalendarCheck2 className="h-4 w-4 shrink-0 text-orange-500 dark:text-amber-500" />
-              <strong className="truncate text-slate-800 dark:text-amber-400">
-                {knowledgeGaps.length ? `Review ${knowledgeGaps.length} concept${knowledgeGaps.length === 1 ? "" : "s"}` : "Keep your learning momentum"}
-              </strong>
-              <span className="hidden truncate text-slate-500 dark:text-amber-500/70 sm:inline">
-                {knowledgeGaps.length ? "before your next session" : "Your next focused session is ready"}
-              </span>
-            </div>
-            <button type="button" onClick={() => navigate("/courses")} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-orange-600 transition hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-amber-200 dark:hover:text-amber-300 sm:ml-auto motion-reduce:transition-none">
-              Review now <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
         </section>
 
       </div>
 
+      <ContinueCard />
       <DueCardsCard />
       <QuestList />
       <div className="empty:hidden"><KeepsSlipping /></div>

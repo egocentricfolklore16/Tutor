@@ -53,7 +53,7 @@
 .bubble-trail-a { bottom:4px; width:8px; height:8px; }
 .bubble-trail-b { bottom:-9px; width:5px; height:5px; }
 .dark .bubble-trail { background:#1d4a3c; }
-.bubble-plan-button { margin-top:7px; border:0; border-radius:9px; background:#059669; color:white; padding:6px 9px; font-size:11px; font-weight:800; }
+.bubble-plan-button { margin-top:7px; border:0; border-radius:9px; background:#047857; color:white; padding:6px 9px; font-size:11px; font-weight:800; }
 
 .progress-mascot-stage {
   position:relative;

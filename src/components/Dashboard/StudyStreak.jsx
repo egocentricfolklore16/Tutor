@@ -136,6 +136,7 @@ function StudyStreak({
                           ? "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-200"
                           : "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                   }`}
+                  role="img"
                   aria-label={`${day.label}: ${label}`}
                   title={`${day.label}: ${label}`}
                 >

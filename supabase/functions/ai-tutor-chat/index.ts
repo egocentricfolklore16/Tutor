@@ -12,8 +12,9 @@ import {
   sanitizeHistory,
   validateSchedule,
   MAX_STUDENT_MESSAGE_CHARS,
-  RATE_LIMIT_MAX_REQUESTS,
+  DAILY_LIMIT_DEFAULT,
   RATE_LIMIT_WINDOW_MINUTES,
+  usageBlock,
 } from "./limits.ts";
 
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
@@ -34,6 +35,7 @@ const envInt = (key: string, fallback: number) => {
 const RESOURCES_BUCKET = "resources";
 const MAX_CHARS_PER_RESOURCE = envInt("MAX_CHARS_PER_RESOURCE", 6000);
 const MAX_CONTEXT_CHARS = envInt("MAX_CONTEXT_CHARS", 10000);
+const AI_DAILY_LIMIT = envInt("AI_DAILY_LIMIT", DAILY_LIMIT_DEFAULT);
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MAX_ROUNDS = 5;
 
@@ -117,17 +119,17 @@ Deno.serve(async (req: Request) => {
       return json({ error: `That message is too long. Please keep it under ${MAX_STUDENT_MESSAGE_CHARS} characters.` }, 400);
     }
 
-    const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MINUTES * 60 * 1000).toISOString();
-    const { count: recentCount, error: rateErr } = await supabase
-      .from("ai_usage_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("student_id", studentId)
-      .gte("created_at", since);
-    if (rateErr) {
-      console.error("rate limit check failed:", String(rateErr.message ?? rateErr));
-    } else if ((recentCount ?? 0) >= RATE_LIMIT_MAX_REQUESTS) {
-      return json({ error: "You're sending messages very quickly. Please wait a minute and try again." }, 429, { "Retry-After": "60" });
-    }
+    const usageSince = (minutes: number) =>
+      supabase
+        .from("ai_usage_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", studentId)
+        .gte("created_at", new Date(Date.now() - minutes * 60 * 1000).toISOString());
+    const [recentUse, dayUse] = await Promise.all([usageSince(RATE_LIMIT_WINDOW_MINUTES), usageSince(24 * 60)]);
+    const usageError = recentUse.error ?? dayUse.error;
+    if (usageError) console.error("usage check failed:", String(usageError.message ?? usageError));
+    const block = usageBlock({ recent: recentUse.count, today: dayUse.count, failed: Boolean(usageError) }, AI_DAILY_LIMIT);
+    if (block) return json({ error: block.error }, block.status, { "Retry-After": block.retryAfter });
 
     let activeSessionId: number | null = null;
     let activeSession: any = null;
@@ -522,7 +524,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (totalInputTokens || totalOutputTokens) {
-      await supabase.from("ai_usage_logs").insert({ student_id: studentId, input_tokens: totalInputTokens, output_tokens: totalOutputTokens, model: usedModel });
+      const { error: logError } = await supabase.from("ai_usage_logs").insert({ student_id: studentId, input_tokens: totalInputTokens, output_tokens: totalOutputTokens, model: usedModel });
+      if (logError) console.error("usage was not recorded:", String(logError.message ?? logError));
     }
 
     return json({ reply: finalReply, actions_taken: actionsTaken });

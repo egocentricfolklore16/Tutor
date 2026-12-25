@@ -81,10 +81,9 @@ export async function describeTutorError(error) {
   if (status === null) {
     return { status: null, message: "Couldn't reach Lumo. Check your connection and try again." };
   }
-  if (STATUS_MESSAGES[status]) return { status, message: STATUS_MESSAGES[status] };
-
   let serverMessage = "";
-  if (status === 400) {
+  // For 429 the server says which limit was reached: a short pause or the daily one.
+  if (status === 400 || status === 429) {
     try {
       const payload = await response.json();
       serverMessage = typeof payload?.error === "string" ? payload.error : "";
@@ -92,7 +91,7 @@ export async function describeTutorError(error) {
       // The body was not JSON; the general message below covers it.
     }
   }
-  return { status, message: serverMessage || "Lumo couldn't answer right now. Please try again." };
+  return { status, message: serverMessage || STATUS_MESSAGES[status] || "Lumo couldn't answer right now. Please try again." };
 }
 
 export async function invokeAiTutor(options) {

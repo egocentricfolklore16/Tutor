@@ -34,6 +34,19 @@
   --color-ht-tint-red: #532626;
 }
 
+/* These shades sit behind white text or on white pages. Tailwind's own values are about 3.7:1; WCAG AA needs 4.5:1. */
+:root {
+  --color-emerald-600: #047857;
+  --color-emerald-700: #065f46;
+  --color-cyan-600: #0e7490;
+  --color-cyan-700: #155e75;
+}
+
+html:not(.dark) {
+  --color-sky-600: #0369a1;
+  --color-sky-700: #075985;
+}
+
 @layer base {
   html,
   body {

@@ -31,6 +31,7 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
   const [isCompleting, setIsCompleting] = useState(false);
   const [completionError, setCompletionError] = useState("");
   const [isCompleted, setIsCompleted] = useState(false);
+  const [pauseError, setPauseError] = useState("");
 
   const timeLeftRef = useRef(timeLeft);
   const elapsedRef = useRef(elapsedSeconds);
@@ -193,18 +194,24 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
   // Pause session action
   const pause = useCallback(async () => {
     setIsStudying(false);
-    if (session?.id && !isFinishedRef.current) {
-      await pauseSession({
-        id: session.id,
-        time_left: timeLeftRef.current,
-        elapsed_seconds: elapsedRef.current,
-      });
+    setPauseError("");
+    if (!session?.id || isFinishedRef.current) return { error: null };
+    const { error } = await pauseSession({
+      id: session.id,
+      time_left: timeLeftRef.current,
+      elapsed_seconds: elapsedRef.current,
+    });
+    if (error) {
+      console.error("Pausing the session was not saved:", error);
+      setPauseError("Your timer is paused, but your place isn't saved yet. Check your connection and try again.");
     }
+    return { error: error ?? null };
   }, [session?.id]);
 
   // Resume timer action
   const resume = useCallback(async () => {
     setIsStudying(true);
+    setPauseError("");
     if (session?.id && !isFinishedRef.current) {
       const { error } = await resumeSession({ id: session.id });
       if (!error) await trackStudyRewardActivity({ id: session.id, isResume: true });
@@ -221,6 +228,7 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     setIsGoalReached,
     isCompleting,
     completionError,
+    pauseError,
     isCompleted,
     durationSeconds,
     pause,

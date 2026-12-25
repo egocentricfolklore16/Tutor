@@ -174,21 +174,21 @@ export function usePlannerActivities(dateRange = {}) {
 
       // Map Study sessions (normal one-off only)
       const studyMapped = (studyRes.data || []).map((session) => {
-        let color = 'bg-blue-500';
+        let color = 'bg-blue-700';
         switch (session.Status?.trim().toLowerCase()) {
           case 'very important':
           case 'important':
-            color = 'bg-red-500';
+            color = 'bg-red-700';
             break;
           case 'not so important':
           case 'low':
-            color = 'bg-emerald-500';
+            color = 'bg-emerald-700';
             break;
           case 'medium':
-            color = 'bg-amber-500';
+            color = 'bg-amber-700';
             break;
           default:
-            color = 'bg-blue-500';
+            color = 'bg-blue-700';
         }
 
         const rawDateStr = session.Date ? String(session.Date).slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -240,7 +240,7 @@ export function usePlannerActivities(dateRange = {}) {
           priority: dl.status || 'medium',
           status: dl.status || 'medium',
           reminder: dl.reminder_minutes ?? 15,
-          color: 'bg-red-500',
+          color: 'bg-red-700',
           isRecurring: false,
         };
       });

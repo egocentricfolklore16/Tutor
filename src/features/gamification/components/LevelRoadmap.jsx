@@ -345,7 +345,7 @@ export function LevelRoadmap({
           <button
             type="button"
             onClick={() => scrollToCurrentLevel(true)}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 dark:focus-visible:ring-white"
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 text-sm font-bold text-[#0b1a15] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 dark:focus-visible:ring-white"
           >
             <ArrowUp className="h-4 w-4" /> Jump to my level
           </button>

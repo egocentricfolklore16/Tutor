@@ -1,3 +1,4 @@
+import PageHeader from "../common/PageHeader";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Layers3 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -122,10 +123,7 @@ function ReviewPage() {
 
   return (
     <PageContainer maxWidth="max-w-3xl" className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">Daily review</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Cards come back just before you&apos;re likely to forget them.</p>
-      </header>
+      <PageHeader className="" title="Review" description="Cards come back just before you're likely to forget them." />
 
       {status === "loading" && (
         <div role="status" className="h-72 animate-pulse rounded-3xl bg-slate-200 motion-reduce:animate-none dark:bg-slate-800"><span className="sr-only">Loading your cards</span></div>

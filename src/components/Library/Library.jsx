@@ -1,3 +1,4 @@
+import PageHeader from "../common/PageHeader";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -702,16 +703,7 @@ function Library({ session }) {
 
   return (
     <PageContainer maxWidth="max-w-7xl">
-        <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-              <LibraryIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Personal Knowledge Base
-            </div>
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">My Library</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Your comprehensive repository of notes, flashcards, resources, and quizzes.
-            </p>
-          </div>
+        <PageHeader title="Library" description="Your notes, flashcards, files and quizzes.">
 
           <label className="relative block w-full md:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -724,7 +716,7 @@ function Library({ session }) {
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </label>
-        </header>
+        </PageHeader>
 
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
           <div className="flex flex-wrap gap-2">

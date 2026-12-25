@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen, CalendarCheck, Clock3, Library, Target } from "lucide-react";
 import supabase from "../../lib/supabase";
-import { toDate } from "../../lib/dates";
 import LoadingCompanion from "../common/LoadingCompanion";
 import PageContainer from "../common/PageContainer";
 import AchievementsCard from "../Dashboard/AchievementsCard";
 import Leaderboard from "../Dashboard/Leaderboard";
+import StudyStreak from "../Dashboard/StudyStreak";
+import Card from "../common/Card";
+import PageHeader from "../common/PageHeader";
+import { summariseProgress } from "../../lib/progressStats.js";
 import SkillMap from "./SkillMap";
 import StudyTrendChart from "./StudyTrendChart";
 import { useNavigate } from "react-router-dom";
@@ -14,15 +17,10 @@ import { useProfile } from "../../app/ProfileContext";
 import { getDailyGoalMinutes } from "../../lib/weeklyHours";
 import ProgressMascot from "../mascot/ProgressMascot";
 
-const dateKey = (value) => {
-  const date = toDate(value);
-  return date ? date.toISOString().slice(0, 10) : "";
-};
-
 function Progress() {
   const navigate = useNavigate();
   const { profile } = useProfile();
-  const { xp, gems, refreshAll } = useGamification();
+  const { xp, gems, streak, refreshAll } = useGamification();
   const [sessions, setSessions] = useState([]);
   const [resourceCount, setResourceCount] = useState(0);
   const [status, setStatus] = useState("loading");
@@ -62,83 +60,42 @@ function Progress() {
     loadProgress();
   }, []);
 
-  // Performance optimization: Single-pass O(N) calculation for all session analytics metrics.
-  // Replaces multiple array iterations (.filter, .reduce, .map) and temporary array allocations,
-  // reducing execution time and garbage collection overhead when processing session histories.
-  const analytics = useMemo(() => {
-    const now = new Date();
-    const today = new Date(now);
-    today.setHours(23, 59, 59, 999);
-
-    let plannedHours = 0;
-    let completedHours = 0;
-    let pastSessionsCount = 0;
-
-    const studyDaysSet = new Set();
-    const subjectsSet = new Set();
-    const subjectHours = {};
-
-    for (let i = 0; i < sessions.length; i++) {
-      const item = sessions[i];
-      const duration = Number.parseFloat(item.Duration) || 0;
-      plannedHours += duration;
-
-      if (item.Subject) {
-        subjectsSet.add(item.Subject);
-      }
-      const subjectKey = item.Subject || "Uncategorised";
-      subjectHours[subjectKey] = (subjectHours[subjectKey] || 0) + duration;
-
-      const d = toDate(item.Date);
-      if (d && d <= today) {
-        pastSessionsCount++;
-        completedHours += duration;
-        const dKey = dateKey(item.Date);
-        if (dKey) {
-          studyDaysSet.add(dKey);
-        }
-      }
-    }
-
-    const topSubjects = Object.entries(subjectHours)
-      .sort(([, left], [, right]) => right - left)
-      .slice(0, 5);
-
-    return {
-      plannedHours,
-      completedHours,
-      pastSessions: pastSessionsCount,
-      upcoming: sessions.length - pastSessionsCount,
-      studyDays: studyDaysSet.size,
-      subjects: subjectsSet.size,
-      topSubjects,
-    };
-  }, [sessions]);
+  const analytics = useMemo(() => summariseProgress(sessions), [sessions]);
 
   if (status === "loading") return <LoadingCompanion message="Loading progress..." />;
   if (status === "unauthenticated") return <div className="p-8 text-slate-500">Sign in to view your progress.</div>;
   if (status === "error") return <div role="alert" className="m-8 rounded-lg bg-red-50 p-6 text-red-700 shadow-surface">Unable to load your progress. Please refresh the page to try again.</div>;
 
-  const completionRate = analytics.plannedHours ? Math.round((analytics.completedHours / analytics.plannedHours) * 100) : 0;
+  const { completionRate } = analytics;
   const cards = [
     [Clock3, `${analytics.completedHours.toFixed(1)}h`, "Time completed", "text-indigo-600"],
-    [CalendarCheck, analytics.pastSessions, "Sessions completed", "text-emerald-600"],
+    [CalendarCheck, analytics.completedSessions, "Sessions completed", "text-emerald-600"],
     [Target, `${completionRate}%`, "Plan completion", "text-orange-600"],
     [Library, resourceCount, "Resources collected", "text-rose-600"],
   ];
 
   return (
     <PageContainer maxWidth="max-w-6xl">
-        <header className="mb-8">
-          <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-indigo-600">Your learning journey</p>
-          <h1 className="text-3xl font-bold text-slate-900 md:text-4xl dark:text-white">Progress</h1>
-          <p className="mt-2 text-slate-500">See how consistently you study and how your plan is moving forward.</p>
-        </header>
+        <PageHeader title="Progress" description="What you know, and how steadily you study." />
 
         <SkillMap />
 
+        <div className="mb-6">
+          <StudyStreak
+            currentStreak={streak.currentStreak}
+            longestStreak={streak.longestStreak}
+            todayCompleted={streak.todayCompleted}
+            freezeTokens={streak.freezeTokens}
+            weekDays={streak.weekDays}
+            activeFriendStreaks={profile?.active_friend_streaks ?? 0}
+            loading={streak.loading}
+            error={streak.error}
+            onRetry={streak.refreshStreak}
+          />
+        </div>
+
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {cards.map(([Icon, value, label, color]) => <div key={label} className="rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]"><Icon className={`mb-4 h-5 w-5 ${color}`} /><p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p><p className="mt-1 text-sm text-slate-500">{label}</p></div>)}
+          {cards.map(([Icon, value, label, color]) => <Card key={label}><Icon className={`mb-4 h-5 w-5 ${color}`} /><p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{label}</p></Card>)}
         </div>
 
         <div className="mt-6 grid gap-6">
@@ -152,19 +109,19 @@ function Progress() {
               onRetry={refreshAll}
             />
           </div>
-          <div className="flex flex-col justify-between rounded-2xl bg-white p-5 shadow-surface dark:bg-[#14171c]">
+          <Card className="flex flex-col justify-between">
             <div>
               <h2 className="font-semibold text-slate-900 dark:text-white">Study Gem Balance</h2>
               <p className="mt-1 text-xs text-slate-500">Earn gems through daily goals, quests, and streak milestones.</p>
             </div>
             <ProgressMascot
               completion={completionRate}
-              completedSessions={analytics.pastSessions}
+              completedSessions={analytics.completedSessions}
               gems={gems.balance}
               level={xp.level}
               onVisitShop={() => navigate("/Shop")}
             />
-          </div>
+          </Card>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
@@ -177,10 +134,10 @@ function Progress() {
               plannedHoursTotal={analytics.plannedHours}
             />
           </section>
-          <section className="rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]"><h2 className="font-semibold text-slate-900 dark:text-white">Consistency snapshot</h2><div className="mt-5 space-y-5"><div><div className="flex justify-between text-sm"><span className="text-slate-500">Study days</span><strong className="text-slate-800 dark:text-slate-200">{analytics.studyDays}</strong></div><div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-emerald-400" style={{ width: `${Math.min(analytics.studyDays / 30 * 100, 100)}%` }} /></div></div><div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-4"><span className="text-slate-500">Upcoming sessions</span><strong className="text-slate-800 dark:text-slate-200">{analytics.upcoming}</strong></div><div className="flex items-center justify-between"><span className="text-slate-500">Subjects explored</span><strong className="text-slate-800 dark:text-slate-200">{analytics.subjects}</strong></div></div></section>
+          <Card as="section"><h2 className="font-semibold text-slate-900 dark:text-white">Consistency snapshot</h2><div className="mt-5 space-y-5"><div><div className="flex justify-between text-sm"><span className="text-slate-500">Study days</span><strong className="text-slate-800 dark:text-slate-200">{analytics.studyDays}</strong></div><div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-emerald-400" style={{ width: `${Math.min(analytics.studyDays / 30 * 100, 100)}%` }} /></div></div><div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-4"><span className="text-slate-500">Upcoming sessions</span><strong className="text-slate-800 dark:text-slate-200">{analytics.upcoming}</strong></div><div className="flex items-center justify-between"><span className="text-slate-500">Subjects explored</span><strong className="text-slate-800 dark:text-slate-200">{analytics.subjects}</strong></div></div></Card>
         </div>
 
-        <section className="mt-6 rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]"><div className="mb-5 flex items-center gap-2"><BookOpen className="h-5 w-5 text-indigo-600" /><div><h2 className="font-semibold text-slate-900 dark:text-white">Time investment by subject</h2><p className="mt-1 text-sm text-slate-500">Where your planned study time is going</p></div></div>{analytics.topSubjects.length === 0 ? <p className="text-sm text-slate-500">Create courses to see subject progress.</p> : <div className="grid gap-4 md:grid-cols-2">{analytics.topSubjects.map(([subject, hours]) => <div key={subject}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate font-medium text-slate-700 dark:text-slate-300">{subject}</span><span className="shrink-0 text-slate-500">{hours.toFixed(1)}h</span></div><div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-indigo-400" style={{ width: `${analytics.plannedHours ? hours / analytics.plannedHours * 100 : 0}%` }} /></div></div>)}</div>}</section>
+        <Card as="section" className="mt-6"><div className="mb-5 flex items-center gap-2"><BookOpen className="h-5 w-5 text-indigo-600" /><div><h2 className="font-semibold text-slate-900 dark:text-white">Time investment by subject</h2><p className="mt-1 text-sm text-slate-500">Where your planned study time is going</p></div></div>{analytics.topSubjects.length === 0 ? <p className="text-sm text-slate-500">Create courses to see subject progress.</p> : <div className="grid gap-4 md:grid-cols-2">{analytics.topSubjects.map(([subject, hours]) => <div key={subject}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="truncate font-medium text-slate-700 dark:text-slate-300">{subject}</span><span className="shrink-0 text-slate-500">{hours.toFixed(1)}h</span></div><div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-indigo-400" style={{ width: `${analytics.plannedHours ? hours / analytics.plannedHours * 100 : 0}%` }} /></div></div>)}</div>}</Card>
 
         <section className="mt-6 grid gap-6 lg:grid-cols-2" aria-label="Achievements and leaderboard">
           <AchievementsCard />

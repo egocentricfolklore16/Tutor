@@ -1,19 +1,15 @@
 import React, { useMemo } from 'react';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { daysUntil, describeDays, isExam } from '../../lib/examPlan.js';
 
-const DeadlineManager = ({ sessions = [], onAddActivity, onEditActivity, onDeleteActivity }) => {
+const DeadlineManager = ({ sessions = [], onAddActivity, onEditActivity, onDeleteActivity, onPlanExam }) => {
   const deadlines = useMemo(() => {
     if (!Array.isArray(sessions)) return [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     return sessions
       .filter((session) => session && (session.type === 'deadline' || session.deadline || session.due_date))
       .map((session) => {
         const dueDateStr = session.due_date || session.deadline;
-        const deadlineDate = new Date(`${dueDateStr}T23:59:59`);
-        deadlineDate.setHours(0, 0, 0, 0);
-        const daysLeft = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
+        const daysLeft = daysUntil(dueDateStr);
         const formattedDueDate = new Date(`${dueDateStr}T00:00:00`).toLocaleDateString();
         return {
           ...session,
@@ -44,7 +40,7 @@ const DeadlineManager = ({ sessions = [], onAddActivity, onEditActivity, onDelet
       </div>
       {deadlines.length === 0 ? (
         <div className="flex min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-900/80">
-          <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">No upcoming deadlines. Your priority list is clear.</p>
+          <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">No exams or deadlines yet. Add one with the plus button.</p>
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -53,15 +49,11 @@ const DeadlineManager = ({ sessions = [], onAddActivity, onEditActivity, onDelet
               <div className="pr-5">
                 <div className="truncate text-sm font-bold text-slate-900 dark:text-white">{deadline.title}</div>
                 <div className="mt-2 truncate text-xs text-slate-500 dark:text-slate-400">{deadline.subject || "General"}</div>
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Due {deadline.formattedDueDate}</div>
+                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{deadline.formattedDueDate}</div>
               </div>
               <div className="mt-3 flex items-center justify-between">
                 <div className="inline-flex rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-                  {deadline.daysLeft < 0
-                    ? `${Math.abs(deadline.daysLeft)} days overdue`
-                    : deadline.daysLeft === 0
-                    ? "Due today"
-                    : `in ${deadline.daysLeft} days`}
+                  {isExam(deadline) ? "Exam " : "Due "}{describeDays(deadline.daysLeft)}
                 </div>
                 <div className="flex items-center gap-1">
                   {onEditActivity && (
@@ -88,6 +80,15 @@ const DeadlineManager = ({ sessions = [], onAddActivity, onEditActivity, onDelet
                   )}
                 </div>
               </div>
+              {onPlanExam && isExam(deadline) && deadline.daysLeft > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onPlanExam(deadline)}
+                  className="mt-2 min-h-11 w-full rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 motion-reduce:transition-none"
+                >
+                  Plan revision<span className="sr-only"> for {deadline.title}</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>

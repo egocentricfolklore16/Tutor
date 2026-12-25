@@ -102,6 +102,18 @@ function toStudyPriority(priority) {
   return priority === 'low' ? 'not so important' : 'medium';
 }
 
+const toStudyRow = (payload, userId) => ({
+  user_id: userId,
+  Subject: payload.subject || 'General',
+  Topic: payload.title.trim(),
+  Status: toStudyPriority(payload.priority),
+  Date: payload.date,
+  Start: payload.startTime || '09:00',
+  Duration: Number(payload.duration || 45) / 60,
+  reminder_minutes: payload.reminder !== null ? Number(payload.reminder ?? 15) : 15,
+  session_status: 'active',
+});
+
 export function usePlannerActivities(dateRange = {}) {
   const [activities, setActivities] = useState([]);
   const [recurringRules, setRecurringRules] = useState([]);
@@ -472,21 +484,9 @@ export function useCreateActivity() {
       }
 
       // Default: insert into "Study" table for standard study sessions
-      const studyPayload = {
-        user_id: user.id,
-        Subject: payload.subject || 'General',
-        Topic: payload.title.trim(),
-        Status: toStudyPriority(payload.priority),
-        Date: payload.date,
-        Start: payload.startTime || '09:00',
-        Duration: Number(payload.duration || 45) / 60,
-        reminder_minutes: payload.reminder !== null ? Number(payload.reminder) : 15,
-        session_status: 'active',
-      };
-
       const { data, error: err } = await supabase
         .from('Study')
-        .insert(studyPayload)
+        .insert(toStudyRow(payload, user.id))
         .select()
         .single();
 
@@ -502,7 +502,25 @@ export function useCreateActivity() {
     }
   };
 
-  return { createActivity, isSaving, error };
+  /** Adds several study sessions in one request, so either all of them are saved or none. */
+  const createStudySessions = async (payloads) => {
+    setIsSaving(true);
+    setError(null);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+      const { error: err } = await supabase.from('Study').insert(payloads.map((payload) => toStudyRow(payload, user.id)));
+      if (err) throw err;
+    } catch (err) {
+      console.error('Failed to create study sessions:', err);
+      setError(err instanceof Error ? err.message : String(err));
+      throw err;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return { createActivity, createStudySessions, isSaving, error };
 }
 
 export function useUpdateActivity() {

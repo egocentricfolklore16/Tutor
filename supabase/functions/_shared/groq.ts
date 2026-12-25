@@ -1,5 +1,7 @@
 // Groq calls with timeouts, model fallback and rate-limit handling. No Deno APIs, so it can be unit-tested.
 
+import { readEvents } from "./events.ts";
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const REQUEST_TIMEOUT_MS = 45_000;
 const MAX_WAIT_MS = 15_000;
@@ -21,6 +23,8 @@ export interface GroqOptions {
   models: string[];
   /** How many times to go through the models. 1 means never wait for the rate limit. */
   maxRounds?: number;
+  /** Streams the reply: called with each new piece of text, or null when the text so far must be thrown away. */
+  onText?: (text: string | null) => void;
   fetchFn?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -52,10 +56,40 @@ function lastUserIndex(messages: any[]): number {
   return -1;
 }
 
+/** Puts a streamed reply back together in the shape of an ordinary one, passing its text on as it arrives. */
+async function readCompletion(body: ReadableStream<Uint8Array>, onText: (text: string) => void) {
+  const message: any = { role: "assistant", content: "" };
+  const calls: any[] = [];
+  let usage: any;
+  let finish: string | null = null;
+  for await (const chunk of readEvents(body)) {
+    const error = chunk.error ?? chunk.x_groq?.error;
+    if (error) throw new Error(typeof error === "string" ? error : String(error.message ?? "stream error"));
+    usage = chunk.usage ?? chunk.x_groq?.usage ?? usage;
+    const choice = chunk.choices?.[0];
+    finish = choice?.finish_reason ?? finish;
+    const delta = choice?.delta ?? {};
+    if (delta.reasoning) message.reasoning = (message.reasoning ?? "") + delta.reasoning;
+    for (const part of delta.tool_calls ?? []) {
+      const call = (calls[part.index ?? 0] ??= { id: "", type: "function", function: { name: "", arguments: "" } });
+      if (part.id) call.id = part.id;
+      call.function.name += part.function?.name ?? "";
+      call.function.arguments += part.function?.arguments ?? "";
+    }
+    if (delta.content) {
+      message.content += delta.content;
+      onText(delta.content);
+    }
+  }
+  if (!finish) throw new Error("the reply stopped early");
+  if (calls.length) message.tool_calls = calls.filter(Boolean);
+  return { choices: [{ message, finish_reason: finish }], usage };
+}
+
 export async function completeWithFallback(payload: Record<string, unknown>, options: GroqOptions): Promise<any> {
-  const { apiKey, maxRounds = MAX_ROUNDS, fetchFn = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = options;
+  const { apiKey, maxRounds = MAX_ROUNDS, onText, fetchFn = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = options;
   const models = [...new Set(options.models.filter(Boolean))];
-  let body: any = payload;
+  let body: any = onText ? { ...payload, stream: true, stream_options: { include_usage: true } } : payload;
   let lastError = new GroqError(500, "no model configured");
 
   for (let round = 0; round < maxRounds; round++) {
@@ -73,8 +107,10 @@ export async function completeWithFallback(payload: Record<string, unknown>, opt
           body: JSON.stringify({ ...body, ...reasoning, model }),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
+        if (onText && res.ok && res.body) return { ...(await readCompletion(res.body, onText)), model };
         text = await res.text();
       } catch (err) {
+        onText?.(null);
         const timedOut = (err as Error)?.name === "TimeoutError";
         lastError = new GroqError(timedOut ? 504 : 502, String(err));
         // A second full timeout would keep the student waiting too long.

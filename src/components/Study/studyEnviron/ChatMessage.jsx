@@ -1,4 +1,4 @@
-import React, { memo, useId, useMemo, useState } from "react";
+import React, { memo, useEffect, useId, useMemo, useState } from "react";
 import {
   AlertCircle,
   Ban,
@@ -39,6 +39,9 @@ const ACTIONS = {
 
 const ICON_BUTTON =
   "inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white motion-reduce:transition-none";
+
+const ANSWER_TEXT =
+  "min-w-0 break-words text-sm leading-6 text-slate-700 dark:text-slate-200 [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1";
 
 function CopyButton({ text, label, className, showText = false }) {
   const [status, setStatus] = useState("idle");
@@ -167,6 +170,22 @@ function withCitations(sources, onOpen) {
   };
 }
 
+// Sources arrive with the finished answer, so their numbers stay hidden until then.
+const liveComponents = withCitations([], () => {});
+
+/** The answer so far, while Lumo is still writing it. */
+export function LiveAnswer({ text, onTick }) {
+  useEffect(() => { onTick(); }, [text, onTick]);
+  return (
+    <div className="flex gap-3">
+      <LumoAvatar size="xs" state="thinking" className="mt-1" />
+      <div className={`flex-1 ${ANSWER_TEXT}`}>
+        <TypewriterText text={text} shouldAnimate={false} isPartial components={liveComponents} />
+      </div>
+    </div>
+  );
+}
+
 function ChatMessage({
   message,
   isLast,
@@ -181,7 +200,7 @@ function ChatMessage({
   conversationId,
   reducedMotion,
 }) {
-  const [shouldType] = useState(() => Boolean(message.isNew) && !typedMessageIds.has(message.id));
+  const [shouldType] = useState(() => Boolean(message.isNew) && !message.wasShownLive && !typedMessageIds.has(message.id));
 
   const [openSource, setOpenSource] = useState(null);
   const sourceIds = useId();
@@ -227,7 +246,7 @@ function ChatMessage({
     <div className="group flex gap-3">
       <LumoAvatar size="xs" state="replied" className="mt-1" />
       <div className="min-w-0 flex-1">
-        <div className="min-w-0 break-words text-sm leading-6 text-slate-700 dark:text-slate-200 [&_.katex-display]:max-w-full [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1">
+        <div className={ANSWER_TEXT}>
           <span className="sr-only">Lumo said: </span>
           <TypewriterText
             text={message.text}

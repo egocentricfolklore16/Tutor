@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import invokeAiTutor, { normalizeActions } from "../lib/aiTutor";
+import { createLiveAnswer } from "../lib/liveAnswer";
 import supabase from "../lib/supabase";
 import { DEFAULT_TUTOR_MODE, getTutorMode } from "../lib/tutorModes";
 import { useMediaQuery } from "../hooks/useMediaQuery.js";
@@ -79,6 +80,7 @@ export function AITutorProvider({ children, session }) {
   const eventCountRef = useRef(0);
   const conversationIdRef = useRef(null);
   const messagesRef = useRef(messages);
+  const [liveAnswer] = useState(createLiveAnswer);
   // Goes up whenever the visible chat changes, so a late reply never lands in the wrong chat.
   const chatVersionRef = useRef(0);
   const isSendingRef = useRef(false);
@@ -135,12 +137,13 @@ export function AITutorProvider({ children, session }) {
     chatVersionRef.current += 1;
     isSendingRef.current = false;
     setIsTyping(false);
+    liveAnswer.clear();
     showConversation(null);
     setMessages([]);
     setHasEarlierMessages(false);
     setIsLoadingConversation(false);
     setConversationError("");
-  }, [showConversation]);
+  }, [showConversation, liveAnswer]);
 
   useEffect(() => {
     // Signed out, or a different account signed in: nothing from the last student may stay behind.
@@ -273,12 +276,19 @@ export function AITutorProvider({ children, session }) {
     const state = getState();
     if (event) state.event = event;
     let result;
+    let wasShownLive = false;
+    liveAnswer.clear();
     try {
       result = await invokeAiTutor({
         studentMessage: text,
         conversationId: conversationIdRef.current,
         sessionId: currentSession || sessionId,
         clientState: state,
+        onProgress: (change) => {
+          if (version !== chatVersionRef.current) return;
+          if (change.text !== undefined) wasShownLive = Boolean(change.text);
+          liveAnswer.update(change);
+        },
       });
     } catch (error) {
       console.error("Lumo request failed:", error);
@@ -290,6 +300,7 @@ export function AITutorProvider({ children, session }) {
     if (version !== chatVersionRef.current) return;
     isSendingRef.current = false;
     setIsTyping(false);
+    liveAnswer.clear();
 
     if (result.error) {
       if (event) return;
@@ -317,9 +328,10 @@ export function AITutorProvider({ children, session }) {
       isEvent: Boolean(event),
       eventType: event?.type,
       isNew: true,
+      wasShownLive,
     }]);
     if (!latestRef.current.isOpen) setHasUnread(true);
-  }, [showConversation]);
+  }, [showConversation, liveAnswer]);
 
   const sendMessage = useCallback(async (customText = null) => {
     const { userId: uid, offline: isOffline, currentMessage: draft } = latestRef.current;
@@ -468,7 +480,7 @@ export function AITutorProvider({ children, session }) {
     <AITutorContext.Provider value={{
       mode, setMode, isOpen, setIsOpen, hasUnread, handleToggle,
       messages, currentMessage, setCurrentMessage, sendMessage, retryFailed, regenerateLast, sendTutorEvent,
-      askInPanel, newChat, clearAllChats, isTyping,
+      askInPanel, newChat, clearAllChats, isTyping, liveAnswer,
       setActiveSessionId, setFocusMode, setPomodoroState, setMinutesRemaining, setPanel,
       setQuizInProgress, setRequestedQuizId, activeSessionId, panel, requestedQuizId,
       strictness, strictnessSaveStatus, strictnessError, updateStrictness,
@@ -482,13 +494,14 @@ export function AITutorProvider({ children, session }) {
 }
 
 const noop = () => {};
+const noAnswer = createLiveAnswer();
 
 export function useAITutor() {
   return useContext(AITutorContext) || {
     mode: "closed", setMode: noop, isOpen: false, setIsOpen: noop, hasUnread: false, handleToggle: noop,
     messages: [], currentMessage: "", setCurrentMessage: noop, sendMessage: noop,
     retryFailed: noop, regenerateLast: noop, sendTutorEvent: noop, askInPanel: noop, newChat: noop,
-    clearAllChats: async () => ({ error: "unavailable" }), isTyping: false,
+    clearAllChats: async () => ({ error: "unavailable" }), isTyping: false, liveAnswer: noAnswer,
     setActiveSessionId: noop, setFocusMode: noop, setPomodoroState: noop, setMinutesRemaining: noop,
     setPanel: noop, setQuizInProgress: noop, setRequestedQuizId: noop,
     activeSessionId: null, panel: "none", requestedQuizId: null,

@@ -2,6 +2,7 @@
 // asks ai-tutor-chat for the reply, then stores both turns. The browser never writes messages itself.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { completeWithFallback } from "../_shared/groq.ts";
+import { eventStream, readEvents, type SendEvent } from "../_shared/events.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
@@ -158,58 +159,83 @@ Deno.serve(async (req: Request) => {
 
     const tUser = new Date().toISOString();
 
-    let upstream: Response | null = null;
-    let data: any = null;
-    try {
-      upstream = await fetch(`${SUPABASE_URL}/functions/v1/ai-tutor-chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ student_message, conversation_history: history, current_study_session_id, client_state }),
-      });
-      data = await upstream.json();
-    } catch (e) {
-      console.error("ai-tutor-chat call failed:", String(e));
-    }
-    if (!upstream?.ok || typeof data?.reply !== "string") {
-      // Nothing was said, so do not leave an empty conversation behind.
-      if (convo && isNewConversation) await supabase.from("ai_conversations").delete().eq("id", convo.id);
-      const retryAfter = upstream?.headers.get("Retry-After");
-      const status = !upstream || upstream.ok ? 502 : upstream.status;
-      return json({ error: typeof data?.error === "string" ? data.error : GENERIC_ERROR }, status, retryAfter ? { "Retry-After": retryAfter } : {});
-    }
-
-    let title = convo?.title ?? null;
-    if (convo) {
-      const tAssistant = new Date(Math.max(Date.now(), new Date(tUser).getTime() + 1)).toISOString();
-      const actions = Array.isArray(data.actions_taken) && data.actions_taken.length ? data.actions_taken : null;
-      // Every row has the same keys: PostgREST bulk inserts turn missing keys into NULL.
-      const rows: Record<string, unknown>[] = [];
-      if (!isPlaceholder) {
-        rows.push({ conversation_id: convo.id, user_id: studentId, role: "user", content: trimmed, actions: null, is_event: false, created_at: tUser });
+    /** Gets the answer and saves both turns. With `send`, passes the text on while it is written. */
+    async function answer(send?: SendEvent) {
+      let upstream: Response | null = null;
+      let data: any = null;
+      try {
+        upstream = await fetch(`${SUPABASE_URL}/functions/v1/ai-tutor-chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: authHeader, apikey: SUPABASE_ANON_KEY },
+          body: JSON.stringify({ student_message, conversation_history: history, current_study_session_id, client_state, stream: Boolean(send) }),
+        });
+        if (send && upstream.body && upstream.headers.get("Content-Type")?.includes("text/event-stream")) {
+          for await (const event of readEvents(upstream.body)) {
+            if (event.type === "done" || event.type === "error") data = event;
+            else send(event);
+          }
+        } else {
+          data = await upstream.json();
+        }
+      } catch (e) {
+        console.error("ai-tutor-chat call failed:", String(e));
       }
-      rows.push({
-        conversation_id: convo.id,
-        user_id: studentId,
-        role: "assistant",
-        content: data.reply,
-        actions,
-        is_event: isPlaceholder,
-        created_at: tAssistant,
-      });
-      const { error: insErr } = await supabase.from("ai_messages").insert(rows);
-      if (insErr) console.error("could not save messages:", String(insErr.message ?? insErr));
-
-      if (!insErr && !isPlaceholder && convo.title === "New chat") {
-        const newTitle = makeTitle(trimmed);
-        const { error: tErr } = await supabase.from("ai_conversations").update({ title: newTitle }).eq("id", convo.id);
-        if (!tErr) title = newTitle;
+      if (!upstream?.ok || typeof data?.reply !== "string") {
+        // Nothing was said, so do not leave an empty conversation behind.
+        if (convo && isNewConversation) await supabase.from("ai_conversations").delete().eq("id", convo.id);
+        const retryAfter = upstream?.headers.get("Retry-After");
+        const status = Number.isInteger(data?.status) ? data.status : !upstream || upstream.ok ? 502 : upstream.status;
+        return { status, error: typeof data?.error === "string" ? data.error : GENERIC_ERROR, retryAfter };
       }
 
-      const work = maybeSummarize(supabase, convo.id, convo.summary, convo.summarized_count ?? 0);
-      if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(work);
+      let title = convo?.title ?? null;
+      if (convo) {
+        const tAssistant = new Date(Math.max(Date.now(), new Date(tUser).getTime() + 1)).toISOString();
+        const actions = Array.isArray(data.actions_taken) && data.actions_taken.length ? data.actions_taken : null;
+        // Every row has the same keys: PostgREST bulk inserts turn missing keys into NULL.
+        const rows: Record<string, unknown>[] = [];
+        if (!isPlaceholder) {
+          rows.push({ conversation_id: convo.id, user_id: studentId, role: "user", content: trimmed, actions: null, is_event: false, created_at: tUser });
+        }
+        rows.push({
+          conversation_id: convo.id,
+          user_id: studentId,
+          role: "assistant",
+          content: data.reply,
+          actions,
+          is_event: isPlaceholder,
+          created_at: tAssistant,
+        });
+        const { error: insErr } = await supabase.from("ai_messages").insert(rows);
+        if (insErr) console.error("could not save messages:", String(insErr.message ?? insErr));
+
+        if (!insErr && !isPlaceholder && convo.title === "New chat") {
+          const newTitle = makeTitle(trimmed);
+          const { error: tErr } = await supabase.from("ai_conversations").update({ title: newTitle }).eq("id", convo.id);
+          if (!tErr) title = newTitle;
+        }
+
+        const work = maybeSummarize(supabase, convo.id, convo.summary, convo.summarized_count ?? 0);
+        if (typeof EdgeRuntime !== "undefined" && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(work);
+      }
+
+      return { reply: data.reply, actions_taken: data.actions_taken ?? [], conversation_id: convo?.id ?? null, title };
     }
 
-    return json({ reply: data.reply, actions_taken: data.actions_taken ?? [], conversation_id: convo?.id ?? null, title });
+    if (body.stream !== true) {
+      const result = await answer();
+      if ("reply" in result) return json(result);
+      return json({ error: result.error }, result.status, result.retryAfter ? { "Retry-After": result.retryAfter } : {});
+    }
+    return eventStream(async (send) => {
+      try {
+        const result = await answer(send);
+        send({ type: "reply" in result ? "done" : "error", ...result });
+      } catch (err) {
+        console.error("ai-chat error:", err);
+        send({ type: "error", status: 500, error: GENERIC_ERROR });
+      }
+    }, corsHeaders);
   } catch (err) {
     console.error("ai-chat error:", err);
     return json({ error: GENERIC_ERROR }, 500);

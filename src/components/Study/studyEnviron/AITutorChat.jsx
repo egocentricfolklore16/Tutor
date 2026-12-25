@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowUp,
   Check,
@@ -26,7 +26,7 @@ import {
   getPromptsByCategory,
   hasPlaceholder,
 } from "../../../lib/lumoPrompts";
-import ChatMessage from "./ChatMessage";
+import ChatMessage, { LiveAnswer } from "./ChatMessage";
 import "katex/dist/katex.min.css";
 
 const ChatHistoryDrawer = lazy(() => import("./ChatHistoryDrawer"));
@@ -57,7 +57,23 @@ function useIsWide() {
   return isWide;
 }
 
-function ThinkingIndicator() {
+const STEPS = {
+  get_session_context: "Reading your materials",
+  search_my_materials: "Searching your materials",
+  get_app_overview: "Checking your schedule and progress",
+  get_quiz_review: "Looking at your quiz answers",
+  create_note: "Saving your note",
+  create_flashcards: "Saving your flashcards",
+  create_quiz: "Saving your quiz",
+};
+
+/** What Lumo is doing until the first words arrive, then the words themselves. */
+function LiveReply({ liveAnswer, onTick }) {
+  const { text, step } = useSyncExternalStore(liveAnswer.subscribe, liveAnswer.get);
+  return text ? <LiveAnswer text={text} onTick={onTick} /> : <ThinkingIndicator label={STEPS[step]} />;
+}
+
+function ThinkingIndicator({ label = "Lumo is thinking" }) {
   const [isSlow, setIsSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIsSlow(true), SLOW_REPLY_MS);
@@ -66,7 +82,7 @@ function ThinkingIndicator() {
   return (
     <div role="status" className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
       <LumoAvatar size="xs" state="thinking" />
-      <span>{isSlow ? "Still working on it. Bigger requests can take up to a minute" : "Lumo is thinking"}</span>
+      <span>{isSlow ? "Still working on it. Bigger requests can take up to a minute" : label}</span>
       <span className="flex items-center gap-1" aria-hidden="true">
         {[0, 150, 300].map((delay) => (
           <span key={delay} style={{ animationDelay: `${delay}ms` }} className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
@@ -96,6 +112,7 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
     setCurrentMessage,
     sendMessage,
     isTyping,
+    liveAnswer,
     strictness,
     updateStrictness,
     activeSessionId,
@@ -390,7 +407,7 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
                 );
               })}
 
-              {isTyping && <ThinkingIndicator />}
+              {isTyping && <LiveReply liveAnswer={liveAnswer} onTick={followScroll} />}
             </div>
           </div>
 

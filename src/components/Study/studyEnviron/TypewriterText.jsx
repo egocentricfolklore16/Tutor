@@ -16,6 +16,7 @@ const MAX_TYPING_MS = 2500;
 const TypewriterText = ({
   text = "",
   shouldAnimate = true,
+  isPartial = false,
   onComplete,
   onTick,
   reducedMotion = false,
@@ -112,7 +113,7 @@ const TypewriterText = ({
 
   const rawPartial = fullText.slice(0, displayedLength);
   const normalizedMarkdown = normalizeMathDelimiters(isTyping ? rawPartial : fullText);
-  const sanitizedMarkdown = isTyping
+  const sanitizedMarkdown = isTyping || isPartial
     ? sanitizePartialMarkdown(normalizedMarkdown)
     : normalizedMarkdown;
 
@@ -130,9 +131,9 @@ const TypewriterText = ({
         {sanitizedMarkdown}
       </ReactMarkdown>
 
-      {isTyping && (
+      {(isTyping || isPartial) && (
         <span
-          className="inline-block w-[2px] h-[1.1em] bg-emerald-600 dark:bg-emerald-400 align-middle animate-pulse ml-0.5"
+          className="inline-block w-[2px] h-[1.1em] bg-emerald-600 dark:bg-emerald-400 align-middle motion-safe:animate-pulse ml-0.5"
           aria-hidden="true"
         />
       )}

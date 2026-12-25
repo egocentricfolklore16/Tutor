@@ -183,6 +183,32 @@ export function finishCitations(reply: string, seen: Passage[]) {
   return { text, sources };
 }
 
+// The end of the text may be half a label, such as "[S1" on its way to "[S12]". Wait until it is clear.
+const UNFINISHED = /\s*(?:[[【][^\]】]{0,80}(?:\]\(?[^)\s]{0,40})?)?$/;
+const LIVE_STEP = 24;
+
+/** Passes a reply on while it is written, with its labels already turned into links. null starts it again. */
+export function liveReply(send: (event: Record<string, unknown>) => void, seen: Passage[]) {
+  let raw = "";
+  let checked = 0;
+  let sent = "";
+  return (part: string | null) => {
+    if (part === null) {
+      if (sent) send({ type: "reset" });
+      raw = sent = "";
+      checked = 0;
+      return;
+    }
+    raw += part;
+    if (raw.length - checked < LIVE_STEP) return;
+    checked = raw.length;
+    const { text } = finishCitations(raw.replace(UNFINISHED, ""), seen);
+    if (text.length <= sent.length || !text.startsWith(sent)) return;
+    send({ type: "text", text: text.slice(sent.length) });
+    sent = text;
+  };
+}
+
 /** For saved notes, cards and quizzes, where a label would mean nothing later. */
 export const citationsAsText = (text: string, seen: Passage[]) =>
   !seen.length ? text : text.replace(CITATION, (_all, ids) => {

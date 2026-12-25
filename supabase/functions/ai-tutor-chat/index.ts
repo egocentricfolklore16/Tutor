@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { buildSystemPrompt, describeEvent, parseClientState } from "./prompt.ts";
 import { completeWithFallback, GroqError } from "../_shared/groq.ts";
+import { eventStream, type SendEvent } from "../_shared/events.ts";
 import { buildOverview, buildQuizReview, isUuid } from "./context.ts";
 import { compactToolCall, savedActions, savedActionsReply } from "./saved.ts";
 import {
@@ -9,6 +10,7 @@ import {
   finishCitations,
   joinPages,
   label,
+  liveReply,
   MAX_PAGES,
   plainText,
   toPassages,
@@ -93,8 +95,20 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-const groq = (payload: Record<string, unknown>, models: string[], maxRounds?: number) =>
-  completeWithFallback(payload, { apiKey: GROQ_API_KEY!, models, maxRounds });
+const groq = (payload: Record<string, unknown>, models: string[], maxRounds?: number, onText?: (text: string | null) => void) =>
+  completeWithFallback(payload, { apiKey: GROQ_API_KEY!, models, maxRounds, onText });
+
+/** What the student is told when no answer could be written. */
+function failure(err: unknown): { status: number; error: string } {
+  console.error("ai-tutor-chat error:", err);
+  if (err instanceof GroqError && err.status === 504) {
+    return { status: 504, error: "That took too long to answer. Please try again." };
+  }
+  if (err instanceof GroqError && (err.status === 429 || err.status >= 500)) {
+    return { status: 503, error: "The tutor is getting a lot of requests right now. Please try again in a moment." };
+  }
+  return { status: 500, error: "Something went wrong generating a response. Please try again." };
+}
 
 Deno.serve(async (req: Request) => {
   const corsHeaders = {
@@ -227,11 +241,11 @@ Deno.serve(async (req: Request) => {
       error: "NO_ACTIVE_SESSION: the student is not inside a study session, so nothing was read or saved. Tell them to open a study session (or offer to create one) and ask again.",
     };
 
-    async function callGroq(msgs: any[], maxRounds?: number) {
+    async function callGroq(msgs: any[], maxRounds?: number, onText?: (text: string | null) => void) {
       // Tools that need an open session are only offered when there is one; this saves tokens on every other message.
       // If the student picked which uploads to use, the rest of their Library stays out of it.
       const tools = ALL_TOOLS.filter((t) => (activeSessionId !== null || !SESSION_TOOLS.has(t.function.name)) && (allowedResourceIds === null || t.function.name !== "search_my_materials"));
-      return groq({ messages: msgs, tools, tool_choice: "auto", max_tokens: 3000 }, [GROQ_MODEL, GROQ_FALLBACK_MODEL], maxRounds);
+      return groq({ messages: msgs, tools, tool_choice: "auto", max_tokens: 3000 }, [GROQ_MODEL, GROQ_FALLBACK_MODEL], maxRounds, onText);
     }
 
     async function getFileBytes(path: string): Promise<Uint8Array | null> {
@@ -592,73 +606,86 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    let currentMessages: any[] = messages;
-    let finalReply = "";
-    let usedModel = GROQ_MODEL;
+    async function answer(send?: SendEvent) {
+      let currentMessages: any[] = messages;
+      let finalReply = "";
+      let usedModel = GROQ_MODEL;
+      let answered = false;
+      const onText = send && liveReply(send, seenPassages);
 
-    for (let round = 0; round < MAX_ROUNDS; round++) {
-      // Once something is saved, an error here would hide it and a retry would save it twice.
-      // So do not wait for the rate limit, and confirm the saved work if the model cannot answer.
-      const hasSaved = savedActions(actionsTaken).length > 0;
-      let completion: any;
-      try {
-        completion = await callGroq(currentMessages, hasSaved ? 1 : undefined);
-      } catch (err) {
-        if (!hasSaved) throw err;
-        console.error("closing message failed after saving:", String(err));
+      for (let round = 0; round < MAX_ROUNDS; round++) {
+        // Once something is saved, an error here would hide it and a retry would save it twice.
+        // So do not wait for the rate limit, and confirm the saved work if the model cannot answer.
+        const hasSaved = savedActions(actionsTaken).length > 0;
+        let completion: any;
+        try {
+          completion = await callGroq(currentMessages, hasSaved ? 1 : undefined, onText);
+          answered = true;
+        } catch (err) {
+          if (!hasSaved) throw err;
+          console.error("closing message failed after saving:", String(err));
+          break;
+        }
+        usedModel = completion.model ?? usedModel;
+        totalInputTokens += completion.usage?.prompt_tokens ?? 0;
+        totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+
+        const choice = completion.choices?.[0];
+        const msg = choice?.message;
+
+        if (msg?.tool_calls?.length) {
+          // Anything written before a tool call is not the answer.
+          onText?.(null);
+          const results: any[] = [];
+          const sentCalls: any[] = [];
+          for (const call of msg.tool_calls) {
+            let result: unknown;
+            send?.({ type: "step", tool: call.function.name });
+            try {
+              const args = JSON.parse(call.function.arguments || "{}");
+              result = await executeTool(call.function.name, args);
+            } catch (_e) {
+              result = { error: "Tool arguments were invalid or cut off. Try again with fewer items." };
+            }
+            const failed = Boolean((result as any)?.error);
+            sentCalls.push(failed ? call : compactToolCall(call));
+            results.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
+          }
+          currentMessages = [...currentMessages, { ...msg, tool_calls: sentCalls }, ...results];
+          continue;
+        }
+
+        finalReply = msg?.content ?? "";
         break;
       }
-      usedModel = completion.model ?? usedModel;
-      totalInputTokens += completion.usage?.prompt_tokens ?? 0;
-      totalOutputTokens += completion.usage?.completion_tokens ?? 0;
 
-      const choice = completion.choices?.[0];
-      const msg = choice?.message;
+      if (!finalReply) {
+        finalReply = savedActionsReply(actionsTaken) ?? "Sorry, I couldn't generate a response. Please try again.";
+      }
+      const cited = finishCitations(finalReply, seenPassages);
+      // Sent as an action so that ai-chat saves it with the reply. Older app versions skip actions they don't know.
+      if (cited.sources.length) actionsTaken.push({ tool: "cite_sources", summary: "", sources: cited.sources });
 
-      if (msg?.tool_calls?.length) {
-        const results: any[] = [];
-        const sentCalls: any[] = [];
-        for (const call of msg.tool_calls) {
-          let result: unknown;
-          try {
-            const args = JSON.parse(call.function.arguments || "{}");
-            result = await executeTool(call.function.name, args);
-          } catch (_e) {
-            result = { error: "Tool arguments were invalid or cut off. Try again with fewer items." };
-          }
-          const failed = Boolean((result as any)?.error);
-          sentCalls.push(failed ? call : compactToolCall(call));
-          results.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
-        }
-        currentMessages = [...currentMessages, { ...msg, tool_calls: sentCalls }, ...results];
-        continue;
+      // Counted even if the token numbers are missing, because the daily limit counts these rows.
+      if (answered || totalInputTokens || totalOutputTokens) {
+        const { error: logError } = await supabase.from("ai_usage_logs").insert({ student_id: studentId, input_tokens: totalInputTokens, output_tokens: totalOutputTokens, model: usedModel });
+        if (logError) console.error("usage was not recorded:", String(logError.message ?? logError));
       }
 
-      finalReply = msg?.content ?? "";
-      break;
+      return { reply: cited.text || finalReply, actions_taken: actionsTaken };
     }
 
-    if (!finalReply) {
-      finalReply = savedActionsReply(actionsTaken) ?? "Sorry, I couldn't generate a response. Please try again.";
-    }
-    const cited = finishCitations(finalReply, seenPassages);
-    // Sent as an action so that ai-chat saves it with the reply. Older app versions skip actions they don't know.
-    if (cited.sources.length) actionsTaken.push({ tool: "cite_sources", summary: "", sources: cited.sources });
-
-    if (totalInputTokens || totalOutputTokens) {
-      const { error: logError } = await supabase.from("ai_usage_logs").insert({ student_id: studentId, input_tokens: totalInputTokens, output_tokens: totalOutputTokens, model: usedModel });
-      if (logError) console.error("usage was not recorded:", String(logError.message ?? logError));
-    }
-
-    return json({ reply: cited.text || finalReply, actions_taken: actionsTaken });
+    // Older app versions don't ask for a stream and get the whole answer at once.
+    if (body.stream !== true) return json(await answer());
+    return eventStream(async (send) => {
+      try {
+        send({ type: "done", ...(await answer(send)) });
+      } catch (err) {
+        send({ type: "error", ...failure(err) });
+      }
+    }, corsHeaders);
   } catch (err) {
-    console.error("ai-tutor-chat error:", err);
-    if (err instanceof GroqError && err.status === 504) {
-      return json({ error: "That took too long to answer. Please try again." }, 504);
-    }
-    if (err instanceof GroqError && (err.status === 429 || err.status >= 500)) {
-      return json({ error: "The tutor is getting a lot of requests right now. Please try again in a moment." }, 503, { "Retry-After": "15" });
-    }
-    return json({ error: "Something went wrong generating a response. Please try again." }, 500);
+    const { status, error } = failure(err);
+    return json({ error }, status, status === 503 ? { "Retry-After": "15" } : {});
   }
 });

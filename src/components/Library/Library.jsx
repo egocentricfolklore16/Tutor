@@ -122,7 +122,7 @@ function LibraryItem({
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 break-words font-bold text-slate-900 dark:text-slate-100" title={title}>{title}</h3>
-          <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">{date}</p>
+          <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">{date}</p>
         </div>
       </div>
       <div className="mt-3 min-w-0">{category}</div>
@@ -756,7 +756,7 @@ function Library({ session }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-400 mr-1 hidden sm:inline">Add standalone:</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 hidden sm:inline">Add standalone:</span>
             <button
               type="button"
               onClick={() => setCreationType(creationType === "note" ? null : "note")}

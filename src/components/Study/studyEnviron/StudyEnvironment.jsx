@@ -22,6 +22,7 @@ import {
 import supabase from "../../../lib/supabase";
 import { formatTimeSlot } from "../../../lib/plannerUtils.js";
 import { useAITutor } from "../../../app/AITutorContext";
+import { confirmAction } from "../../common/dialogs.js";
 import { useStudySession } from "../../../hooks/useStudySession";
 import { useGamification } from "../../../features/gamification";
 import Flashcards from "./Flashcards";
@@ -32,6 +33,16 @@ import LoadingCompanion from "../../common/LoadingCompanion";
 
 // Lumo's panel names mapped to the tools on this page.
 const PANEL_TOOLS = { quizzes: "quizzicle", flashcards: "flashcards", notes: "notes", resources: "resources" };
+
+const openToolKey = (studyId) => `hyper-tutor-open-tool:${studyId}`;
+const readOpenTool = (studyId) => {
+  try {
+    const saved = sessionStorage.getItem(openToolKey(studyId));
+    return Object.values(PANEL_TOOLS).includes(saved) ? saved : "pomodoro";
+  } catch {
+    return "pomodoro";
+  }
+};
 
 const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => {
   const {
@@ -51,7 +62,8 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
   const { streak } = useGamification();
   const { currentStreak } = streak;
 
-  const [activeTool, setActiveTool] = useState("pomodoro");
+  const { Studyid } = useParams();
+  const [activeTool, setActiveTool] = useState(() => readOpenTool(Studyid));
   const [session, setSession] = useState(incomingSession || null);
   const [isLoading, setIsLoading] = useState(!incomingSession);
   const [error, setError] = useState("");
@@ -72,8 +84,16 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     setTimeline((prev) => [...prev, eventItem]);
   };
 
-  const { Studyid } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Reloading the page brings back the tool that was open in this course.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(openToolKey(Studyid), activeTool);
+    } catch {
+      // Storage is blocked; the page opens on the timer instead.
+    }
+  }, [Studyid, activeTool]);
   const navigate = useNavigate();
 
   const toTitleCase = (value) =>
@@ -141,6 +161,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     setIsGoalReached,
     isCompleting,
     completionError,
+    pauseError,
     isCompleted,
     durationSeconds,
     pause,
@@ -234,7 +255,12 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
   };
 
   const handleLeaveSession = async () => {
-    await pause();
+    const { error } = await pause();
+    if (error && !(await confirmAction({
+      title: "Leave without saving?",
+      message: "We couldn't save your place. If you leave now, the time from this sitting may be lost.",
+      confirmLabel: "Leave anyway",
+    }))) return;
     navigate("/courses");
   };
 
@@ -453,6 +479,12 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
             Finish session
           </button>
         </div>
+        {pauseError && (
+          <div role="alert" className="mt-4 flex max-w-md flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {pauseError}
+            <button type="button" onClick={pause} className="min-h-11 rounded-xl px-3 font-bold underline">Save again</button>
+          </div>
+        )}
         {completionError && (
           <p role="alert" className="mt-4 max-w-md rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             {completionError}

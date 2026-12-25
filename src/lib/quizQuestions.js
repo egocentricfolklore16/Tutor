@@ -1,3 +1,6 @@
+// The database and the tutor both allow two to six options.
+const MAX_OPTIONS = 6;
+
 function cleanQuizString(value) {
   if (typeof value !== "string") return "";
   let cleaned = value.trim().replace(/,\s*$/, "");
@@ -34,8 +37,8 @@ export function normalizeQuizQuestion(row, position) {
       throw new Error(`Question ${position + 1} has invalid options.`);
     }
   }
-  if (!Array.isArray(options) || options.length < 2 || options.length > 4) {
-    throw new Error(`Question ${position + 1} must have between two and four options.`);
+  if (!Array.isArray(options) || options.length < 2 || options.length > MAX_OPTIONS) {
+    throw new Error(`Question ${position + 1} must have between two and six options.`);
   }
 
   options = options.map(cleanQuizString);
@@ -58,7 +61,7 @@ export function normalizeQuizQuestion(row, position) {
         ? rawCorrectAnswer
         : String(rawCorrectIndex)
     );
-    if (/^[A-D]$/i.test(correctValue)) {
+    if (/^[A-F]$/i.test(correctValue)) {
       correctIndex = correctValue.toUpperCase().charCodeAt(0) - 65;
     } else if (/^\d+$/.test(correctValue)) {
       correctIndex = Number(correctValue);
@@ -69,7 +72,7 @@ export function normalizeQuizQuestion(row, position) {
     }
   }
 
-  if (correctIndex < 0 || correctIndex > 3 || correctIndex >= options.length) {
+  if (correctIndex < 0 || correctIndex >= options.length) {
     throw new Error(`Question ${position + 1} has an invalid correct answer.`);
   }
 
@@ -81,6 +84,22 @@ export function normalizeQuizQuestion(row, position) {
     correctIndex,
     ...(explanation ? { explanation } : {}),
   };
+}
+
+/** Quizzes ready to take. One that is damaged is counted and left out, so it can't hide the others. */
+export function normalizeQuizzes(rows) {
+  const quizzes = [];
+  let skipped = 0;
+  for (const quiz of rows || []) {
+    try {
+      const questions = [...(quiz.questions || [])].sort((a, b) => a.position - b.position).map(normalizeQuizQuestion);
+      quizzes.push({ ...quiz, questions });
+    } catch (error) {
+      console.error(`Quiz ${quiz?.id} could not be opened:`, error);
+      skipped += 1;
+    }
+  }
+  return { quizzes, skipped };
 }
 
 /** The attempt to save for a set of answers, given as { [questionId]: optionIndex }. */

@@ -25,6 +25,7 @@ export default function QuizModal({
   onTryAgain,
   onDone,
   result,
+  keepsAnswers = false,
 }) {
   const [, setFocusedQuestionIndex] = useState(0);
   const [ringAnimated, setRingAnimated] = useState(false);
@@ -53,7 +54,7 @@ export default function QuizModal({
     const losesAnswers = !isResults && answeredCount > 0;
     const confirmed = !losesAnswers || (await confirmAction({
       title: "Close this quiz?",
-      message: "Your selected answers will be lost.",
+      message: keepsAnswers ? "Your answers are saved on this device, so you can carry on later." : "Your selected answers will be lost.",
       confirmLabel: "Close quiz",
     }));
     if (confirmed) onClose();

@@ -1,6 +1,8 @@
 /**
  * Resolves learning style strategy guidance based on onboarding learning style preference.
- * Supported onboarding options: "Visual", "Practice first", "Step-by-step", "Conversation".
+ * Settings saves one of "Visual", "Practice first", "Step-by-step" or "Conversation". Onboarding saves
+ * one or more of "Explanations", "Practice questions", "Examples", "Quizzes", "Step-by-step",
+ * joined with commas; the first one decides.
  *
  * @param {string | null | undefined} rawStyle - Raw learning style from profile
  * @returns {{ label: string, strategy: string }}
@@ -13,7 +15,7 @@ export function getLearningStyleSuggestion(rawStyle) {
     };
   }
 
-  const normalized = rawStyle.trim().toLowerCase();
+  const normalized = rawStyle.split(",")[0].trim().toLowerCase();
 
   switch (normalized) {
     case "visual":
@@ -23,12 +25,16 @@ export function getLearningStyleSuggestion(rawStyle) {
       };
     case "practice first":
     case "practice-first":
+    case "practice questions":
+    case "quizzes":
       return {
         label: "Practice-First Learner",
         strategy: "immediate problem sets and active recall drills before reviewing theory",
       };
     case "step-by-step":
     case "step by step":
+    case "explanations":
+    case "examples":
       return {
         label: "Step-by-Step Learner",
         strategy: "breaking complex topics into progressive, structured bite-sized steps",

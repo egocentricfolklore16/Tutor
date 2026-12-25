@@ -45,6 +45,17 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
+/**
+ * A payment event that will never succeed however often it is sent again, such as a wrong amount.
+ * Any other error is treated as temporary, so the webhook asks Paystack to send the event again.
+ */
+export class PaymentRejectedError extends Error {}
+
+/** The HTTP status the webhook should answer with after an error. */
+export function webhookStatusFor(error: unknown): number {
+  return error instanceof PaymentRejectedError ? 200 : 500;
+}
+
 export interface ProcessPaymentParams {
   supabaseClient: any;
   reference: string;
@@ -74,13 +85,13 @@ export async function processVerifiedPayment({
   paystackData,
 }: ProcessPaymentParams) {
   if (!reference || typeof reference !== "string" || !reference.trim()) {
-    throw new Error("Missing or invalid payment reference");
+    throw new PaymentRejectedError("Missing or invalid payment reference");
   }
 
   const cleanReference = reference.trim();
 
   if (!paystackData || typeof paystackData !== "object") {
-    throw new Error("Missing or invalid Paystack payment data");
+    throw new PaymentRejectedError("Missing or invalid Paystack payment data");
   }
 
   let metadata: any = paystackData?.metadata || {};
@@ -120,11 +131,11 @@ export async function processVerifiedPayment({
     rawUserId !== null && rawUserId !== undefined ? String(rawUserId).trim() : "";
 
   if (!planId) {
-    throw new Error("Missing planId in Paystack metadata");
+    throw new PaymentRejectedError("Missing planId in Paystack metadata");
   }
 
   if (!userId) {
-    throw new Error("Missing userId in Paystack metadata");
+    throw new PaymentRejectedError("Missing userId in Paystack metadata");
   }
 
   // 1. Fetch plan details server-side from `plans` table (trusted single source of truth)
@@ -134,12 +145,16 @@ export async function processVerifiedPayment({
     .eq("id", planId)
     .single();
 
+  // PGRST116 means no such plan. Any other error is a failed lookup, which is worth retrying.
+  if (planError && planError.code && planError.code !== "PGRST116") {
+    throw new Error(`Plan could not be loaded: ${planError.message}`);
+  }
   if (planError || !plan) {
-    throw new Error(`Plan not found: ${planId}`);
+    throw new PaymentRejectedError(`Plan not found: ${planId}`);
   }
 
   if (plan.is_active === false) {
-    throw new Error(`Plan is not active: ${planId}`);
+    throw new PaymentRejectedError(`Plan is not active: ${planId}`);
   }
 
   let rawAmount = paystackData?.amount;
@@ -161,19 +176,22 @@ export async function processVerifiedPayment({
       : Math.round((plan.price_naira || 0) * 100);
 
   // 2. Idempotency check: validate user ownership on existing reference & return existing record if already successful
-  const { data: existingPayment } = await supabaseClient
+  const { data: existingPayment, error: lookupError } = await supabaseClient
     .from("payments")
     .select("*")
     .eq("reference", cleanReference)
     .maybeSingle();
+  if (lookupError) {
+    throw new Error(`Payment could not be looked up: ${lookupError.message}`);
+  }
 
   if (existingPayment) {
     if (existingPayment.user_id !== userId) {
-      throw new Error("Payment reference belongs to another user");
+      throw new PaymentRejectedError("Payment reference belongs to another user");
     }
 
     if (existingPayment.status === "refunded") {
-      throw new Error("Payment reference has been refunded and cannot be processed");
+      throw new PaymentRejectedError("Payment reference has been refunded and cannot be processed");
     }
 
     if (existingPayment.status === "success") {
@@ -239,17 +257,17 @@ export async function processVerifiedPayment({
     }
 
     if (paystackData.status !== "success") {
-      throw new Error(`Payment verification failed: status is ${paystackData.status}`);
+      throw new PaymentRejectedError(`Payment verification failed: status is ${paystackData.status}`);
     }
 
     if (receivedCurrency !== expectedCurrency) {
-      throw new Error(
+      throw new PaymentRejectedError(
         `Currency mismatch: expected ${expectedCurrency}, received ${receivedCurrency}`
       );
     }
 
     if (receivedAmountKobo !== expectedAmountKobo) {
-      throw new Error(
+      throw new PaymentRejectedError(
         `Amount mismatch: expected ${expectedAmountKobo} kobo, received ${receivedAmountKobo} kobo`
       );
     }
@@ -355,20 +373,23 @@ export async function processRefundedPayment({
   reference,
 }: ProcessRefundParams) {
   if (!reference || typeof reference !== "string" || !reference.trim()) {
-    throw new Error("Missing or invalid payment reference");
+    throw new PaymentRejectedError("Missing or invalid payment reference");
   }
 
   const cleanReference = reference.trim();
 
   // 1. Fetch existing payment record
-  const { data: existingPayment } = await supabaseClient
+  const { data: existingPayment, error: lookupError } = await supabaseClient
     .from("payments")
     .select("*")
     .eq("reference", cleanReference)
     .maybeSingle();
+  if (lookupError) {
+    throw new Error(`Payment could not be looked up: ${lookupError.message}`);
+  }
 
   if (!existingPayment) {
-    throw new Error(`Payment reference not found for refund: ${cleanReference}`);
+    throw new PaymentRejectedError(`Payment reference not found for refund: ${cleanReference}`);
   }
 
   if (existingPayment.status === "refunded") {

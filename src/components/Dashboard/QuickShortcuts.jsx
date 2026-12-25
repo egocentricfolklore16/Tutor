@@ -1,8 +1,9 @@
 import { ArrowRight, BookOpen, CalendarDays, MessageCircle, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useAITutor } from "../../app/AITutorContext";
 
 const shortcuts = [
-  { title: "Tutor chat", description: "Ask about a tricky idea", path: "/courses", icon: MessageCircle, accent: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+  { title: "Tutor chat", description: "Ask about a tricky idea", opensTutor: true, icon: MessageCircle, accent: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
   { title: "Plan a session", description: "Make time for your goals", path: "/Planner", icon: CalendarDays, accent: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
   { title: "Open library", description: "Return to saved resources", path: "/Library", icon: BookOpen, accent: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
   { title: "Review progress", description: "See your learning trend", path: "/Progress", icon: Sparkles, accent: "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" },
@@ -10,6 +11,7 @@ const shortcuts = [
 
 function QuickShortcuts() {
   const navigate = useNavigate();
+  const { setIsOpen } = useAITutor();
 
   return (
     <section aria-labelledby="quick-shortcuts-title">
@@ -17,11 +19,11 @@ function QuickShortcuts() {
         Quick shortcuts
       </p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {shortcuts.map(({ title, description, path, icon: Icon, accent }) => (
+        {shortcuts.map(({ title, description, path, opensTutor, icon: Icon, accent }) => (
           <button
             key={title}
             type="button"
-            onClick={() => navigate(path)}
+            onClick={() => (opensTutor ? setIsOpen(true) : navigate(path))}
             className="group flex min-h-[140px] min-w-0 flex-col rounded-2xl border border-slate-200/70 bg-white p-3 text-left shadow-sm transition hover:border-emerald-300 hover:shadow-md dark:border-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-slate-900 dark:hover:bg-slate-800 sm:p-4 motion-reduce:transition-none"
           >
             <div className="flex items-start justify-between gap-2">

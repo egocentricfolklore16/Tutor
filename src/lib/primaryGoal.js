@@ -37,3 +37,8 @@ export function getPrimaryGoalNote(primaryGoal) {
 
   return "Focusing on building consistent study habits and overall academic success.";
 }
+
+// Wording used by onboarding before it matched Settings.
+const EARLIER_GOALS = { "Pass an exam": "Prepare for an exam", "Improve grades": "Improve my grades" };
+
+export const canonicalGoal = (goal) => EARLIER_GOALS[goal] ?? goal;

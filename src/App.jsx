@@ -5,7 +5,6 @@ import supabase from "./lib/supabase.js";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import DialogHost from "./components/common/DialogHost.jsx";
-import SplashScreen from "./components/common/SplashScreen.jsx";
 import { syncAndCheckAchievements } from "./lib/achievementSync.js";
 import ScrollToTop from "./components/common/ScrollToTop.jsx";
 import { clearPasswordRecovery, isPasswordRecoveryPending, markPasswordRecovery } from "./lib/passwordRecovery.js";
@@ -233,7 +232,6 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <SplashScreen />
       <DialogHost />
       {loading || onboardingLoading ? (
         <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">

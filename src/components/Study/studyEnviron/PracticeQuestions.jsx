@@ -13,7 +13,8 @@ import { gamificationService } from "../../../features/gamification";
 import { useRealtimeTables } from "../../../lib/realtime/index.js";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
 import QuizModal from "../QuizModal.jsx";
-import { gradeQuiz, normalizeQuizQuestion } from "../../../lib/quizQuestions.js";
+import { gradeQuiz, normalizeQuizzes } from "../../../lib/quizQuestions.js";
+import { clearQuizDraft, readQuizDraft, saveQuizDraft } from "../../../lib/quizDrafts.js";
 
 function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, requestedQuizId, onQuizOpened }) {
   const { setQuizInProgress, sendTutorEvent, askInPanel } = useAITutor();
@@ -54,12 +55,10 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
         .order("created_at", { ascending: false });
       if (quizError) throw quizError;
 
-      const quizList = (quizData || []).map((quiz) => ({
-        ...quiz,
-        questions: [...(quiz.questions || [])]
-          .sort((a, b) => a.position - b.position)
-          .map(normalizeQuizQuestion),
-      }));
+      const { quizzes: quizList, skipped } = normalizeQuizzes(quizData);
+      if (skipped) {
+        setError(`${skipped === 1 ? "One quiz" : `${skipped} quizzes`} can't be opened because a question is incomplete. Ask your tutor for a new one.`);
+      }
       setQuizzes(quizList);
 
       if (quizList.length > 0 && activeUserId) {
@@ -121,7 +120,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
     setError("");
     setResult(null);
     setActiveQuizId(quiz.id);
-    setAnswers({});
+    setAnswers(readQuizDraft(userId, quiz));
     setLastCompleted(null);
     setQuizInProgress({
       quiz_id: quiz.id,
@@ -129,7 +128,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
       question_number: 1,
       total: quiz.questions.length,
     });
-  }, [quizzes, setQuizInProgress]);
+  }, [quizzes, setQuizInProgress, userId]);
 
   useEffect(() => {
     if (!requestedQuizId || isLoading) return;
@@ -155,8 +154,12 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
   }, [setQuizInProgress]);
 
   const selectAnswer = useCallback((questionId, selectedIndex) => {
-    setAnswers((current) => ({ ...current, [questionId]: selectedIndex }));
-  }, []);
+    setAnswers((current) => {
+      const next = { ...current, [questionId]: selectedIndex };
+      saveQuizDraft(userId, activeQuizId, next);
+      return next;
+    });
+  }, [userId, activeQuizId]);
 
   const finishQuiz = async () => {
     if (!activeQuiz || savingId) return;
@@ -184,6 +187,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
         .select()
         .single();
       if (attemptError) throw attemptError;
+      clearQuizDraft(userId, activeQuiz.id);
 
       setQuizAttemptsMap((previous) => ({
         ...previous,
@@ -309,6 +313,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
                 {quizzes.map((quiz) => {
                   const attempts = quizAttemptsMap[quiz.id] || [];
                   const latestAttempt = attempts[0];
+                  const draftCount = Object.keys(readQuizDraft(userId, quiz)).length;
                   const bestScore = attempts.reduce((best, attempt) => Math.max(best, Number(attempt.score || 0)), 0);
                   return (
                     <article key={quiz.id} className="w-full rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-indigo-300 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900/45 dark:hover:border-indigo-700">
@@ -364,7 +369,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
                         className={`mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#18211f] ${theme?.quizAccentButton || "bg-green-600 text-white hover:bg-green-700 dark:bg-green-500 dark:hover:bg-green-400"}`}
                       >
                         {latestAttempt ? <RotateCcw className="h-4 w-4" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
-                        {latestAttempt ? "Retake practice set" : "Start practice set"}
+                        {draftCount ? `Continue (${draftCount} of ${quiz.questions.length} answered)` : latestAttempt ? "Retake practice set" : "Start practice set"}
                       </button>
                     </article>
                   );
@@ -392,6 +397,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
           onTryAgain={tryAgain}
           onDone={closeQuiz}
           result={result}
+          keepsAnswers
         />
       )}
     </>

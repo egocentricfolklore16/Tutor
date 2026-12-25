@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { processVerifiedPayment, processRefundedPayment, timingSafeEqualStrings } from "../_shared/payment-processor.ts";
+import { processVerifiedPayment, processRefundedPayment, timingSafeEqualStrings, webhookStatusFor } from "../_shared/payment-processor.ts";
 
 async function verifyPaystackSignature(
   rawBody: string,
@@ -65,19 +65,23 @@ Deno.serve(async (req) => {
         const supabaseUrl = Deno.env.get("SUPABASE_URL");
         const supabaseServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-        if (supabaseUrl && supabaseServiceRoleKey) {
-          const supabaseClient = createClient(supabaseUrl, supabaseServiceRoleKey);
-          try {
-            await processVerifiedPayment({
-              supabaseClient,
-              reference: reference.trim(),
-              paystackData: eventData,
-            });
-          } catch (procErr: any) {
-            // If event was charge.failed, processVerifiedPayment will record the failure row and throw.
-            // Catch and log so response to Paystack remains 200 OK.
-            console.warn(`Processed payment event ${event} with expected rejection:`, procErr.message);
-          }
+        if (!supabaseUrl || !supabaseServiceRoleKey) {
+          console.error("Missing Supabase settings: the payment event was not recorded");
+          return new Response("Server configuration error", { status: 500 });
+        }
+        const supabaseClient = createClient(supabaseUrl, supabaseServiceRoleKey);
+        try {
+          await processVerifiedPayment({
+            supabaseClient,
+            reference: reference.trim(),
+            paystackData: eventData,
+          });
+        } catch (procErr: any) {
+          // Rejections (a failed charge, a wrong amount) are final and acknowledged. Anything else
+          // is temporary: a 500 makes Paystack send the event again, so a paid charge isn't lost.
+          const status = webhookStatusFor(procErr);
+          console.warn(`Payment event ${event} was not applied (${status}):`, procErr.message);
+          if (status !== 200) return new Response("Temporary error", { status });
         }
       } else {
         console.warn(`Paystack webhook event ${event} received without valid reference or data payload`);
@@ -87,17 +91,21 @@ Deno.serve(async (req) => {
         const supabaseUrl = Deno.env.get("SUPABASE_URL");
         const supabaseServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-        if (supabaseUrl && supabaseServiceRoleKey) {
-          const supabaseClient = createClient(supabaseUrl, supabaseServiceRoleKey);
-          try {
-            await processRefundedPayment({
-              supabaseClient,
-              reference: reference.trim(),
-              paystackData: eventData,
-            });
-          } catch (refundErr: any) {
-            console.warn(`Processed refund event ${event} with error:`, refundErr.message);
-          }
+        if (!supabaseUrl || !supabaseServiceRoleKey) {
+          console.error("Missing Supabase settings: the payment event was not recorded");
+          return new Response("Server configuration error", { status: 500 });
+        }
+        const supabaseClient = createClient(supabaseUrl, supabaseServiceRoleKey);
+        try {
+          await processRefundedPayment({
+            supabaseClient,
+            reference: reference.trim(),
+            paystackData: eventData,
+          });
+        } catch (refundErr: any) {
+          const status = webhookStatusFor(refundErr);
+          console.warn(`Refund event ${event} was not applied (${status}):`, refundErr.message);
+          if (status !== 200) return new Response("Temporary error", { status });
         }
       } else {
         console.warn(`Paystack webhook event ${event} received without valid reference or data payload`);
@@ -110,10 +118,6 @@ Deno.serve(async (req) => {
     });
   } catch (error: any) {
     console.error("Error processing Paystack webhook:", error);
-    // Respond with 200 to acknowledge webhook receipt even if processing error occurs, preventing infinite retries
-    return new Response(JSON.stringify({ status: "error", message: error.message }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response("Temporary error", { status: 500 });
   }
 });

@@ -406,7 +406,7 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
                       >
                         {conv.name}
                       </p>
-                      <span className="text-[10px] text-slate-400 font-normal shrink-0">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-normal shrink-0">
                         {formatRelativeTime(conv.updatedAt)}
                       </span>
                     </div>

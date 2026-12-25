@@ -4,6 +4,27 @@ export const MAX_HISTORY_MESSAGE_CHARS = 4000;
 export const MAX_HISTORY_TOTAL_CHARS = 8000;
 export const RATE_LIMIT_WINDOW_MINUTES = 10;
 export const RATE_LIMIT_MAX_REQUESTS = 30;
+export const DAILY_LIMIT_DEFAULT = 150;
+
+export interface Usage {
+  recent: number | null;
+  today: number | null;
+  failed: boolean;
+}
+
+/** Why a request must wait, or null if it may go ahead. If usage can't be read, nothing is spent. */
+export function usageBlock({ recent, today, failed }: Usage, dailyLimit = DAILY_LIMIT_DEFAULT) {
+  if (failed) {
+    return { status: 503, retryAfter: "30", error: "The tutor can't start right now. Your message is safe, so please try again in a moment." };
+  }
+  if ((recent ?? 0) >= RATE_LIMIT_MAX_REQUESTS) {
+    return { status: 429, retryAfter: "60", error: "You're sending messages very quickly. Please wait a minute and try again." };
+  }
+  if ((today ?? 0) >= dailyLimit) {
+    return { status: 429, retryAfter: "3600", error: "You've reached the tutor's limit for the last 24 hours. Your notes, cards and quizzes are still open to study with." };
+  }
+  return null;
+}
 export const MIN_SESSION_HOURS = 0.25;
 export const MAX_SESSION_HOURS = 12;
 

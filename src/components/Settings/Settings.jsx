@@ -10,6 +10,7 @@ import SocraticStrictness from "./SocraticStrictness";
 import NotificationSettings from "./NotificationSettings";
 import PageContainer from "../common/PageContainer";
 import { hasAccessibilityNeed } from "../../lib/accessibility.js";
+import { canonicalGoal } from "../../lib/primaryGoal.js";
 import { getSubjectOptions } from "../../lib/userSubjects.js";
 import { useGuide } from "../../features/guide/useGuide";
 import { useAITutor } from "../../app/AITutorContext";
@@ -18,7 +19,7 @@ import LegalLinks from "../Legal/LegalLinks";
 
 const STORAGE_BUCKET = "user-images";
 const levels = ["Beginner", "Intermediate", "Advanced", "High school", "College / university", "Working professional", "Independent learner", "9th Grade", "10th Grade", "11th Grade", "12th Grade", "College Freshman", "College Student", "Professional"];
-const primaryGoalOptions = ["Improve my grades", "Prepare for an exam", "Learn a new skill", "Advance my career"];
+const primaryGoalOptions = ["Improve my grades", "Prepare for an exam", "Learn a new skill", "Advance my career", "Just curious"];
 const learnerTypeOptions = ["Academic achiever", "Struggling learner", "Lifelong learner"];
 const styles = ["Visual", "Practice first", "Step-by-step", "Conversation"];
 const accessibilityOptions = ["Screen reader", "Text-to-speech", "High contrast", "Larger text", "None"];
@@ -45,7 +46,7 @@ function Settings() {
   const guide = useGuide();
   const fileInputRef = useRef(null);
   const [currentUser, setCurrentUser] = useState(null);
-  const [settings, setSettings] = useState({ ...defaultSettings, primaryGoal: profile?.primary_goal || defaultSettings.primaryGoal, learnerType: profile?.learner_type || defaultSettings.learnerType, studentLevel: profile?.education_level || "", subject: profile?.settings_subject || profile?.subjects?.[0] || "", currentTopic: profile?.current_topic || "", curriculumStandard: profile?.curriculum_standard || "None/General", learningStyle: profile?.learning_style || defaultSettings.learningStyle, knowledgeGaps: profile?.knowledge_gaps || [], accessibilityNeeds: profile?.accessibility_needs || [], language: profile?.language || "English", reducedMotion: profile?.reduced_motion || false, collaborationInterest: profile?.collaboration_interest || defaultSettings.collaborationInterest, preferredTime: profile?.preferred_time || defaultSettings.preferredTime, studyDays: profile?.study_days || defaultSettings.studyDays, weeklyHours: profile?.weekly_hours || defaultSettings.weeklyHours });
+  const [settings, setSettings] = useState({ ...defaultSettings, primaryGoal: canonicalGoal(profile?.primary_goal) || defaultSettings.primaryGoal, learnerType: profile?.learner_type || defaultSettings.learnerType, studentLevel: profile?.education_level || "", subject: profile?.settings_subject || profile?.subjects?.[0] || "", currentTopic: profile?.current_topic || "", curriculumStandard: profile?.curriculum_standard || "None/General", learningStyle: profile?.learning_style || defaultSettings.learningStyle, knowledgeGaps: profile?.knowledge_gaps || [], accessibilityNeeds: profile?.accessibility_needs || [], language: profile?.language || "English", reducedMotion: profile?.reduced_motion || false, collaborationInterest: profile?.collaboration_interest || defaultSettings.collaborationInterest, preferredTime: profile?.preferred_time || defaultSettings.preferredTime, studyDays: profile?.study_days || defaultSettings.studyDays, weeklyHours: profile?.weekly_hours || defaultSettings.weeklyHours });
   const [openSections, setOpenSections] = useState([true, true, true, true]);
   const [gapInput, setGapInput] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
@@ -80,7 +81,7 @@ function Settings() {
     if (!profile) return;
     setSettings({
       ...defaultSettings,
-      primaryGoal: profile.primary_goal || defaultSettings.primaryGoal,
+      primaryGoal: canonicalGoal(profile.primary_goal) || defaultSettings.primaryGoal,
       learnerType: profile.learner_type || defaultSettings.learnerType,
       studentLevel: profile.education_level || "",
       subject: profile.settings_subject || profile.subjects?.[0] || "",

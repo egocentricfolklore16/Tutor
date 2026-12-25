@@ -3,6 +3,7 @@ import { ExternalLink, FileUp, Link2, Loader2, Plus, Trash2, Youtube, FileText }
 import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
 import { sanitizeUrl } from "../../../lib/communityChat";
+import { isOldWordFile, resourceStatus } from "../../../lib/resourceStatus.js";
 import ResourcePreviewModal from "../../common/ResourcePreviewModal";
 import { useRealtimeTable } from "../../../lib/realtime/index.js";
 
@@ -262,8 +263,10 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
     }
   };
 
-  const renderExtractionBadge = (status) => {
-    if (!status) return null;
+  const renderExtractionBadge = (resource) => {
+    const state = resourceStatus(resource);
+    if (!state) return null;
+    const status = resource.extraction_status;
     const badgeStyles = {
       pending: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/70",
       done: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/70",
@@ -272,8 +275,8 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
     }[status] || "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
 
     return (
-      <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badgeStyles}`}>
-        {status}
+      <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${badgeStyles}`} title={state.hint}>
+        {state.label}
       </span>
     );
   };
@@ -334,7 +337,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
       </div>
 
       {mode === "file" ? (
-        <form onSubmit={saveFileUpload} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:flex-row md:items-center">
+        <form onSubmit={saveFileUpload} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:flex-row md:flex-wrap md:items-center">
           <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-500">
             <FileUp className="h-5 w-5 shrink-0 text-slate-400" />
             <span className="truncate">{selectedFile?.name || "Choose a file to attach (PDF, Word .doc/.docx, images, txt, md, csv - max 10MB)"}</span>
@@ -353,6 +356,9 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
           >
             {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Upload File
           </button>
+          {isOldWordFile(selectedFile?.name) && (
+            <p role="status" className="text-sm text-amber-900 md:basis-full dark:text-amber-200">You can keep this file here, but Lumo can&apos;t read old .doc files. To ask about it, save it as .docx or PDF first.</p>
+          )}
         </form>
       ) : (
         <form onSubmit={saveLinkResource} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -426,7 +432,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{resource.title}</p>
-                    {renderExtractionBadge(resource.extraction_status)}
+                    {renderExtractionBadge(resource)}
                   </div>
                   <p className="mt-0.5 text-xs capitalize text-slate-400 dark:text-slate-500">{getResourceLabel(resource)}</p>
                 </div>

@@ -1,3 +1,5 @@
+import { withoutSourceLinks } from "./sources.ts";
+
 export const MAX_STUDENT_MESSAGE_CHARS = 4000;
 export const MAX_HISTORY_MESSAGES = 20;
 export const MAX_HISTORY_MESSAGE_CHARS = 4000;
@@ -105,7 +107,7 @@ export function validateSchedule(args: { date?: unknown; start_time?: unknown; d
 
 export function sanitizeHistory(history: unknown): { role: "user" | "assistant"; content: string }[] {
   if (!Array.isArray(history)) return [];
-  const ok = history.filter((m) => m && typeof m === "object" && ((m as any).role === "user" || (m as any).role === "assistant") && typeof (m as any).content === "string" && (m as any).content.length > 0).map((m: any) => ({ role: m.role as "user" | "assistant", content: String(m.content).slice(0, MAX_HISTORY_MESSAGE_CHARS) }));
+  const ok = history.filter((m) => m && typeof m === "object" && ((m as any).role === "user" || (m as any).role === "assistant") && typeof (m as any).content === "string" && (m as any).content.length > 0).map((m: any) => ({ role: m.role as "user" | "assistant", content: withoutSourceLinks(String(m.content)).slice(0, MAX_HISTORY_MESSAGE_CHARS) }));
   // Keep the newest turns that fit: long histories would use up the model's tokens-per-minute limit.
   const kept: typeof ok = [];
   let budget = MAX_HISTORY_TOTAL_CHARS;

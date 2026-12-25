@@ -438,7 +438,7 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
                   <button
                     type="button"
                     onClick={() => setIsModeOpen(true)}
-                    aria-label={`Tutor mode: ${getTutorMode(strictness).label}. Change`}
+                    aria-label={`Tutor mode: ${getTutorMode(strictness).shortLabel}. Change`}
                     className="inline-flex min-h-10 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-300 dark:hover:bg-slate-800 motion-reduce:transition-none"
                   >
                     {getTutorMode(strictness).shortLabel}

@@ -16,6 +16,26 @@ const ACTION_TYPES = {
   log_knowledge_gap: "knowledge_gap",
 };
 
+/** Sources the server checked. Anything incomplete is dropped rather than shown as a broken link. */
+function readSources(sources) {
+  if (!Array.isArray(sources)) return [];
+  return sources.filter((source) => source && Number.isInteger(source.n) && typeof source.title === "string" && typeof source.excerpt === "string" && source.excerpt);
+}
+
+export const sourceName = ({ kind, title, page }) => `${kind === "note" ? "Your note: " : ""}${title}${page ? `, page ${page}` : ""}`;
+
+export const messageSources = (message) => message?.actions?.find((action) => action.type === "sources")?.data?.sources || [];
+
+/** The number a citation link such as #source-2 points to, or null for any other link. */
+export const citedNumber = (href) => Number(/^#source-(\d+)$/.exec(href || "")?.[1]) || null;
+
+/** An answer as plain text to copy, with its sources written out underneath. */
+export function copyableAnswer(message) {
+  const sources = messageSources(message);
+  const text = String(message?.text || "").replace(/\[(\d+)\]\(#source-\d+\)/g, "[$1]");
+  return sources.length ? `${text}\n\n${sources.map((source) => `[${source.n}] ${sourceName(source)}`).join("\n")}` : text;
+}
+
 /**
  * Turns the server's action list ({ tool, summary, quiz_id }) into the shape the chat cards use.
  * Chats saved by older versions already have { type, status, summary, data }; those pass through.
@@ -25,6 +45,10 @@ export function normalizeActions(actions) {
   return actions.flatMap((action) => {
     if (!action || typeof action !== "object") return [];
     if (typeof action.type === "string") return [{ status: "success", summary: "", data: {}, ...action }];
+    if (action.tool === "cite_sources") {
+      const sources = readSources(action.sources);
+      return sources.length ? [{ type: "sources", status: "success", summary: "", data: { sources } }] : [];
+    }
     const type = ACTION_TYPES[action.tool];
     if (!type) return []; // Lookups such as a library search have nothing to show.
     const data = {};

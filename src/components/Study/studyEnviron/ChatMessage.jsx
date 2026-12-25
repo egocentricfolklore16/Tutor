@@ -1,4 +1,4 @@
-import React, { memo, useState } from "react";
+import React, { memo, useId, useMemo, useState } from "react";
 import {
   AlertCircle,
   Ban,
@@ -18,7 +18,9 @@ import Avatar from "../../common/Avatar";
 import LumoAvatar from "../../common/LumoAvatar";
 import InlineTutorFeedback from "../../Feedback/InlineTutorFeedback";
 import TypewriterText from "./TypewriterText";
+import SourceList from "./SourceList";
 import { sanitizeUrl } from "../../../lib/communityChat";
+import { citedNumber, copyableAnswer, messageSources, sourceName } from "../../../lib/aiTutor.js";
 
 // Answers already typed out once. Reopening the panel must not type them again.
 const typedMessageIds = new Set();
@@ -140,6 +142,31 @@ const markdownComponents = {
   td: ({ children }) => <td className="border-t border-slate-200 px-3 py-2 align-top dark:border-slate-700">{children}</td>,
 };
 
+/** Links such as [1](#source-1) become small numbers that open the matching passage under the answer. */
+function withCitations(sources, onOpen) {
+  const Link = markdownComponents.a;
+  return {
+    ...markdownComponents,
+    a: ({ href, children }) => {
+      const number = citedNumber(href);
+      if (!number) return <Link href={href}>{children}</Link>;
+      const source = sources.find((item) => item.n === number);
+      if (!source) return null;
+      return (
+        <button
+          type="button"
+          onClick={() => onOpen(number)}
+          aria-label={`Source ${number}: ${sourceName(source)}`}
+          title={sourceName(source)}
+          className="mx-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-md bg-emerald-100 px-1 align-baseline text-xs font-semibold text-emerald-900 hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-950 dark:text-emerald-200"
+        >
+          {number}
+        </button>
+      );
+    },
+  };
+}
+
 function ChatMessage({
   message,
   isLast,
@@ -155,6 +182,14 @@ function ChatMessage({
   reducedMotion,
 }) {
   const [shouldType] = useState(() => Boolean(message.isNew) && !typedMessageIds.has(message.id));
+
+  const [openSource, setOpenSource] = useState(null);
+  const sourceIds = useId();
+  const sources = useMemo(() => messageSources(message), [message]);
+  const components = useMemo(() => withCitations(sources, (number) => {
+    setOpenSource(number);
+    document.getElementById(`${sourceIds}-${number}`)?.focus();
+  }), [sources, sourceIds]);
 
   if (message.sender === "user") {
     return (
@@ -187,7 +222,7 @@ function ChatMessage({
     );
   }
 
-  const actions = message.actions || [];
+  const actions = (message.actions || []).filter((action) => action.type !== "sources");
   return (
     <div className="group flex gap-3">
       <LumoAvatar size="xs" state="replied" className="mt-1" />
@@ -200,9 +235,11 @@ function ChatMessage({
             onComplete={() => typedMessageIds.add(message.id)}
             onTick={onTick}
             reducedMotion={reducedMotion}
-            components={markdownComponents}
+            components={components}
           />
         </div>
+
+        {sources.length > 0 && <SourceList sources={sources} openSource={openSource} onToggle={setOpenSource} idPrefix={sourceIds} />}
 
         {actions.length > 0 && (
           <div className="mt-3 space-y-2">
@@ -223,7 +260,7 @@ function ChatMessage({
 
         {/* Hover-only controls would be unreachable on touch screens, so they always show there and on the latest reply. */}
         <div className={`-ml-2 mt-1 flex flex-wrap items-center transition-opacity motion-reduce:transition-none ${isLast ? "" : "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"}`}>
-          <CopyButton text={message.text} label="Copy answer" className={ICON_BUTTON} />
+          <CopyButton text={copyableAnswer(message)} label="Copy answer" className={ICON_BUTTON} />
           {canRegenerate && (
             <button type="button" aria-label="Try a different answer" title="Try a different answer" onClick={onRegenerate} className={ICON_BUTTON}>
               <RefreshCw className="h-4 w-4" />

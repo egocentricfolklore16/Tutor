@@ -75,13 +75,12 @@ export function useLevelProgress() {
     if (!Array.isArray(leaderboardEntries)) return map;
 
     leaderboardEntries.forEach((entry) => {
-      const userXp = Number(entry.xp || entry.score || entry.xp_points) || 0;
-      const userLevel = calculateXpLevel(userXp).level;
+      const userLevel = calculateXpLevel(Number(entry.value) || 0).level;
 
       const avatarObj = {
         id: entry.user_id || entry.id || entry.username,
         name: entry.username || entry.full_name || entry.name || "Learner",
-        avatarUrl: entry.avatar_url || entry.user_img || entry.avatar,
+        userImg: entry.user_img,
         level: userLevel,
       };
 

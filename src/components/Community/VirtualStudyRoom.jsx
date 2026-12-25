@@ -1041,7 +1041,10 @@ export default function VirtualStudyRoom() {
                   ) : (
                     <div className="rounded-xl bg-slate-900 p-2.5 border border-slate-800">
                       <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 mb-1">
-                        <span className="text-emerald-400">{msg.name}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 text-emerald-400">
+                          <Avatar src={roster.find((member) => member.user_id === msg.user_id)?.user_img} name={msg.name} size="xs" />
+                          <span className="truncate">{msg.name}</span>
+                        </span>
                         <span>
                           {new Date(msg.created_at).toLocaleTimeString([], {
                             hour: "2-digit",

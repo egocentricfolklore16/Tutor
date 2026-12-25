@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useProfileImage } from "../../hooks/useProfileImage";
 
+/** A person's picture, or their initial. src is profiles.user_img as stored. */
 export default function Avatar({
   src,
   name,
@@ -12,7 +14,7 @@ export default function Avatar({
   onClick,
 }) {
   const navigate = useNavigate();
-  const [imgError, setImgError] = useState(false);
+  const { url, onError } = useProfileImage(src);
 
   const displayName = name || username || "Learner";
   const initial = displayName.charAt(0).toUpperCase();
@@ -47,11 +49,13 @@ export default function Avatar({
         isClickable ? "cursor-pointer hover:scale-105 active:scale-95" : ""
       } ${currentSizeClass} ${className}`}
     >
-      {src && !imgError ? (
+      {url ? (
         <img
-          src={src}
+          src={url}
           alt={displayName}
-          onError={() => setImgError(true)}
+          onError={onError}
+          decoding="async"
+          draggable={false}
           className="h-full w-full rounded-full object-cover shadow-surface"
         />
       ) : (

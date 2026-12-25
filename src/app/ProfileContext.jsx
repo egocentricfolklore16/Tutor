@@ -77,11 +77,7 @@ export function ProfileProvider({ user, children }) {
     }
     const { data, error } = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
     if (error) console.error("Unable to load learning profile:", error);
-    let nextProfile = data || null;
-    if (nextProfile?.user_img) {
-      const { data: signedImage } = await supabase.storage.from("user-images").createSignedUrl(nextProfile.user_img, 3600);
-      nextProfile = { ...nextProfile, avatar_url: signedImage?.signedUrl || "" };
-    }
+    const nextProfile = data || null;
     setProfile(nextProfile);
 
     // Sync timezone if different

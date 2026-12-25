@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Send, Trash2 } from "lucide-react";
+import { useProfile } from "../../../../app/ProfileContext";
 import Avatar from "../../../../components/common/Avatar";
 import { formatRelativeTime } from "../../../../lib/communityChat";
 import { addComment, deleteComment, fetchComments, MAX_POST_LENGTH } from "../../services/feedService";
 
 export default function ActivityComments({ activityId, commentCount, currentUserId, isActivityOwner, onUserClick, onChanged }) {
   const [comments, setComments] = useState(null);
+  const { profile } = useProfile();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -74,7 +76,8 @@ export default function ActivityComments({ activityId, commentCount, currentUser
         </ul>
       )}
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-rose-700 dark:text-rose-300">{error}</p>}
-      <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
+      <form onSubmit={handleSubmit} className="mt-3 flex items-center gap-2">
+        <Avatar src={profile?.user_img} name={profile?.full_name} username={profile?.username} size="sm" />
         <input value={text} onChange={(event) => setText(event.target.value)} maxLength={MAX_POST_LENGTH} aria-label="Write a comment" placeholder="Write a comment" className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-[#18211f] dark:text-white dark:placeholder:text-slate-400" />
         <button type="submit" disabled={sending || !text.trim()} aria-label="Send comment" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50">
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

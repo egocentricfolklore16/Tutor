@@ -330,7 +330,7 @@ export default function ChatHistoryDrawer({
           {showArchived ? "Back to chats" : "Archived chats"}
         </button>
         <div className="mt-auto flex items-center gap-2 border-t border-slate-100 px-1 pt-3 dark:border-slate-800">
-          <Avatar src={profile?.avatar_url || profile?.user_img} name={profile?.full_name || profile?.username} size="sm" />
+          <Avatar src={profile?.user_img} name={profile?.full_name || profile?.username} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">{profile?.full_name || profile?.username || "Learner"}</p>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">{profile?.subscription_tier || profile?.plan || "Free"} plan</p>

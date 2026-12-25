@@ -27,6 +27,8 @@ import supabase from "../../lib/supabase";
 import { useRealtimeTable } from "../../lib/realtime/index.js";
 import { toTime } from "../../lib/dates";
 import { useAppNotifications } from "../../app/NotificationsContext";
+import { fetchGroupOverview } from "../../features/community/services/groupsService";
+import Avatar from "../common/Avatar";
 import ResourcePicker from "./ResourcePicker";
 import ResourceCard from "./ResourceCard";
 import {
@@ -56,8 +58,8 @@ export default function ChatThread({
   const [peerLastReadAt, setPeerLastReadAt] = useState(null);
   const [senderProfiles, setSenderProfiles] = useState({});
   const [groupDetails, setGroupDetails] = useState(null);
-  const [groupMemberCount] = useState(0);
-  const [groupMembers] = useState([]);
+  const [groupMemberCount, setGroupMemberCount] = useState(0);
+  const [groupMembers, setGroupMembers] = useState([]);
   const [showGroupMembersSheet, setShowGroupMembersSheet] = useState(false);
 
   const [messages, setMessages] = useState([]);
@@ -109,8 +111,6 @@ export default function ChatThread({
   // Mobile Touch Action Sheet state
   const [mobileActionMsg, setMobileActionMsg] = useState(null);
 
-  // Avatar error fallback tracking
-  const [imgErrors, setImgErrors] = useState({});
 
   // Friendly toast notifications
   const [toastMessage, setToastMessage] = useState(null);
@@ -332,9 +332,16 @@ export default function ChatThread({
 
             if (isMounted && grp) {
               setGroupDetails(grp);
+              setGroupMemberCount(grp.member_count || 0);
             }
-          } catch {
-            // ignore if group table missing
+
+            const overview = await fetchGroupOverview(conv.study_group_id);
+            if (isMounted && overview?.is_member) {
+              setGroupMembers(overview.members);
+              setGroupMemberCount(overview.members.length);
+            }
+          } catch (groupError) {
+            console.error("Unable to load group members:", groupError);
           }
         }
       } catch (err) {
@@ -803,8 +810,6 @@ export default function ChatThread({
       ? peerProfile?.full_name || peerProfile?.username || "Direct Chat"
       : groupDetails?.name || "Group Chat";
 
-  const isPeerAvatarFallback = !peerProfile?.user_img || imgErrors["peer"];
-
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#14171c] overflow-hidden relative">
       {/* Toast Notification Banner */}
@@ -909,18 +914,7 @@ export default function ChatThread({
           >
             <div className="relative shrink-0">
               {conversation?.type === "direct" ? (
-                !isPeerAvatarFallback ? (
-                  <img
-                    src={peerProfile.user_img}
-                    alt={titleName}
-                    onError={() => setImgErrors((prev) => ({ ...prev, peer: true }))}
-                    className="h-8 w-8 rounded-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-200 font-medium text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100 text-xs">
-                    {titleName.charAt(0).toUpperCase()}
-                  </div>
-                )
+                <Avatar src={peerProfile?.user_img} name={titleName} size="sm" />
               ) : (
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-200 font-medium text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">
                   <Users className="h-3.5 w-3.5" />
@@ -1116,7 +1110,8 @@ export default function ChatThread({
                       }`}
                     >
                       {!isOwnCluster && conversation?.type === "group" && (
-                        <span className="mb-0.5 ml-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <span className="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          <Avatar src={senderProf?.user_img} name={senderName} size="xs" userId={cluster.senderId} />
                           {senderName}
                         </span>
                       )}
@@ -1533,13 +1528,7 @@ export default function ChatThread({
               {groupMembers.map((m) => (
                 <div key={m.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-2 dark:border-slate-800 dark:bg-[#18211f]">
                   <div className="flex items-center gap-2.5">
-                    {m.profile?.user_img ? (
-                      <img src={m.profile.user_img} alt={m.profile.username} className="h-8 w-8 rounded-full object-cover" />
-                    ) : (
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
-                        {(m.profile?.full_name || m.profile?.username || "U").charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <Avatar src={m.profile?.user_img} name={m.profile?.full_name} username={m.profile?.username} size="sm" />
                     <div>
                       <p className="text-xs font-bold text-slate-900 dark:text-white">{m.profile?.full_name || m.profile?.username || "Member"}</p>
                       <p className="text-[10px] text-slate-500">@{m.profile?.username || "user"}</p>

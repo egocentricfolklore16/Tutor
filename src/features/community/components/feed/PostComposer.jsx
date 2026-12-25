@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Loader2, Send } from "lucide-react";
+import { useProfile } from "../../../../app/ProfileContext";
+import Avatar from "../../../../components/common/Avatar";
 import { createPost, MAX_POST_LENGTH } from "../../services/feedService";
 
 export default function PostComposer({ currentUserId, groups, onPosted }) {
+  const { profile } = useProfile();
   const [text, setText] = useState("");
   const [audience, setAudience] = useState("friends");
   const [posting, setPosting] = useState(false);
@@ -27,7 +30,10 @@ export default function PostComposer({ currentUserId, groups, onPosted }) {
 
   return (
     <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-[#14171c]">
-      <label htmlFor="community-post" className="text-sm font-bold text-slate-900 dark:text-white">Share something with your study circle</label>
+      <div className="flex items-center gap-3">
+        <Avatar src={profile?.user_img} name={profile?.full_name} username={profile?.username} size="md" />
+        <label htmlFor="community-post" className="text-sm font-bold text-slate-900 dark:text-white">Share something with your study circle</label>
+      </div>
       <textarea
         id="community-post"
         value={text}

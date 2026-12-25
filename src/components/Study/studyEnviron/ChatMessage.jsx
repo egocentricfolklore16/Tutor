@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Target,
 } from "lucide-react";
+import Avatar from "../../common/Avatar";
 import LumoAvatar from "../../common/LumoAvatar";
 import InlineTutorFeedback from "../../Feedback/InlineTutorFeedback";
 import TypewriterText from "./TypewriterText";
@@ -162,9 +163,7 @@ function ChatMessage({
           <span className="sr-only">You said: </span>
           {message.text}
         </div>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200" aria-hidden="true">
-          {user?.avatar ? <img src={user.avatar} alt="" className="h-full w-full object-cover" /> : <span>{user?.name?.[0]?.toUpperCase() || "U"}</span>}
-        </div>
+        <span aria-hidden="true"><Avatar src={user?.avatar} name={user?.name} size="sm" /></span>
       </div>
     );
   }

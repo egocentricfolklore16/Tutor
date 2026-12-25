@@ -2,6 +2,7 @@ import { Bell, BookOpen, Command, FileText, Layers3, Lock, LogOut, Menu, Moon, S
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
+import { useProfileImage } from "../../hooks/useProfileImage";
 import { useGamification, useCelebrations, CelebrationLayer } from "../../features/gamification";
 import XpToast from "../../features/gamification/components/XpToast";
 import { useAppNotifications } from "../../app/NotificationsContext";
@@ -22,6 +23,7 @@ function GemIcon({ className }) {
 
 function DashboardHeader({ toggleSidebar }) {
   const { profile, darkMode, toggleDarkMode } = useProfile();
+  const profileImage = useProfileImage(profile?.user_img);
   const { xp, gems, toast } = useGamification();
   const { activeCelebration, dismissCelebration } = useCelebrations(xp.level, profile?.user_id);
   const { unreadCount: totalUnreadCount } = useAppNotifications();
@@ -307,7 +309,7 @@ function DashboardHeader({ toggleSidebar }) {
         {/* Profile Avatar */}
         <div className="relative">
           <button type="button" data-guide="topbar-profile" title="Profile menu" aria-label="Open profile menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-emerald-200 text-emerald-900 shadow-sm transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-800 dark:text-emerald-100">
-            {profile?.avatar_url ? <img src={profile.avatar_url} alt={`${name} profile`} className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" />}
+            {profileImage.url ? <img src={profileImage.url} onError={profileImage.onError} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-5 w-5" />}
           </button>
           {menuOpen && (
             <div className="absolute right-0 top-13 w-56 rounded-2xl bg-white p-2 text-sm shadow-overlay dark:bg-[#18211f] dark:text-white z-[220]">

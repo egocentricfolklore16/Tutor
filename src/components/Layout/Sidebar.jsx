@@ -4,6 +4,7 @@ import { CircleHelp, Layers3, LogOut, Settings as SettingsIcon } from "lucide-re
 import supabase from "../../lib/supabase";
 import { signOutUser } from "../../lib/signOut.js";
 import { useProfile } from "../../app/ProfileContext";
+import Avatar from "../common/Avatar";
 import FeedbackDialog from "../common/FeedbackDialog";
 
 function Sidebar({ isOpen, toggleSidebar, user }) {
@@ -299,17 +300,7 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
         <div className="mt-auto p-3 border-t border-slate-100 dark:border-slate-800/60">
           {/* User Info */}
           <div className={`flex items-center ${isOpen ? "px-1" : "justify-center"}`}>
-            {profile?.avatar_url ? (
-              <img
-                src={profile.avatar_url}
-                className="w-8 h-8 rounded-full shadow-xs"
-                alt="Profile"
-              />
-            ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-200 text-sm font-bold text-emerald-900 shadow-xs">
-                {(profile?.full_name || username).charAt(0).toUpperCase()}
-              </div>
-            )}
+            <Avatar src={profile?.user_img} name={profile?.full_name || username} size="sm" />
             {isOpen && (
               <p className="ml-3 min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-white">
                 {isLoading ? "Loading..." : profile?.full_name || username}

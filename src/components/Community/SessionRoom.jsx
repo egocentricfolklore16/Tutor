@@ -13,6 +13,7 @@ import {
 import supabase from "../../lib/supabase";
 import { useRealtimeTables } from "../../lib/realtime/index.js";
 import { toTime } from "../../lib/dates";
+import Avatar from "../common/Avatar";
 import ChatThread from "./ChatThread";
 
 export default function SessionRoom({
@@ -282,17 +283,7 @@ export default function SessionRoom({
                     key={part.id}
                     className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-xs dark:border-slate-800 dark:bg-[#14171c]"
                   >
-                    {prof?.user_img ? (
-                      <img
-                        src={prof.user_img}
-                        alt={name}
-                        className="h-8 w-8 rounded-full object-cover shrink-0"
-                      />
-                    ) : (
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
-                        {name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
+                    <Avatar src={prof?.user_img} name={name} size="sm" />
 
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-slate-900 dark:text-white">

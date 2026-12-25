@@ -1,4 +1,5 @@
 import { Bell, CalendarClock, HelpCircle, GraduationCap, Heart, Layers3, MessageSquare, TrendingUp, Users } from "lucide-react";
+import Avatar from "../common/Avatar";
 import AchievementIcon from "../common/AchievementIcon";
 import { getNotificationCategory } from "../../lib/notificationContent.js";
 
@@ -15,8 +16,8 @@ const ICONS = {
 };
 
 export default function NotificationIcon({ item, actor }) {
-  if (actor?.user_img) {
-    return <img src={actor.user_img} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />;
+  if (actor) {
+    return <span className="shrink-0" aria-hidden="true"><Avatar src={actor.user_img} name={actor.full_name} username={actor.username} size="md" /></span>;
   }
   const isAchievement = item.type === "achievement_unlocked";
   const category = getNotificationCategory(item.type);

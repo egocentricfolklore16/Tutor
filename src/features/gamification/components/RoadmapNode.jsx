@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { Check, LockKeyhole, Gift, ChevronRight, Sparkles } from "lucide-react";
+import Avatar from "../../../components/common/Avatar";
 
 export const RoadmapNode = memo(function RoadmapNode({
   node,
@@ -152,20 +153,7 @@ export const RoadmapNode = memo(function RoadmapNode({
           title={`${avatars.length} friend${avatars.length > 1 ? "s" : ""} at this level`}
         >
           {displayedAvatars.map((av) => (
-            <div
-              key={av.id}
-              className="h-5 w-5 rounded-full overflow-hidden border border-white dark:border-slate-800 bg-amber-200 dark:bg-amber-800 flex items-center justify-center text-[9px] font-bold text-amber-900 dark:text-amber-100"
-            >
-              {av.avatarUrl ? (
-                <img
-                  src={av.avatarUrl}
-                  alt={av.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                av.name.charAt(0).toUpperCase()
-              )}
-            </div>
+            <Avatar key={av.id} src={av.userImg} name={av.name} size="xs" className="border border-white dark:border-slate-800" />
           ))}
           {extraAvatarsCount > 0 && (
             <div className="h-5 w-5 rounded-full bg-slate-200 dark:bg-slate-700 text-[9px] font-extrabold text-slate-700 dark:text-slate-200 flex items-center justify-center border border-white dark:border-slate-800">

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Search, Users, Loader2, MessageSquare } from "lucide-react";
 import supabase from "../../lib/supabase";
+import Avatar from "../common/Avatar";
 import Modal from "../common/ResponsiveSheet";
 
 export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectFriend }) {
@@ -169,17 +170,7 @@ export default function FriendPicker({ isOpen, onClose, currentUserId, onSelectF
                   className="flex min-h-16 w-full items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/60 p-3 text-left transition hover:border-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:cursor-wait disabled:opacity-60 dark:border-slate-800/80 dark:bg-[#18211f] dark:hover:border-emerald-600"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    {friend.user_img ? (
-                      <img
-                        src={friend.user_img}
-                        alt={friend.username}
-                        className="h-10 w-10 rounded-full object-cover shrink-0"
-                      />
-                    ) : (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
-                        {(friend.full_name || friend.username || "U").charAt(0).toUpperCase()}
-                      </span>
-                    )}
+                    <Avatar src={friend.user_img} name={friend.full_name} username={friend.username} size="md" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
                         {friend.full_name || friend.username}

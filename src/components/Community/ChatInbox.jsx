@@ -3,6 +3,7 @@ import { MessageSquare, Search, Users, Loader2, Plus, UserPlus } from "lucide-re
 import supabase from "../../lib/supabase";
 import { toTime } from "../../lib/dates";
 import { formatRelativeTime, calculateUnreadCount } from "../../lib/communityChat";
+import Avatar from "../common/Avatar";
 import FriendPicker from "./FriendPicker";
 import { useRealtimeTable } from "../../lib/realtime/index.js";
 
@@ -12,7 +13,6 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState("all"); // 'all' | 'friends' | 'groups'
   const [showFriendPicker, setShowFriendPicker] = useState(false);
-  const [imgErrors, setImgErrors] = useState({});
   const [conversationIds, setConversationIds] = useState([]);
   const refreshTimerRef = useRef(null);
 
@@ -373,8 +373,6 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
               ? "Shared a resource"
               : "No messages yet";
 
-            const showFallback = !conv.avatarUrl || imgErrors[conv.id];
-
             return (
               <div
                 key={conv.id}
@@ -386,18 +384,7 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
                 <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
                   <div className="relative shrink-0">
                     {conv.type === "direct" ? (
-                      !showFallback ? (
-                        <img
-                          src={conv.avatarUrl}
-                          alt={conv.name}
-                          onError={() => setImgErrors((prev) => ({ ...prev, [conv.id]: true }))}
-                          className="h-9 w-9 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-200 font-medium text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100 text-xs">
-                          {conv.name.charAt(0).toUpperCase()}
-                        </div>
-                      )
+                      <Avatar src={conv.avatarUrl} name={conv.name} size="md" />
                     ) : (
                       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-200 font-medium text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200">
                         <Users className="h-4 w-4" />

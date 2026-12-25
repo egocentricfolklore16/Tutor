@@ -51,7 +51,7 @@ export function useLeaderboard({
       try {
         const { data, error: rpcError } = await supabase.rpc("get_leaderboard", {
           p_scope: scope,
-          p_period: period,
+          p_period: period === "all_time" ? "all" : period,
           p_metric: metric,
           p_group_id: scope === "group" ? groupId : null,
           p_limit: limit,

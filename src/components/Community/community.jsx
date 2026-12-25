@@ -25,6 +25,7 @@ import { useProfile } from "../../app/ProfileContext";
 import { useAppNotifications } from "../../app/NotificationsContext";
 import { getCollaborationInfo } from "../../lib/collaboration";
 import { getUserSubjectsList } from "../../lib/userSubjects.js";
+import Avatar from "../common/Avatar";
 import PageContainer from "../common/PageContainer";
 
 import ChatInbox from "./ChatInbox";
@@ -512,7 +513,8 @@ const Community = () => {
                             key={inv.id}
                             className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900"
                           >
-                            <div className="min-w-0 pr-2">
+                            <Avatar src={inv.inviter?.user_img} name={inv.inviter?.full_name} username={inv.inviter?.username} size="md" />
+                            <div className="min-w-0 flex-1 pr-2">
                               <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                                 {inv.group?.name || "Study Group"}
                               </p>

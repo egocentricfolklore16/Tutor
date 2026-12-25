@@ -4,6 +4,8 @@ import { Bell, Camera, ChevronDown, Loader2, Plus, Save, Send, ShieldAlert, Smar
 import { useProfile } from "../../app/ProfileContext";
 import supabase from "../../lib/supabase.js";
 import Billing from "./Billing";
+import { useProfileImage } from "../../hooks/useProfileImage";
+import { prepareProfileImage } from "../../lib/profileImages.js";
 import SocraticStrictness from "./SocraticStrictness";
 import NotificationSettings from "./NotificationSettings";
 import PageContainer from "../common/PageContainer";
@@ -71,6 +73,7 @@ function Settings() {
     loadUser();
   }, []);
 
+  const savedImage = useProfileImage(profile?.user_img);
   const resolvedUser = currentUser || (profile?.user_id ? { id: profile.user_id, email: profile.email } : null);
 
   useEffect(() => {
@@ -106,9 +109,15 @@ function Settings() {
     if (!user) { setError("Your Session Has Expired. Please Sign In Again."); setIsSaving(false); return; }
     let userImg = profile?.user_img;
     if (selectedFile) {
-      const extension = selectedFile.name.split(".").pop();
-      userImg = `${user.id}/profile-${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from(STORAGE_BUCKET).upload(userImg, selectedFile);
+      let picture;
+      try {
+        picture = await prepareProfileImage(selectedFile);
+      } catch (imageError) {
+        console.error("Unable to read the chosen picture:", imageError);
+        setError("That Image Couldn't Be Read. Please Choose A JPG Or PNG."); setIsSaving(false); return;
+      }
+      userImg = `${user.id}/profile-${crypto.randomUUID()}.jpg`;
+      const { error: uploadError } = await supabase.storage.from(STORAGE_BUCKET).upload(userImg, picture, { contentType: "image/jpeg" });
       if (uploadError) { setError(uploadError.message); setIsSaving(false); return; }
     }
     const updatedSubjects = settings.subject
@@ -125,7 +134,7 @@ function Settings() {
     setIsSaving(false);
   };
 
-  const image = preview || profile?.avatar_url;
+  const image = preview || savedImage.url;
   const name = profile?.full_name || profile?.username || "Learner";
   const subjectOptions = getSubjectOptions(settings.studentLevel);
   const fieldClass = "rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500";
@@ -144,7 +153,7 @@ function Settings() {
     {activeTab === "Privacy" ? <div className="space-y-6"><div><h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">Privacy</h2><p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Manage saved AI chat history.</p></div><div className="rounded-2xl border border-rose-200 p-4 dark:border-rose-900"><h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Clear all AI chat history</h3><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Permanently delete every Lumo conversation and message from your account.</p><button type="button" onClick={() => setClearConfirmOpen(true)} className="mt-4 min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Clear all AI chat history</button></div><section className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Legal policies</h3><p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">These policies are drafts and have not been approved.</p><LegalLinks className="mt-2" /></section></div> : null}
     {activeTab === "Billing" && <Billing user={resolvedUser} />}
     {activeTab === "Profile" && <div className="space-y-10"><div><h2 className="text-2xl font-bold text-slate-900">Profile</h2><p className="mt-1 text-sm text-slate-500">Your personal details</p></div>
-    <Section title="Change Profile Picture" description="Choose The Image You Want To Show In Your Sidebar." open={true} onToggle={() => {}}><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><button type="button" onClick={() => fileInputRef.current?.click()} className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-emerald-100 text-emerald-800">{image ? <img src={image} alt={`${name} profile`} className="h-full w-full object-cover" /> : <span className="text-3xl font-bold">{name.charAt(0).toUpperCase()}</span>}<span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition group-hover:opacity-100"><Camera size={22} /></span></button><div><p className="font-semibold">{name}</p><p className="mt-1 text-sm text-slate-500">Use A JPG, PNG, Or Other Image Up To 5 MB.</p><button type="button" onClick={() => fileInputRef.current?.click()} className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Choose Image</button><input ref={fileInputRef} type="file" accept="image/*" onChange={chooseFile} className="hidden" /></div></div></Section>
+    <Section title="Change Profile Picture" description="Choose The Picture You And Other Learners Will See." open={true} onToggle={() => {}}><div className="flex flex-col gap-5 sm:flex-row sm:items-center"><button type="button" onClick={() => fileInputRef.current?.click()} className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-emerald-100 text-emerald-800">{image ? <img src={image} onError={preview ? undefined : savedImage.onError} alt={`${name} profile`} className="h-full w-full object-cover" /> : <span className="text-3xl font-bold">{name.charAt(0).toUpperCase()}</span>}<span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition group-hover:opacity-100"><Camera size={22} /></span></button><div><p className="font-semibold">{name}</p><p className="mt-1 text-sm text-slate-500">Use A JPG, PNG, Or Other Image Up To 5 MB.</p><button type="button" onClick={() => fileInputRef.current?.click()} className="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Choose Image</button><input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseFile} className="hidden" /></div></div></Section>
     <Section title="Profile & Curriculum" description="Tell Hyper Tutor What You Are Learning And Where You Are Starting." open={openSections[0]} onToggle={() => toggleSection(0)}><div className="grid gap-5 md:grid-cols-2"><SelectField label="Student Level" value={settings.studentLevel} onChange={(value) => update("studentLevel", value)} options={levels} /><SelectField label="Primary Goal" value={settings.primaryGoal} onChange={(value) => update("primaryGoal", value)} options={primaryGoalOptions} /><SelectField label="Subject" value={settings.subject} onChange={(value) => update("subject", value)} options={subjectOptions} /><label className="block text-sm font-semibold text-slate-700">Current Topic<input value={settings.currentTopic} onChange={(event) => update("currentTopic", event.target.value)} placeholder="E.g. Cell Division" className={`mt-2 w-full ${fieldClass}`} /></label><SelectField label="Curriculum Standard" value={settings.curriculumStandard} onChange={(value) => update("curriculumStandard", value)} options={["AP Biology", "Common Core Algebra II", "IB Math SL", "None/General"]} /><label className="block text-sm font-semibold text-slate-700">Target Weekly Study Hours<input type="number" min="1" max="80" value={settings.weeklyHours} onChange={(event) => update("weeklyHours", event.target.value)} placeholder="E.g. 5" className={`mt-2 w-full ${fieldClass}`} /></label></div><div className="mt-5"><p className="mb-3 text-sm font-semibold text-slate-700">Learner Type</p><ChoiceRow options={learnerTypeOptions} value={settings.learnerType} onChange={(value) => update("learnerType", value)} /></div><div className="mt-5"><p className="mb-3 text-sm font-semibold text-slate-700">Learning Style</p><ChoiceRow options={styles} value={settings.learningStyle} onChange={(value) => update("learningStyle", value)} /></div><div className="mt-5"><p className="mb-3 text-sm font-semibold text-slate-700">Preferred Focus Time</p><ChoiceRow options={preferredTimeOptions} value={settings.preferredTime} onChange={(value) => update("preferredTime", value)} /></div><div className="mt-5"><p className="mb-3 text-sm font-semibold text-slate-700">Target Study Days</p><div className="grid grid-cols-4 gap-2 sm:grid-cols-7">{dayOptions.map((day) => { const selected = settings.studyDays.includes(day); return <button key={day} type="button" onClick={() => update("studyDays", selected ? settings.studyDays.filter((item) => item !== day) : [...settings.studyDays, day])} className={`rounded-full px-3 py-2.5 text-center text-xs font-semibold transition ${selected ? "bg-emerald-100 text-emerald-800 shadow-sm" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{day}</button>; })}</div></div><div className="mt-5"><p className="mb-3 text-sm font-semibold text-slate-700">Collaboration Preference</p><ChoiceRow options={collaborationOptions} value={settings.collaborationInterest} onChange={(value) => update("collaborationInterest", value)} /></div></Section>
     <Section title="Knowledge Gaps" description="Keep Track Of Concepts That Need More Practice." open={openSections[1]} onToggle={() => toggleSection(1)}><div className="flex gap-2"><input value={gapInput} onChange={(event) => setGapInput(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), addGap())} aria-label="Add a knowledge gap" placeholder="Add A Knowledge Gap" className={`min-w-0 flex-1 ${fieldClass}`} /><button type="button" onClick={addGap} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white"><Plus size={17} /> Add</button></div><div className="mt-4 flex flex-wrap gap-2">{settings.knowledgeGaps.length ? settings.knowledgeGaps.map((gap) => <span key={gap} className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900">{gap}<button type="button" onClick={() => update("knowledgeGaps", settings.knowledgeGaps.filter((item) => item !== gap))} title={`Remove ${gap}`}><Trash2 size={14} /></button></span>) : <p className="text-sm text-slate-500">No Knowledge Gaps Added Yet.</p>}</div><button type="button" onClick={() => { if (window.confirm("Reset Your Knowledge Gap Diagnosis?")) update("knowledgeGaps", []); }} className="mt-6 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Reset Diagnosis</button></Section>
     <SocraticStrictness />

@@ -12,29 +12,8 @@ import {
 } from "lucide-react";
 import supabase from "../../lib/supabase";
 import { toDate, toTime } from "../../lib/dates";
+import Avatar from "../common/Avatar";
 import ResponsiveSheet from "../common/ResponsiveSheet";
-
-function AvatarItem({ prof }) {
-  const [imgError, setImgError] = useState(false);
-  const initial = (prof?.full_name || prof?.username || "U").charAt(0).toUpperCase();
-
-  if (prof?.user_img && !imgError) {
-    return (
-      <img
-        src={prof.user_img}
-        alt={prof.username || "User"}
-        onError={() => setImgError(true)}
-        className="inline-block h-7 w-7 rounded-full ring-2 ring-white dark:ring-[#14171c] object-cover"
-      />
-    );
-  }
-
-  return (
-    <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-200 text-[10px] font-bold text-emerald-900 ring-2 ring-white dark:ring-[#14171c] dark:bg-emerald-900 dark:text-emerald-100">
-      {initial}
-    </div>
-  );
-}
 
 export default function GroupStudySessions({
   groupId,
@@ -354,10 +333,19 @@ export default function GroupStudySessions({
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
                   {/* Avatar Stack */}
                   <div className="flex items-center gap-2">
-                    <div className="flex -space-x-2 overflow-hidden">
+                    <div className="flex -space-x-2 p-0.5">
                       {goingUsers.slice(0, 5).map((p) => {
                         const prof = participantProfiles[p.user_id];
-                        return <AvatarItem key={p.id} prof={prof} />;
+                        return (
+                          <Avatar
+                            key={p.id}
+                            src={prof?.user_img}
+                            name={prof?.full_name}
+                            username={prof?.username}
+                            size="xs"
+                            className="ring-2 ring-white dark:ring-[#14171c]"
+                          />
+                        );
                       })}
                     </div>
 

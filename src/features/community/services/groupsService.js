@@ -184,7 +184,14 @@ export async function fetchMyGroupInvites(userId) {
   if (!userId) return [];
   const { data, error } = await supabase.rpc("get_my_group_invites");
   if (error) throw error;
-  return data || [];
+  if (!data?.length) return [];
+
+  const { data: inviters } = await supabase
+    .from("community_profiles")
+    .select("user_id, user_img")
+    .in("user_id", [...new Set(data.map((invite) => invite.inviter?.user_id).filter(Boolean))]);
+  const images = new Map((inviters || []).map((person) => [person.user_id, person.user_img]));
+  return data.map((invite) => ({ ...invite, inviter: { ...invite.inviter, user_img: images.get(invite.inviter?.user_id) || null } }));
 }
 
 export async function respondToGroupInvite(inviteId, status) {

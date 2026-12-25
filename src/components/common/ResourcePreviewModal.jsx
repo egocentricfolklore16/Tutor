@@ -142,7 +142,7 @@ function ResourcePreviewModal({ resource, onClose }) {
           </div>
         ) : type === "pdf" && fileHref ? (
           <div className="flex min-h-[45dvh] flex-col gap-3">
-            <object data={fileHref} type="application/pdf" className="min-h-[45dvh] w-full flex-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <object key={resource.page || 0} data={resource.page ? `${fileHref}#page=${resource.page}` : fileHref} type="application/pdf" className="min-h-[45dvh] w-full flex-1 rounded-xl border border-slate-200 dark:border-slate-700">
               <p className="p-4 text-xs text-slate-600 dark:text-slate-300">
                 PDF preview is unavailable. Use the download link below.
               </p>

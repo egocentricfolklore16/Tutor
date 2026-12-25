@@ -1,3 +1,4 @@
+import { resourceStatus } from "../../lib/resourceStatus.js";
 import PageHeader from "../common/PageHeader";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -1126,15 +1127,15 @@ function Library({ session }) {
                               {getResourceDomain(res.url)}
                             </span>
                           )}
-                          {res.extraction_status && (
-                            <span className={`rounded-full px-2 py-1 text-[11px] font-semibold uppercase ${
+                          {resourceStatus(res) && (
+                            <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${
                               res.extraction_status === "done"
                                 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
                                 : res.extraction_status === "pending"
                                   ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
                                   : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                             }`}>
-                              {res.extraction_status}
+                              {resourceStatus(res).label}
                             </span>
                           )}
                         </div>

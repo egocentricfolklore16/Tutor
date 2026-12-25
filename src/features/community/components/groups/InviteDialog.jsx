@@ -15,6 +15,7 @@ export default function InviteDialog({
   const [search, setSearch] = useState("");
   const [invitingId, setInvitingId] = useState(null);
   const [invitedIds, setInvitedIds] = useState(new Set());
+  const [error, setError] = useState("");
 
   if (!isOpen) return null;
 
@@ -22,9 +23,7 @@ export default function InviteDialog({
 
   const getFriendInfo = (f) => {
     const isRequester = f.requester_id === currentUserId;
-    const friendUser = isRequester ? f.addressee : (f.requester || f.profile);
-    const friendId = friendUser?.user_id || (isRequester ? f.addressee_id : f.requester_id);
-    return { friendUser, friendId };
+    return { friendUser: f.friend_profile, friendId: isRequester ? f.addressee_id : f.requester_id };
   };
 
   const filteredFriends = friends.filter((f) => {
@@ -35,11 +34,13 @@ export default function InviteDialog({
 
   const handleInvite = async (friendUserId) => {
     setInvitingId(friendUserId);
+    setError("");
     try {
       await onSendInvite?.(group.id, friendUserId);
       setInvitedIds((prev) => new Set([...prev, friendUserId]));
     } catch (err) {
       console.error("Failed to send invite:", err);
+      setError(err?.code === "23505" ? "They already have an invitation, or declined one in the last 7 days." : "The invitation couldn't be sent. Please try again.");
     } finally {
       setInvitingId(null);
     }
@@ -64,6 +65,7 @@ export default function InviteDialog({
           />
         </div>
 
+        {error && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{error}</p>}
         <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
           {filteredFriends.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-500">

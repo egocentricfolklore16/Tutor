@@ -22,7 +22,7 @@ export async function fetchLeaderboardData({
     throw new Error(error.message || "Failed to load leaderboard");
   }
 
-  const entries = (data?.entries || []).map((e) => ({
+  const entries = (Array.isArray(data?.entries) ? data.entries : []).map((e) => ({
     user_id: e.user_id,
     username: e.username || "Learner",
     full_name: e.full_name || e.username || "Learner",

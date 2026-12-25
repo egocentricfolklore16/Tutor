@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, BookOpen, Calendar, TrendingUp, MoreHorizontal, Users, HelpCircle, Settings } from "lucide-react";
+import { LayoutDashboard, BookOpen, Calendar, Layers3, TrendingUp, MoreHorizontal, Users, HelpCircle, Settings } from "lucide-react";
 import ResponsiveSheet from "./ResponsiveSheet";
 
 /**
@@ -19,6 +19,7 @@ export function BottomNavBar() {
   ];
 
   const secondaryItems = [
+    { name: "Review", path: "/review", icon: Layers3 },
     { name: "Library", path: "/Library", icon: BookOpen },
     { name: "Community", path: "/Community", icon: Users },
     { name: "FAQ", path: "/FAQ", icon: HelpCircle },

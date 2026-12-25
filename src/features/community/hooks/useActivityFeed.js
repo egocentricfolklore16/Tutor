@@ -16,20 +16,32 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
   const filterRef = useRef(filter);
   filterRef.current = filter;
 
-  const loadInitialFeed = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const requestIdRef = useRef(0);
+
+  // Background refreshes keep the current items on screen instead of flashing the skeleton.
+  const loadFeed = useCallback(async ({ background = false } = {}) => {
+    const requestId = ++requestIdRef.current;
+    if (!background) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetchActivityFeed({ filter, limit, currentUserId });
+      if (requestId !== requestIdRef.current) return;
+      setError(null);
       setItems(res.items);
       setNextCursor(res.nextCursor);
       setHasMore(res.hasMore);
     } catch (err) {
-      setError(err?.message || "Failed to load activity feed");
+      if (requestId !== requestIdRef.current) return;
+      if (background) console.error("Activity feed refresh failed:", err);
+      else setError(err?.message || "Failed to load activity feed");
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [filter, limit, currentUserId]);
+  const loadInitialFeed = useCallback(() => loadFeed(), [loadFeed]);
+  const refreshFeed = useCallback(() => loadFeed({ background: true }), [loadFeed]);
 
   useEffect(() => {
     loadInitialFeed();
@@ -37,6 +49,7 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
+    const requestId = requestIdRef.current;
     setLoadingMore(true);
     try {
       const res = await fetchActivityFeed({
@@ -45,6 +58,7 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
         limit,
         currentUserId,
       });
+      if (requestId !== requestIdRef.current) return;
       setItems((prev) => {
         const existingIds = new Set(prev.map((i) => i.id));
         const newItems = res.items.filter((i) => !existingIds.has(i.id));
@@ -62,19 +76,18 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
   const realtimeRefreshTimerRef = useRef(null);
   const refreshFeedSoon = useCallback(() => {
     clearTimeout(realtimeRefreshTimerRef.current);
-    realtimeRefreshTimerRef.current = setTimeout(loadInitialFeed, 300);
-  }, [loadInitialFeed]);
+    realtimeRefreshTimerRef.current = setTimeout(refreshFeed, 300);
+  }, [refreshFeed]);
 
   useRealtimeTables({
     subscriptions: [
       { table: "activity_events" },
-      { table: "activity_feed" },
       { table: "activity_cheers" },
-      { table: "activity_feed_reactions" },
+      { table: "activity_comments" },
     ],
     onChange: refreshFeedSoon,
-    onReconnect: loadInitialFeed,
-    onRecover: loadInitialFeed,
+    onReconnect: refreshFeed,
+    onRecover: refreshFeed,
   });
 
   useEffect(
@@ -140,5 +153,6 @@ export function useActivityFeed({ filter = "all", limit = 20, currentUserId = nu
     loadMore,
     toggleCheer,
     refetch: loadInitialFeed,
+    refresh: refreshFeed,
   };
 }

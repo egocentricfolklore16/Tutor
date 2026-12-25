@@ -3,7 +3,8 @@ import ResponsiveSheet from "./ResponsiveSheet";
 import { FEEDBACK_TYPES, submitFeedback } from "../../lib/feedback.js";
 
 function FeedbackDialog({ open, onClose, onLogout, user }) {
-  const [reason, setReason] = useState("Taking a break");
+  const isLeaving = Boolean(onLogout);
+  const [reason, setReason] = useState(isLeaving ? "Taking a break" : "Something is not working");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -26,10 +27,10 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
       {
         user_id: user?.id || null,
         type: FEEDBACK_TYPES.GENERAL,
-        category: "logout",
+        category: isLeaving ? "logout" : "general",
         message: feedbackMessage,
       },
-      { source: "logout-feedback" }
+      { source: isLeaving ? "logout-feedback" : "dashboard-feedback" }
     );
 
     setIsSubmitting(false);
@@ -44,7 +45,7 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
     <ResponsiveSheet
       isOpen={open}
       onClose={onClose}
-      title="Before you go"
+      title={isLeaving ? "Before you go" : "Give us feedback"}
       maxWidth="max-w-md"
       footer={
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 w-full">
@@ -69,12 +70,14 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
     >
       <div className="w-full text-center">
         <img
-          src="/logo4-removebg-preview.png"
-          alt="Lumo mascot looking sad"
+          src={isLeaving ? "/logo4-removebg-preview.png" : "/logo3.png"}
+          alt=""
           className="mx-auto mb-3 h-36 w-36 object-contain sm:h-44 sm:w-44"
         />
         <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-          We would love to keep helping you learn. Please tell us what would make Hyper Tutor better before you leave.
+          {isLeaving
+            ? "We would love to keep helping you learn. Please tell us what would make Hyper Tutor better before you leave."
+            : "Tell us what is working and what would make Hyper Tutor better."}
         </p>
       </div>
 
@@ -89,13 +92,13 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
       ) : (
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-            What is the main reason you are leaving?
+            {isLeaving ? "What is the main reason you are leaving?" : "What is this about?"}
             <select
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500 dark:border-slate-700 dark:bg-[#18211f] dark:text-white"
             >
-              <option>Taking a break</option>
+              {isLeaving && <option>Taking a break</option>}
               <option>Not finding what I need</option>
               <option>Something is not working</option>
               <option>Other</option>
@@ -122,7 +125,6 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
           >
             {isSubmitting ? "Sending..." : "Send feedback"}
           </button>
-          {error && <p role="alert" className="text-left text-xs font-semibold text-rose-600 dark:text-rose-300">{error}</p>}
         </form>
       )}
     </ResponsiveSheet>

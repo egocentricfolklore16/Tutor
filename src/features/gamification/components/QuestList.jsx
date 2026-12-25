@@ -214,7 +214,7 @@ export function QuestList() {
   const levelPercent = getProgressPercent(levelXp, levelTarget, false);
 
   return (
-    <section className="space-y-4 pb-6 sm:space-y-5 sm:pb-8" aria-label="Weekly challenge and study challenges">
+    <section className="space-y-4 sm:space-y-5" aria-label="Weekly challenge and study challenges">
       {isLoading && !questData ? (
         <ChallengeSkeleton />
       ) : error ? (

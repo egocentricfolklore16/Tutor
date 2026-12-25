@@ -54,20 +54,7 @@ export async function createGroup({ userId, name, description, subject, privacy 
 
   if (error) throw error;
 
-  if (newGrp) {
-    await supabase.from("study_group_members").insert({
-      group_id: newGrp.id,
-      user_id: userId,
-      role: "owner",
-    });
-
-    await supabase.from("conversations").insert({
-      type: "group",
-      study_group_id: newGrp.id,
-      created_by: userId,
-    });
-  }
-
+  // The database adds the creator as owner and creates the group chat.
   return newGrp;
 }
 
@@ -195,12 +182,7 @@ export async function inviteFriendToGroup(groupId, inviteeId) {
 
 export async function fetchMyGroupInvites(userId) {
   if (!userId) return [];
-  const { data, error } = await supabase
-    .from("study_group_invites")
-    .select("*, group:study_groups(*), inviter:profiles!inviter_id(user_id, username, full_name, user_img)")
-    .eq("invitee_id", userId)
-    .eq("status", "pending");
-
+  const { data, error } = await supabase.rpc("get_my_group_invites");
   if (error) throw error;
   return data || [];
 }
@@ -209,33 +191,11 @@ export async function respondToGroupInvite(inviteId, status) {
   if (!["accepted", "declined"].includes(status)) {
     throw new Error("Invalid status response.");
   }
-
-  const { data, error } = await supabase
-    .from("study_group_invites")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", inviteId)
-    .select()
-    .single();
-
+  const { data, error } = await supabase.rpc("respond_to_group_invite", {
+    p_invite_id: inviteId,
+    p_accept: status === "accepted",
+  });
   if (error) throw error;
-
-  if (status === "accepted" && data) {
-    // Add user to study_group_members
-    const { error: memberError } = await supabase.from("study_group_members").insert({
-      group_id: data.group_id,
-      user_id: data.invitee_id,
-      role: "member",
-    });
-
-    if (memberError) {
-      // Revert invite status back to pending
-      await supabase
-        .from("study_group_invites")
-        .update({ status: "pending", updated_at: new Date().toISOString() })
-        .eq("id", inviteId);
-      throw memberError;
-    }
-  }
-
+  if (!data?.success) throw new Error("This invitation is no longer available.");
   return data;
 }

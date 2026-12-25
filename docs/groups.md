@@ -38,12 +38,17 @@ The Study Groups system enables learners to discover, join, and collaborate in p
 | `leave_group(group_id)` | Group Member | Removes user from group and chat. (Owner cannot leave without transferring ownership). |
 | `remove_group_member(group_id, target_user_id, ban)` | Group Admin/Owner | Removes a member or bans them. |
 | `transfer_group_ownership(group_id, new_owner_id)` | Group Owner | Transfers group ownership to another member. |
+| `get_my_group_invites()` | Authenticated | Pending invitations with group and inviter names. |
+| `respond_to_group_invite(invite_id, accept)` | Invitee | Accepts (joining the group and its chat) or declines. |
 | `update_group_privacy(group_id, new_privacy)` | Group Admin/Owner | Toggles group privacy between `'public'`, `'private'`, and `'hidden'`. |
 
 ---
 
-## Notification Events
+## Membership upkeep
 
-- `group_join_request`: Sent to group owner/admins when a private join request is submitted.
-- `group_request_accepted`: Sent to requester when their request is accepted.
-- `group_request_declined`: Sent to requester when their request is declined.
+Database triggers add the creator as owner, create the group chat, keep chat participants in step with
+members, and calculate `member_count`. Clients only insert the `study_groups` row.
+
+## Notifications
+
+See [notifications.md](notifications.md) for every group notification.

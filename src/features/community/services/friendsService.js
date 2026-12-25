@@ -1,4 +1,5 @@
 import supabase from "../../../lib/supabase.js";
+import { buildSearchPattern } from "../../../lib/searchPattern.js";
 
 /**
  * Fetch current user's friendships with public profile data
@@ -52,15 +53,23 @@ export async function searchUsers(query, currentUserId) {
   const trimmed = (query || "").trim();
   if (trimmed.length < 2) return [];
 
+  const pattern = buildSearchPattern(trimmed);
   const { data, error } = await supabase
     .from("community_profiles")
     .select("user_id, username, full_name, user_img, level")
-    .or(`username.ilike.%${trimmed}%,full_name.ilike.%${trimmed}%`)
+    .or(`username.ilike.${pattern},full_name.ilike.${pattern}`)
     .limit(20);
 
   if (error) throw error;
 
   return (data || []).filter((p) => p.user_id !== currentUserId);
+}
+
+/** People you may know, based on mutual friends, shared groups and shared subjects. */
+export async function fetchFriendSuggestions(limit = 6) {
+  const { data, error } = await supabase.rpc("get_friend_suggestions", { p_limit: limit });
+  if (error) throw error;
+  return data || [];
 }
 
 /**

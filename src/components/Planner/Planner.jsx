@@ -148,13 +148,7 @@ const PlannerPage = () => {
     start.setDate(currentDate.getDate() - currentDate.getDay());
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
-    const startLabel = start.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const endLabel = end.toLocaleDateString("en-US", {
-      month: start.getMonth() === end.getMonth() ? undefined : "short",
-      day: "numeric",
-      year: "numeric",
-    });
-    return `${startLabel} - ${endLabel}`;
+    return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).formatRange(start, end);
   };
 
   const handleAddActivity = (date, mode = "session") => {

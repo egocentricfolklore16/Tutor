@@ -94,7 +94,7 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'Hyper Tutor',
     body: 'You have a new update in Hyper Tutor.',
-    url: '/community/chat',
+    url: '/notifications',
     tag: 'general-notification',
     icon: '/icons/icon-192.png',
   };
@@ -108,6 +108,7 @@ self.addEventListener('push', (event) => {
         url: data.url || payload.url,
         tag: data.tag || payload.tag,
         icon: data.icon || payload.icon,
+        notificationId: data.notificationId || null,
       };
     } catch {
       try {
@@ -127,6 +128,7 @@ self.addEventListener('push', (event) => {
     renotify: true,
     data: {
       url: payload.url,
+      notificationId: payload.notificationId,
     },
   };
 
@@ -135,21 +137,35 @@ self.addEventListener('push', (event) => {
   );
 });
 
+// Ask the open app to change page itself, so unsaved study work isn't lost to a reload.
+// If the app doesn't answer (still loading, or an older version), load the page instead.
+function openInApp(client, url, notificationId) {
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => resolve(client.navigate ? client.navigate(url) : undefined), 1000);
+    channel.port1.onmessage = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    client.postMessage({ type: 'NAVIGATE_NOTIFICATION', url, notificationId }, [channel.port2]);
+  });
+}
+
 // Notification Click Handler with Deep Link Focus & Navigation
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  let targetUrl = event.notification.data?.url || '/community/chat';
+  let targetUrl = event.notification.data?.url || '/notifications';
 
   try {
     const parsed = new URL(targetUrl, self.location.origin);
     if (parsed.origin !== self.location.origin) {
-      targetUrl = '/community/chat';
+      targetUrl = '/notifications';
     } else {
       targetUrl = parsed.pathname + parsed.search + parsed.hash;
     }
   } catch {
-    targetUrl = '/community/chat';
+    targetUrl = '/notifications';
   }
 
   event.waitUntil(
@@ -157,11 +173,7 @@ self.addEventListener('notificationclick', (event) => {
       // 1. Focus active open window if already open
       for (const client of windowClients) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          if ('navigate' in client) {
-            client.navigate(targetUrl);
-          }
-          client.postMessage({ type: 'NAVIGATE_NOTIFICATION', url: targetUrl });
-          return client.focus();
+          return client.focus().then((focused) => openInApp(focused || client, targetUrl, event.notification.data?.notificationId));
         }
       }
       // 2. Otherwise open a new window

@@ -4,13 +4,12 @@ import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
 import { useGamification, useCelebrations, CelebrationLayer } from "../../features/gamification";
 import XpToast from "../../features/gamification/components/XpToast";
-import { useInAppNotifications } from "../../hooks/useInAppNotifications";
+import { useAppNotifications } from "../../app/NotificationsContext";
 import NotificationCenter from "../Notifications/NotificationCenter";
 import AISuggestions from "./AISuggestions";
 import supabase from "../../lib/supabase";
-import {
-  getStoredNotifications,
-} from "../../lib/notifications";
+import { buildSearchPattern } from "../../lib/searchPattern.js";
+import { signOutUser } from "../../lib/signOut.js";
 
 function GemIcon({ className }) {
   return (
@@ -24,8 +23,8 @@ function GemIcon({ className }) {
 function DashboardHeader({ toggleSidebar }) {
   const { profile, darkMode, toggleDarkMode } = useProfile();
   const { xp, gems, toast } = useGamification();
-  const { activeCelebration, dismissCelebration } = useCelebrations(xp.level);
-  const { unreadCount: inAppUnreadCount } = useInAppNotifications();
+  const { activeCelebration, dismissCelebration } = useCelebrations(xp.level, profile?.user_id);
+  const { unreadCount: totalUnreadCount } = useAppNotifications();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -33,6 +32,8 @@ function DashboardHeader({ toggleSidebar }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [searchedFor, setSearchedFor] = useState("");
   const [aiSuggestionsOpen, setAiSuggestionsOpen] = useState(false);
 
   const [xpDropdownOpen, setXpDropdownOpen] = useState(false);
@@ -41,7 +42,6 @@ function DashboardHeader({ toggleSidebar }) {
   const [gemsDropdownOpen, setGemsDropdownOpen] = useState(false);
   const gemsCloseTimer = useRef(null);
 
-  const [notifications, setNotifications] = useState(() => getStoredNotifications());
   const navigate = useNavigate();
   const name = profile?.full_name || profile?.username || "Learner";
   const hour = new Date().getHours();
@@ -53,28 +53,6 @@ function DashboardHeader({ toggleSidebar }) {
   const xpProgressPercent = xp.xpProgressPercent;
 
   const gemsCount = gems.balance;
-
-  useEffect(() => {
-    const refreshNotifications = () => setNotifications(getStoredNotifications());
-    refreshNotifications();
-
-    const handleVisibility = () => {
-      refreshNotifications();
-    };
-
-    const handleNotificationsUpdate = () => {
-      refreshNotifications();
-    };
-
-    document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("storage", refreshNotifications);
-    window.addEventListener("hyper-tutor-notifications-updated", handleNotificationsUpdate);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("storage", refreshNotifications);
-      window.removeEventListener("hyper-tutor-notifications-updated", handleNotificationsUpdate);
-    };
-  }, []);
 
   useEffect(() => {
     const handleKeyboardShortcuts = (event) => {
@@ -95,7 +73,8 @@ function DashboardHeader({ toggleSidebar }) {
         return;
       }
 
-      if (!isTyping && event.key.toLowerCase() === "k") {
+      const isShortcut = event.metaKey || event.ctrlKey ? !event.altKey && !event.shiftKey : !isTyping && !event.altKey;
+      if (isShortcut && event.key?.toLowerCase() === "k") {
         event.preventDefault();
         setSearchOpen(true);
       }
@@ -113,26 +92,15 @@ function DashboardHeader({ toggleSidebar }) {
   }, []);
 
   const logout = async () => {
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        await supabase.auth.signOut({ scope: "local" });
-      }
-    } catch (_err) {
-      await supabase.auth.signOut({ scope: "local" });
-    }
+    await signOutUser(profile?.user_id);
     navigate("/login");
   };
-
-  const localUnreadCount = notifications.filter((item) => !item.read).length;
-  const totalUnreadCount = inAppUnreadCount + localUnreadCount;
 
   const handleNotificationsClick = () => {
     if (window.innerWidth < 768) {
       navigate("/notifications");
     } else {
       setNotificationsOpen(true);
-      setNotifications(getStoredNotifications());
     }
   };
 
@@ -161,17 +129,23 @@ function DashboardHeader({ toggleSidebar }) {
     const query = searchTerm.trim();
     if (!query) return;
     setSearching(true);
-    const pattern = `%${query}%`;
-    const [{ data: notes }, { data: flashcards }, { data: resources }] = await Promise.all([
+    setSearchError("");
+    const pattern = buildSearchPattern(query);
+    const results = await Promise.all([
       supabase.from("session_notes").select("id,session_id,title,content").or(`title.ilike.${pattern},content.ilike.${pattern}`).limit(8),
       supabase.from("session_flashcards").select("id,session_id,question,answer").or(`question.ilike.${pattern},answer.ilike.${pattern}`).limit(8),
-      supabase.from("session_resources").select("id,session_id,title,mime_type").or(`file_name.ilike.${pattern},file_type.ilike.${pattern}`).limit(8),
+      supabase.from("session_resources").select("id,session_id,title,mime_type").or(`title.ilike.${pattern},mime_type.ilike.${pattern}`).limit(8),
     ]);
+    const failed = results.filter((result) => result.error);
+    failed.forEach((result) => console.error("Search failed:", result.error));
+    if (failed.length) setSearchError("Some of your content couldn't be searched. Please try again.");
+    const [notes, flashcards, resources] = results;
     setSearchResults([
-      ...(notes || []).map((item) => ({ ...item, kind: "Note", label: item.title || "Untitled note", detail: item.content })),
-      ...(flashcards || []).map((item) => ({ ...item, kind: "Flashcard", label: item.question, detail: item.answer })),
-      ...(resources || []).map((item) => ({ ...item, kind: "Resource", label: item.file_name, detail: item.file_type })),
+      ...(notes.data || []).map((item) => ({ ...item, kind: "Note", label: item.title || "Untitled note", detail: item.content })),
+      ...(flashcards.data || []).map((item) => ({ ...item, kind: "Flashcard", label: item.question, detail: item.answer })),
+      ...(resources.data || []).map((item) => ({ ...item, kind: "Resource", label: item.title || "Untitled resource", detail: item.mime_type })),
     ]);
+    setSearchedFor(query);
     setSearching(false);
   };
 
@@ -183,8 +157,7 @@ function DashboardHeader({ toggleSidebar }) {
 
   return <>
     <header className="sticky top-0 z-[20] flex min-h-16 flex-nowrap items-center justify-between gap-2 bg-white px-3 py-3 text-slate-700 sm:px-4 md:px-6 dark:bg-[#14171c] dark:text-slate-200 shadow-surface">
-      <span data-guide="topbar-greeting" />
-      <div className="flex min-w-0 shrink items-center gap-2">
+      <div data-guide="topbar-greeting" className="flex min-w-0 shrink items-center gap-2">
         <span className="flex shrink-0 items-center gap-1.5 sm:hidden">
           {typeof toggleSidebar === "function" && (
             <button type="button" title="Open sidebar" aria-label="Open sidebar" onClick={toggleSidebar} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-slate-700 transition hover:bg-emerald-100 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-300 dark:hover:bg-emerald-950/40">
@@ -375,12 +348,13 @@ function DashboardHeader({ toggleSidebar }) {
         <section className="motion-dialog w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-overlay dark:bg-slate-900">
           <form onSubmit={runSearch} className="flex items-center gap-3 px-5 py-4 bg-slate-50/50 dark:bg-slate-800/30">
             <Search className="h-5 w-5 text-slate-400" />
-            <input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search notes, flashcards, and resources" className="min-w-0 flex-1 text-base outline-none dark:bg-slate-900 dark:text-slate-100" />
+            <input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} aria-label="Search notes, flashcards, and resources" placeholder="Search notes, flashcards, and resources" className="min-w-0 flex-1 text-base outline-none dark:bg-slate-900 dark:text-slate-100" />
             <button type="button" onClick={() => setSearchOpen(false)} title="Close search" aria-label="Close search" className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:hover:bg-slate-800 dark:hover:text-slate-200">
               <X className="h-4 w-4" />
             </button>
           </form>
-          <div className="max-h-[60vh] overflow-y-auto p-3">
+          <div className="max-h-[60vh] overflow-y-auto p-3" aria-live="polite">
+            {!searching && searchError && <p role="alert" className="mx-3 my-2 text-sm font-medium text-rose-700 dark:text-rose-300">{searchError}</p>}
             {searching ? (
               <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Searching...</p>
             ) : searchResults.length ? (
@@ -396,7 +370,7 @@ function DashboardHeader({ toggleSidebar }) {
                 </button>
               ))
             ) : (
-              <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">Search your saved study content.</p>
+              <p className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">{searchedFor ? (searchError ? "" : `No results for "${searchedFor}".`) : "Search your saved study content."}</p>
             )}
           </div>
         </section>

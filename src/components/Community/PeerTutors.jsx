@@ -20,6 +20,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import supabase from "../../lib/supabase";
+import { sendFriendRequest } from "../../features/community/services/friendsService";
 import Avatar from "../common/Avatar";
 
 export default function PeerTutors({ user, userSubjects = [] }) {
@@ -203,28 +204,15 @@ export default function PeerTutors({ user, userSubjects = [] }) {
     }
   };
 
-  // Actions: Add Partner Friend (handled gracefully if friendships is missing in live DB)
+  // Actions: Add Partner Friend
   const handleAddPartnerFriend = async (partnerUserId) => {
     if (!user) return;
     try {
-      const { error } = await supabase.from("friendships").insert({
-        requester_id: user.id,
-        addressee_id: partnerUserId,
-        status: "pending",
-      });
-
-      if (error) {
-        if (error.code === "23505" || error.message?.includes("duplicate")) {
-          setSentFriendReqs((prev) => new Set(prev).add(partnerUserId));
-          return;
-        }
-        console.warn("Friendship notice:", error.message);
-      }
-
+      await sendFriendRequest(user.id, partnerUserId);
       setSentFriendReqs((prev) => new Set(prev).add(partnerUserId));
     } catch (err) {
       console.error("Error adding partner friend:", err);
-      setSentFriendReqs((prev) => new Set(prev).add(partnerUserId));
+      alert("Your friend request couldn't be sent. Please try again.");
     }
   };
 
@@ -387,6 +375,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
                 Filter Subject:
               </span>
               <select
+                aria-label="Subject"
                 value={tutorSubject}
                 onChange={(e) => setTutorSubject(e.target.value)}
                 className="rounded-2xl border border-slate-200 bg-white py-1.5 px-3 text-xs font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-[#14171c] dark:text-white"
@@ -540,6 +529,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
                 Filter Subject:
               </span>
               <select
+                aria-label="Subject"
                 value={partnerSubject}
                 onChange={(e) => setPartnerSubject(e.target.value)}
                 className="rounded-2xl border border-slate-200 bg-white py-1.5 px-3 text-xs font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-[#14171c] dark:text-white"

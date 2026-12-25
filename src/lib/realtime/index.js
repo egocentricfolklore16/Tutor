@@ -51,7 +51,6 @@ function setEntryStatus(entry, status) {
   const wasConnected = entry.status === "SUBSCRIBED";
   entry.status = status;
   entry.listeners.forEach((listener) => listener.setStatus?.(status));
-  entry.listeners.forEach((listener) => listener.setStatus?.(status));
   if (status === "SUBSCRIBED") {
     if (wasConnected) return;
     if (entry.hasConnected) {

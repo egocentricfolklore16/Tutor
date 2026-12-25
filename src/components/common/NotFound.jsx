@@ -1,10 +1,11 @@
 import React from "react";
 import styled from "styled-components";
+import { Link } from "react-router-dom";
 
 const NotFound = () => {
   return (
     <StyledWrapper>
-      <div className="main_wrapper mx-auto">
+      <div className="main_wrapper mx-auto" aria-hidden="true">
         <div className="main">
           <div className="antenna">
             <div className="antenna_shadow" />
@@ -75,6 +76,13 @@ const NotFound = () => {
           <div className="text_4043">4</div>
         </div>
       </div>
+      <div className="mx-auto max-w-md px-6 pb-10 text-center">
+        <h1 className="text-2xl font-black text-slate-900 dark:text-white">We can&apos;t find that page</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">The link may be out of date, or the page may have moved.</p>
+        <Link to="/Dashboard" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70">
+          Back to Dashboard
+        </Link>
+      </div>
     </StyledWrapper>
   );
 };
@@ -87,7 +95,10 @@ const StyledWrapper = styled.div`
     align-items: center;
     justify-content: center;
     width: 30em;
+    max-width: 100%;
     height: 30em;
+    overflow: hidden;
+    isolation: isolate;
   }
 
   .main {

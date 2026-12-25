@@ -85,7 +85,9 @@ function StudyStreak({
             <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
               {todayCompleted
                 ? `Streak safe for today. ${currentStreak} days secured.`
-                : `Complete a session before 3:00 AM to protect your ${currentStreak}-day streak.`}
+                : currentStreak > 0
+                ? `Complete a session before 3:00 AM to protect your ${currentStreak}-day streak.`
+                : "Complete a session today to start a streak."}
             </p>
           </div>
         </div>

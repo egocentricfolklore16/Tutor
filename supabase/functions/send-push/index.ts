@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@^2.43.0";
 import webpush from "npm:web-push@^3.6.7";
+import { buildPushPayload, skipReason } from "../_shared/push-rules.js";
 
 interface SendPushRequest {
   notificationId?: string;
@@ -16,25 +17,11 @@ interface SendPushRequest {
   };
 }
 
-function isQuietHours(startStr: string | null, endStr: string | null): boolean {
-  if (!startStr || !endStr) return false;
-  try {
-    const now = new Date();
-    const currentMins = now.getHours() * 60 + now.getMinutes();
-
-    const [sH, sM] = startStr.split(":").map(Number);
-    const [eH, eM] = endStr.split(":").map(Number);
-    const startMins = sH * 60 + (sM || 0);
-    const endMins = eH * 60 + (eM || 0);
-
-    if (startMins < endMins) {
-      return currentMins >= startMins && currentMins < endMins;
-    } else {
-      return currentMins >= startMins || currentMins < endMins;
-    }
-  } catch (_e) {
-    return false;
-  }
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
 }
 
 Deno.serve(async (req: Request) => {
@@ -43,7 +30,7 @@ Deno.serve(async (req: Request) => {
       headers: {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
-        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
       },
     });
   }
@@ -51,6 +38,21 @@ Deno.serve(async (req: Request) => {
   const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
     "Content-Type": "application/json",
+  };
+
+  let adminClient: any = null;
+  let claimedId: string | null = null;
+  const finish = async (status: string) => {
+    if (!claimedId) return;
+    const { error } = await adminClient
+      .from("in_app_notifications")
+      .update({ delivery_status: status, pushed_at: status === "sent" ? new Date().toISOString() : null })
+      .eq("id", claimedId);
+    if (error) console.error("Could not record push status:", error);
+  };
+  const skipped = async (reason: string) => {
+    await finish("skipped");
+    return new Response(JSON.stringify({ success: true, message: `Skipped: ${reason}` }), { status: 200, headers: corsHeaders });
   };
 
   try {
@@ -67,8 +69,13 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
+    // The database calls this function with the cron secret when a notification is created.
+    const isDatabaseCall = safeEqual(
+      Deno.env.get("CRON_SECRET") || "",
+      req.headers.get("x-cron-secret") || ""
+    );
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader && !isDatabaseCall) {
       return new Response(
         JSON.stringify({ success: false, message: "Missing Authorization header" }),
         { status: 401, headers: corsHeaders }
@@ -78,7 +85,7 @@ Deno.serve(async (req: Request) => {
     const token = authHeader.replace(/^Bearer\s+/i, "");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
 
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
+    adminClient = createClient(supabaseUrl, serviceRoleKey);
 
     let body: SendPushRequest = {};
     try {
@@ -90,7 +97,7 @@ Deno.serve(async (req: Request) => {
     let targetUserId = body.userId;
     let callingUser: { id: string } | null = null;
 
-    if (token !== serviceRoleKey) {
+    if (!isDatabaseCall && !safeEqual(token, serviceRoleKey)) {
       const userClient = createClient(supabaseUrl, supabaseAnonKey, {
         global: { headers: { Authorization: authHeader } },
       });
@@ -146,12 +153,21 @@ Deno.serve(async (req: Request) => {
         notifRow = nData;
         targetUserId = nData.user_id;
 
-        if (nData.delivery_status === "sent" || nData.delivery_status === "skipped") {
+        // Claim the row first so two simultaneous calls can't both send it.
+        const { data: claimed, error: claimError } = await adminClient
+          .from("in_app_notifications")
+          .update({ delivery_status: "sending" })
+          .eq("id", nData.id)
+          .in("delivery_status", ["pending", "failed"])
+          .select("id");
+        if (claimError) throw claimError;
+        if (!claimed?.length) {
           return new Response(
             JSON.stringify({ success: true, message: "Notification already processed", status: nData.delivery_status }),
             { status: 200, headers: corsHeaders }
           );
         }
+        claimedId = nData.id;
       }
     }
 
@@ -162,56 +178,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const { data: pref } = await adminClient
-      .from("notification_preferences")
-      .select("*")
-      .eq("user_id", targetUserId)
-      .maybeSingle();
+    const [{ data: pref }, { data: profile }] = await Promise.all([
+      adminClient.from("notification_preferences").select("*").eq("user_id", targetUserId).maybeSingle(),
+      adminClient.from("profiles").select("timezone").eq("user_id", targetUserId).maybeSingle(),
+    ]);
 
-    const notifType = notifRow?.type || body.payload?.type || "message";
+    const notifType = notifRow?.type || body.payload?.type || "general";
     const actorId = notifRow?.actor_id || body.payload?.actorId;
-    const convId = notifRow?.conversation_id || body.payload?.conversationId;
-    const groupId = notifRow?.data?.group_id || body.payload?.groupId;
+    const convId = notifRow?.conversation_id || notifRow?.payload?.conversation_id || body.payload?.conversationId;
 
-    if (actorId && actorId === targetUserId) {
-      if (notifRow) {
-        await adminClient
-          .from("in_app_notifications")
-          .update({ delivery_status: "skipped" })
-          .eq("id", notifRow.id);
-      }
-      return new Response(JSON.stringify({ success: true, message: "Skipped: self-action" }), {
-        status: 200,
-        headers: corsHeaders,
-      });
-    }
-
-    if (pref) {
-      if (pref.push_enabled === false) {
-        if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-        return new Response(JSON.stringify({ success: true, message: "Skipped: push disabled in preferences" }), { status: 200, headers: corsHeaders });
-      }
-
-      if (notifType === "message" && pref.push_messages === false) {
-        if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-        return new Response(JSON.stringify({ success: true, message: "Skipped: push_messages disabled" }), { status: 200, headers: corsHeaders });
-      }
-
-      if (notifType === "friend_request" && pref.push_friend_requests === false) {
-        if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-        return new Response(JSON.stringify({ success: true, message: "Skipped: push_friend_requests disabled" }), { status: 200, headers: corsHeaders });
-      }
-
-      if (notifType === "friend_accepted" && pref.push_friend_accepts === false) {
-        if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-        return new Response(JSON.stringify({ success: true, message: "Skipped: push_friend_accepts disabled" }), { status: 200, headers: corsHeaders });
-      }
-
-      if (isQuietHours(pref.quiet_hours_start, pref.quiet_hours_end)) {
-        if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-        return new Response(JSON.stringify({ success: true, message: "Skipped: quiet hours active" }), { status: 200, headers: corsHeaders });
-      }
-    }
+    if (actorId && actorId === targetUserId) return await skipped("self-action");
+    if (notifRow?.is_read) return await skipped("already read");
+    const reason = skipReason({ type: notifType, preferences: pref, timezone: profile?.timezone });
+    if (reason) return await skipped(reason);
 
     if (convId) {
       const { data: muteData } = await adminClient
@@ -223,10 +202,7 @@ Deno.serve(async (req: Request) => {
 
       if (muteData) {
         const isMuted = !muteData.muted_until || new Date(muteData.muted_until).getTime() > Date.now();
-        if (isMuted) {
-          if (notifRow) await adminClient.from("in_app_notifications").update({ delivery_status: "skipped" }).eq("id", notifRow.id);
-          return new Response(JSON.stringify({ success: true, message: "Skipped: conversation muted" }), { status: 200, headers: corsHeaders });
-        }
+        if (isMuted) return await skipped("conversation muted");
       }
     }
 
@@ -236,35 +212,8 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", targetUserId);
 
     if (!subs || subs.length === 0) {
-      if (notifRow) {
-        await adminClient.from("in_app_notifications").update({ delivery_status: "failed" }).eq("id", notifRow.id);
-      }
+      await finish("skipped");
       return new Response(JSON.stringify({ success: false, message: "No push subscriptions registered" }), { status: 200, headers: corsHeaders });
-    }
-
-    let title = notifRow?.title || body.payload?.title || "Hyper Tutor";
-    let messageBody = notifRow?.body || body.payload?.body || "You have a new update.";
-    let url = body.payload?.url || "/community/groups";
-    let tag = body.payload?.tag || `notif-${Date.now()}`;
-
-    if (notifType === "message") {
-      url = convId ? `/community/chat/${convId}` : "/community/chat";
-      tag = convId ? `chat-${convId}` : `chat-general`;
-
-      if (pref && pref.show_message_preview === false) {
-        messageBody = "Sent you a message";
-      } else if (messageBody && messageBody.length > 100) {
-        messageBody = messageBody.substring(0, 97) + "...";
-      }
-    } else if (notifType === "friend_request" || notifType === "friend_accepted") {
-      url = "/community/friends";
-      tag = notifType;
-    } else if (notifType === "group_join_request") {
-      url = groupId ? `/community/groups?groupId=${groupId}&tab=requests` : "/community/groups";
-      tag = groupId ? `group-req-${groupId}` : "group-requests";
-    } else if (notifType === "group_request_accepted" || notifType === "group_request_declined") {
-      url = groupId ? `/community/groups?groupId=${groupId}` : "/community/groups";
-      tag = groupId ? `group-status-${groupId}` : "group-status";
     }
 
     let icon = "/icons/icon-192.png";
@@ -280,17 +229,14 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const notificationPayload = JSON.stringify({
-      title,
-      body: messageBody,
-      url,
-      tag,
-      icon,
-    });
+    const notificationPayload = JSON.stringify(
+      buildPushPayload({ notification: notifRow, request: body.payload, preferences: pref, icon })
+    );
 
     if (vapidPublicKey && vapidPrivateKey) {
       webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
     } else {
+      await finish("failed");
       return new Response(JSON.stringify({ success: false, message: "VAPID keys not configured on server" }), {
         status: 500,
         headers: corsHeaders,
@@ -326,15 +272,7 @@ Deno.serve(async (req: Request) => {
       await adminClient.from("push_subscriptions").delete().in("id", expiredSubIds);
     }
 
-    if (notifRow) {
-      await adminClient
-        .from("in_app_notifications")
-        .update({
-          delivery_status: sent > 0 ? "sent" : "failed",
-          pushed_at: sent > 0 ? new Date().toISOString() : null,
-        })
-        .eq("id", notifRow.id);
-    }
+    await finish(sent > 0 ? "sent" : "failed");
 
     return new Response(
       JSON.stringify({
@@ -347,6 +285,7 @@ Deno.serve(async (req: Request) => {
     );
   } catch (err: any) {
     console.error("Error in send-push Edge Function:", err);
+    await finish("failed");
     return new Response(JSON.stringify({ success: false, message: err.message || "Internal server error" }), {
       status: 500,
       headers: corsHeaders,

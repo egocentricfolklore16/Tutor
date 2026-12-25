@@ -86,7 +86,7 @@ export default function LumoGuide() {
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobile = window.matchMedia("(max-width: 639px)").matches;
-    const rect = target.getBoundingRect?.() || target.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
 
     if (!reduced) target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
     else target.scrollIntoView({ behavior: "instant", block: "center", inline: "nearest" });

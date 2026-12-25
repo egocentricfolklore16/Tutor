@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from "react";
 import Leaderboard from "./Leaderboard";
-import RecentActivity from "./RecentActivity";
 import PerformanceDashboard from "./AnalyticsDashboard";
 import StudyStreak from "./StudyStreak";
 import AISuggestions from "./AISuggestions";
+import DueCardsCard from "./DueCardsCard";
 import KeepsSlipping from "./KeepsSlipping";
 import StudyCompanion from "../Study/studyEnviron/StudyCompanion";
 import DashboardStatsBar from "./DashboardStatsBar";
 import QuickShortcuts from "./QuickShortcuts";
 import CommunitySpotlight from "./CommunitySpotlight";
 import AchievementsCard from "./AchievementsCard";
-import { ArrowRight, Bot, CalendarCheck2, MessageSquare, Sun } from "lucide-react";
+import { ArrowRight, CalendarCheck2, MessageSquare, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
 import { useGamification, QuestList } from "../../features/gamification";
@@ -68,7 +68,6 @@ function Overview() {
   const [userName, setUserName] = useState("");
   const [user, setUser] = useState(null);
   const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
-  const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const knowledgeGaps = Array.isArray(profile?.knowledge_gaps) ? profile.knowledge_gaps : [];
   const hour = new Date().getHours();
@@ -107,9 +106,9 @@ function Overview() {
   }, [isProfileLoading, profile]);
 
   return (
-    <PageContainer maxWidth="max-w-7xl">
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2 2xl:grid-cols-12">
-        <section className="min-w-0 rounded-2xl bg-transparent py-2 xl:col-span-2 2xl:col-span-12" aria-labelledby="dashboard-greeting-title">
+    <PageContainer maxWidth="max-w-7xl" className="space-y-5">
+      <div>
+        <section className="min-w-0 rounded-2xl bg-transparent py-2" aria-labelledby="dashboard-greeting-title">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"><Sun className="h-3.5 w-3.5" />{timeOfDay}</span>
           </div>
@@ -121,10 +120,10 @@ function Overview() {
             </h1>
           </div>
 
-          <p className="mt-2 truncate pl-14 text-sm text-slate-600 dark:text-slate-400">{greeting.paragraph}</p>
+          <p className="mt-2 pl-14 text-sm text-slate-600 dark:text-slate-400">{greeting.paragraph}</p>
           {profile?.primary_goal && <p className="mt-1 pl-14 text-xs text-slate-500 dark:text-slate-400">Focus: <span className="font-semibold text-slate-700 dark:text-slate-300">{profile.primary_goal}</span></p>}
 
-          <div className="mt-4 flex min-w-0 flex-row items-center gap-2 rounded-full border border-transparent bg-slate-50 px-3 py-2.5 dark:border-amber-600/80 dark:bg-amber-950/40">
+          <div className="mt-4 flex min-w-0 flex-row items-center gap-2 rounded-2xl border border-orange-200 bg-orange-50/70 px-3 py-2 dark:border-amber-600/80 dark:bg-amber-950/40">
             <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
               <span className="h-2 w-2 shrink-0 rounded-full bg-orange-500 dark:bg-amber-500" />
               <CalendarCheck2 className="h-4 w-4 shrink-0 text-orange-500 dark:text-amber-500" />
@@ -141,73 +140,49 @@ function Overview() {
           </div>
         </section>
 
-        {/* Challenges are the first dashboard module after the hero. */}
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
-          <QuestList />
-        </div>
-
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
-          <KeepsSlipping />
-        </div>
-
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
-          <DashboardStatsBar />
-        </div>
-
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-12">
-          <QuickShortcuts />
-          <div className="mt-4">
-            <PerformanceDashboard />
-          </div>
-        </div>
-        <div className="min-w-0 xl:col-span-2 2xl:col-span-4">
-          <StudyCompanion topic={profile?.current_topic || "your studies"} />
-        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-3">
-        <div className="min-w-0">
-          <CommunitySpotlight />
-        </div>
-        <div className="min-w-0">
+      <DueCardsCard />
+      <QuestList />
+      <div className="empty:hidden"><KeepsSlipping /></div>
+      <DashboardStatsBar />
+      <QuickShortcuts />
+      <PerformanceDashboard />
+
+      <StudyStreak
+        currentStreak={currentStreak}
+        longestStreak={longestStreak}
+        todayCompleted={todayCompleted}
+        freezeTokens={freezeTokens}
+        weekDays={weekDays}
+        activeFriendStreaks={profile?.active_friend_streaks ?? 0}
+        loading={streakLoading}
+        error={streakError}
+        onRetry={refreshStreak}
+      />
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="min-w-0 space-y-5">
           <AchievementsCard />
+          <CommunitySpotlight />
+          <StudyCompanion topic={profile?.current_topic || "your studies"} />
         </div>
         <div className="min-w-0">
           <Leaderboard />
         </div>
       </div>
 
-      <div className="min-w-0 2xl:col-span-12">
-        <StudyStreak
-          currentStreak={currentStreak}
-          longestStreak={longestStreak}
-          todayCompleted={todayCompleted}
-          freezeTokens={freezeTokens}
-          weekDays={weekDays}
-          activeFriendStreaks={profile?.active_friend_streaks ?? 0}
-          loading={streakLoading}
-          error={streakError}
-          onRetry={refreshStreak}
-        />
-      </div>
-
       <AISuggestions />
 
-      {feedbackVisible && <div className="fixed bottom-24 right-6 z-50 hidden pb-[env(safe-area-inset-bottom)] sm:block">
-        <span className="absolute -bottom-3 right-1 h-5 w-5 rounded-full bg-white shadow-md" aria-hidden="true" />
-        <span className="absolute -bottom-6 right-0 h-3 w-3 rounded-full bg-white shadow-sm" aria-hidden="true" />
-        <div className="relative flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-800 shadow-xl shadow-slate-900/10 ring-1 ring-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:shadow-slate-950/30 dark:ring-slate-700">
-          <button
-            type="button"
-            onClick={() => setFeedbackOpen(true)}
-            className="flex min-h-11 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70"
-          >
-            <span>Give us feedback!</span>
-            <MessageSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-          </button>
-          <button type="button" title="Close feedback" aria-label="Close feedback" onClick={() => setFeedbackVisible(false)} className="absolute -right-2 -top-2 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200 text-xs text-slate-600 shadow-sm transition hover:bg-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 motion-reduce:transition-none">×</button>
-        </div>
-      </div>}
+      <div className="flex justify-center">
+        <button
+          type="button"
+          onClick={() => setFeedbackOpen(true)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-emerald-300 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <MessageSquare className="h-4 w-4" aria-hidden="true" /> Give us feedback
+        </button>
+      </div>
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} user={user} />
     </PageContainer>
   );

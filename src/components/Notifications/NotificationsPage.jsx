@@ -32,7 +32,7 @@ export default function NotificationsPage() {
 
         {/* Render notification content full width */}
         <div className="flex-1 p-3 sm:p-6 max-w-2xl mx-auto w-full">
-          <NotificationCenter inlineMode={true} onClose={() => navigate(-1)} />
+          <NotificationCenter inlineMode={true} />
         </div>
       </div>
     </ErrorBoundary>

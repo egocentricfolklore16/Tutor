@@ -1,550 +1,236 @@
-import React, { useState, useEffect, useId } from "react";
-import {
-  BellRing,
-  CheckCheck,
-  X,
-  UserPlus,
-  MessageSquare,
-  Users,
-  Calendar,
-  Check,
-  Loader2,
-  Award,
-  HelpCircle,
-  BookOpen,
-} from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { BellRing, Check, CheckCheck, Loader2, MessageSquare, Settings, Trash2, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useInAppNotifications } from "../../hooks/useInAppNotifications";
+import { useAppNotifications } from "../../app/NotificationsContext";
+import { updateFriendshipStatus } from "../../features/community/services/friendsService";
+import { decideJoinRequest, respondToGroupInvite } from "../../features/community/services/groupsService";
 import { formatRelativeTime } from "../../lib/communityChat";
+import { describeNotification, groupNotificationsByDay } from "../../lib/notificationContent.js";
 import supabase from "../../lib/supabase";
 import ErrorBoundary from "../common/ErrorBoundary";
-import AchievementIcon from "../common/AchievementIcon";
+import NotificationIcon from "./NotificationIcon";
 
-function NotificationCenterInner({ onClose, onOpenChat, _onOpenSession, inlineMode }) {
+const assertSuccess = (result) => {
+  if (result?.success === false) throw new Error(result.error || "Request failed");
+};
+
+// Notifications that can be answered in place. `ref` is the payload field holding the request id.
+const RESPONSES = {
+  friend_request: {
+    ref: "friendship_id",
+    accepted: "You're now friends",
+    respond: (id, accept) => updateFriendshipStatus(id, accept ? "accepted" : "declined"),
+  },
+  group_join_request: {
+    ref: "request_id",
+    accepted: "Approved",
+    respond: async (id, accept) => assertSuccess(await decideJoinRequest(id, accept ? "accepted" : "declined")),
+  },
+  group_invite: {
+    ref: "invite_id",
+    accepted: "You joined the group",
+    respond: (id, accept) => respondToGroupInvite(id, accept ? "accepted" : "declined"),
+  },
+  match_request: {
+    ref: "request_id",
+    accepted: "Accepted. A chat is ready for you both.",
+    respond: async (id, accept) => {
+      const { error } = await supabase.rpc("respond_match_request", { p_request_id: id, p_accept: accept });
+      if (error) throw error;
+    },
+  },
+};
+
+const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500";
+const primaryButton = `inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 ${focusRing}`;
+const secondaryButton = `inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-300 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${focusRing}`;
+
+function NotificationRow({ item, actor, onOpen, onRead, onRemove, onMessage }) {
+  const { title, body, url } = describeNotification(item, actor);
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState(null);
+  const response = RESPONSES[item.type];
+  const requestId = response && item.payload?.[response.ref];
+
+  const run = async (action, failure) => {
+    setBusy(true);
+    try {
+      setOutcome(await action());
+    } catch (error) {
+      console.error("Notification action failed:", error);
+      setOutcome(failure);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const answer = (accept) => run(async () => {
+    await response.respond(requestId, accept);
+    await onRead(item.id);
+    return accept ? response.accepted : "Declined";
+  }, "That didn't work. It may already have been answered.");
+
+  return (
+    <li className={`relative rounded-2xl border p-3 transition ${item.is_read ? "border-slate-200 bg-white dark:border-slate-800 dark:bg-[#18211f]" : "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/30"}`}>
+      <div className="flex items-start gap-1">
+        <button type="button" onClick={() => onOpen(item, url)} className={`flex min-w-0 flex-1 items-start gap-3 rounded-xl p-1 text-left ${focusRing}`}>
+          <NotificationIcon item={item} actor={actor} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <strong className="truncate text-sm text-slate-900 dark:text-white">{title}</strong>
+              {!item.is_read && <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"><span className="sr-only">Unread</span></span>}
+            </span>
+            <span className="mt-0.5 line-clamp-3 break-words text-sm text-slate-600 dark:text-slate-300">{body}</span>
+            {item.payload?.preview && item.type !== "activity_comment" && (
+              <span className="mt-1 line-clamp-2 break-words text-xs italic text-slate-500 dark:text-slate-400">“{item.payload.preview}”</span>
+            )}
+            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+              {item.type === "message" && item.payload?.count > 1 ? `${item.payload.count} messages · ` : ""}{formatRelativeTime(item.created_at)}
+            </span>
+          </span>
+        </button>
+        <button type="button" onClick={() => onRemove(item.id)} aria-label={`Delete notification: ${title}`} title="Delete" className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 ${focusRing}`}>
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {outcome ? (
+        <p role="status" className="ml-14 mt-2 text-xs font-semibold text-slate-700 dark:text-slate-200">{outcome}</p>
+      ) : requestId && !item.is_read ? (
+        <div className="ml-14 mt-2 flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => answer(true)} className={primaryButton}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} {item.type === "group_join_request" ? "Approve" : "Accept"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => answer(false)} className={secondaryButton}><X className="h-3.5 w-3.5" /> Decline</button>
+        </div>
+      ) : (item.type === "friend_request_accepted" || (item.type === "match_accepted" && !item.payload?.conversation_id)) && item.actor_id ? (
+        <div className="ml-14 mt-2">
+          <button type="button" disabled={busy} onClick={() => run(() => onMessage(item), "The chat couldn't be opened. Please try again.")} className={primaryButton}>
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />} Message
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function NotificationCenterInner({ onClose, inlineMode }) {
   const titleId = useId();
   const navigate = useNavigate();
   const {
-    notifications,
-    actorProfiles,
-    loading,
-    unreadCount,
-    markAsRead,
-    markAllAsRead,
-  } = useInAppNotifications();
+    notifications, actorProfiles, unreadCount, loading, loadingMore, hasMore, error,
+    refresh, loadMore, markAsRead, markAllAsRead, remove, setPanelOpen,
+  } = useAppNotifications();
+  const [filter, setFilter] = useState("all");
+  // Rows read while the Unread tab is open stay visible, so answers don't vanish under the pointer.
+  const [keptIds, setKeptIds] = useState(() => new Set());
 
-  const [actionLoading, setActionLoading] = useState({});
-  const [actionDone, setActionDone] = useState({});
-
-  // Escape key listener
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        onClose?.();
-      }
-    };
+    setPanelOpen(true);
+    return () => setPanelOpen(false);
+  }, [setPanelOpen]);
+
+  useEffect(() => {
+    if (inlineMode) return;
+    const handleKeyDown = (event) => event.key === "Escape" && onClose?.();
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [inlineMode, onClose]);
 
-  // Handle Friend Request Accept/Decline
-  const handleFriendRequestAction = async (notification, status) => {
-    const friendshipId = notification.payload?.friendship_id;
-    if (!friendshipId) {
-      setActionDone((prev) => ({ ...prev, [notification.id]: "This request is no longer available" }));
-      return;
-    }
-
-    setActionLoading((prev) => ({ ...prev, [notification.id]: true }));
-    try {
-      const { data: fsData, error: fsError } = await supabase
-        .from("friendships")
-        .update({ status, responded_at: new Date().toISOString() })
-        .eq("id", friendshipId)
-        .select();
-
-      if (fsError || !fsData || fsData.length === 0) {
-        setActionDone((prev) => ({
-          ...prev,
-          [notification.id]: "This request is no longer available",
-        }));
-        await markAsRead(notification.id);
-        return;
-      }
-
-      await markAsRead(notification.id);
-      setActionDone((prev) => ({
-        ...prev,
-        [notification.id]: status === "accepted" ? "Accepted" : "Declined",
-      }));
-    } catch (err) {
-      console.error(`Failed to ${status} friend request:`, err);
-      setActionDone((prev) => ({
-        ...prev,
-        [notification.id]: "This request is no longer available",
-      }));
-    } finally {
-      setActionLoading((prev) => ({ ...prev, [notification.id]: false }));
-    }
+  const read = (id) => {
+    setKeptIds((current) => new Set(current).add(id));
+    return markAsRead(id);
+  };
+  const go = (url) => {
+    onClose?.();
+    navigate(url);
+  };
+  const open = (item, url) => {
+    if (!item.is_read) read(item.id);
+    if (url) go(url);
+  };
+  const openChat = async (item) => {
+    const { data, error: chatError } = await supabase.rpc("get_or_create_direct_conversation", { p_other_user_id: item.actor_id });
+    if (chatError) throw chatError;
+    markAsRead(item.id);
+    go(`/community/chat/${data}`);
+    return null;
   };
 
-  // Handle Group Join Request Approve/Decline
-  const handleGroupJoinRequestAction = async (notification, approved) => {
-    const groupId = notification.payload?.group_id;
-    const requesterId = notification.actor_id;
-    const requestId = notification.payload?.request_id;
-
-    if (!groupId || !requesterId) return;
-
-    setActionLoading((prev) => ({ ...prev, [notification.id]: true }));
-    try {
-      if (approved) {
-        const { error: memErr } = await supabase
-          .from("study_group_members")
-          .insert({ group_id: groupId, user_id: requesterId, role: "member" });
-        if (memErr && !memErr.message?.includes("duplicate")) throw memErr;
-      }
-
-      if (requestId) {
-        await supabase
-          .from("study_group_join_requests")
-          .update({ status: approved ? "approved" : "declined" })
-          .eq("id", requestId);
-      }
-
-      await markAsRead(notification.id);
-      setActionDone((prev) => ({ ...prev, [notification.id]: approved ? "Approved" : "Declined" }));
-    } catch (err) {
-      console.error("Error responding to group join request:", err);
-    } finally {
-      setActionLoading((prev) => ({ ...prev, [notification.id]: false }));
-    }
-  };
-
-  // Handle Tutor Match Request Respond
-  const handleMatchRequestAction = async (notification, accept) => {
-    const requestId = notification.payload?.request_id;
-    if (!requestId) return;
-
-    setActionLoading((prev) => ({ ...prev, [notification.id]: true }));
-    try {
-      const { error } = await supabase.rpc("respond_match_request", {
-        p_request_id: requestId,
-        p_accept: accept,
-      });
-
-      if (error) throw error;
-
-      await markAsRead(notification.id);
-      setActionDone((prev) => ({
-        ...prev,
-        [notification.id]: accept ? "Accepted! Chat created." : "Declined",
-      }));
-    } catch (err) {
-      console.error("Error responding to match request:", err);
-    } finally {
-      setActionLoading((prev) => ({ ...prev, [notification.id]: false }));
-    }
-  };
-
-  // Handle Message Button on Accepted Request
-  const handleStartMessage = async (notification) => {
-    const actorId = notification.actor_id;
-    if (!actorId) return;
-
-    setActionLoading((prev) => ({ ...prev, [notification.id]: true }));
-    try {
-      const { data: convId, error } = await supabase.rpc(
-        "get_or_create_direct_conversation",
-        { p_other_user_id: actorId }
-      );
-
-      if (error) throw error;
-
-      await markAsRead(notification.id);
-      onClose?.();
-
-      if (onOpenChat) {
-        onOpenChat(convId);
-      } else {
-        navigate(`/community/chat/${convId}`);
-      }
-    } catch (err) {
-      console.error("Error starting direct conversation:", err);
-    } finally {
-      setActionLoading((prev) => ({ ...prev, [notification.id]: false }));
-    }
-  };
+  const visible = filter === "all" ? notifications : notifications.filter((item) => !item.is_read || keptIds.has(item.id));
+  const groups = groupNotificationsByDay(visible);
 
   const content = (
-    <div className={`flex flex-col h-full ${inlineMode ? "w-full" : ""}`}>
-      {/* Header (shown if not inlineMode) */}
+    <div className={`flex min-h-0 flex-1 flex-col ${inlineMode ? "w-full" : "px-5 pb-5"}`}>
       {!inlineMode && (
-        <div className="flex items-center justify-between p-6 pb-2">
-          <div className="flex items-center gap-2">
-            <BellRing className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 id={titleId} className="text-xl font-bold text-slate-900 dark:text-white">
-              Notifications
-            </h2>
-          </div>
-          <button
-            type="button"
-            aria-label="Close notifications"
-            onClick={onClose}
-            className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-          >
+        <div className="flex items-center justify-between py-4">
+          <h2 id={titleId} className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
+            <BellRing className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> Notifications
+          </h2>
+          <button type="button" autoFocus aria-label="Close notifications" onClick={onClose} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>
             <X className="h-5 w-5" />
           </button>
         </div>
       )}
 
-      {/* Subheader / Actions */}
-      <div className={`flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-[#18211f] ${inlineMode ? "mb-4" : "mx-6 my-2"}`}>
-        <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-          {unreadCount} unread
-        </p>
-        <button
-          type="button"
-          onClick={markAllAsRead}
-          disabled={unreadCount === 0}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/80"
-        >
-          <CheckCheck className="h-3.5 w-3.5" />
-          Mark all read
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70">
+          {[["all", "All"], ["unread", `Unread${unreadCount ? ` (${unreadCount})` : ""}`]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => { setFilter(id); setKeptIds(new Set()); }} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${focusRing} ${filter === id ? "bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-white" : "text-slate-600 dark:text-slate-300"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="flex-1" />
+        <button type="button" onClick={markAllAsRead} disabled={unreadCount === 0} className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 dark:text-emerald-300 dark:hover:bg-emerald-950/50 ${focusRing}`}>
+          <CheckCheck className="h-4 w-4" /> Mark all read
+        </button>
+        <button type="button" onClick={() => go("/Settings?tab=Notifications")} aria-label="Notification settings" title="Notification settings" className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>
+          <Settings className="h-4 w-4" />
         </button>
       </div>
 
-      {/* List Body */}
-      <div className={`flex-1 space-y-3 overflow-y-auto ${inlineMode ? "" : "px-6 pb-6"}`}>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto">
+        {error && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+            {error} <button type="button" onClick={refresh} className={secondaryButton}>Try again</button>
+          </div>
+        )}
         {loading ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center p-8">
-            <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
-            <p className="mt-2 text-xs text-slate-500">Loading notifications...</p>
-          </div>
-        ) : notifications.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-[#18211f] dark:text-slate-400">
-            You're all caught up! Updates from friends and study groups will appear here.
-          </div>
+          <div className="flex min-h-48 items-center justify-center" role="status"><Loader2 className="h-7 w-7 animate-spin text-emerald-600" /><span className="sr-only">Loading notifications</span></div>
+        ) : visible.length === 0 ? (
+          !error && (
+            <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">
+              {filter === "unread" ? "You're all caught up." : "Nothing here yet. Messages, reminders and community updates will show up here."}
+            </p>
+          )
         ) : (
-          notifications.map((item) => {
-            const actor = actorProfiles[item.actor_id];
-            const actorName = actor?.full_name || actor?.username || "Someone";
-            const isUnread = !item.is_read;
-            const isBusy = actionLoading[item.id];
-            const doneLabel = actionDone[item.id];
-
-            return (
-              <div
-                key={item.id}
-                onClick={() => !item.is_read && markAsRead(item.id)}
-                className={`group relative rounded-2xl border p-4 transition ${
-                  isUnread
-                    ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/20"
-                    : "border-slate-200 bg-white dark:border-slate-800 dark:bg-[#18211f]"
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  {/* Actor Avatar or System Icon */}
-                  {item.type === "achievement_unlocked" ? (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-300">
-                      <AchievementIcon icon={item.payload?.icon} className="h-5 w-5" textClassName="text-base font-bold" />
-                    </div>
-                  ) : actor?.user_img ? (
-                    <img
-                      src={actor.user_img}
-                      alt={actorName}
-                      className="h-9 w-9 rounded-full object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-200 text-xs font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100">
-                      {actorName.charAt(0).toUpperCase()}
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {item.type === "achievement_unlocked" ? "Achievement Unlocked!" : actorName}
-                      </p>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isUnread && (
-                          <span
-                            className="h-2 w-2 rounded-full bg-emerald-500"
-                            title="Unread notification"
-                          />
-                        )}
-                        <span className="text-[10px] text-slate-400 font-medium">
-                          {formatRelativeTime(item.created_at)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Notification content based on payload type */}
-                    {item.type === "friend_request" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Sent you a friend request.
-                        </p>
-                        {doneLabel ? (
-                          <span className="mt-2 inline-block rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            {doneLabel}
-                          </span>
-                        ) : (
-                          <div className="mt-3 flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleFriendRequestAction(item, "accepted");
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                            >
-                              {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                              <span>Accept</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleFriendRequestAction(item, "declined");
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 disabled:opacity-50"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              <span>Decline</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {item.type === "friend_request_accepted" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Accepted your friend request!
-                        </p>
-                        <div className="mt-2.5">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleStartMessage(item);
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5" />
-                            <span>Message</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {item.type === "group_join_request" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Requested to join your study group.
-                        </p>
-                        {doneLabel ? (
-                          <span className="mt-2 inline-block rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            {doneLabel}
-                          </span>
-                        ) : (
-                          <div className="mt-3 flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleGroupJoinRequestAction(item, true);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                            >
-                              <span>Approve</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleGroupJoinRequestAction(item, false);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300"
-                            >
-                              <span>Decline</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {item.type === "forum_answer" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Answered your question: <strong>"{item.payload?.title || "Forum Post"}"</strong>
-                        </p>
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            await markAsRead(item.id);
-                            onClose?.();
-                            navigate(`/community/help/${item.payload?.post_id}`);
-                          }}
-                          className="mt-2 inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
-                        >
-                          <HelpCircle className="h-3.5 w-3.5" /> View Answer
-                        </button>
-                      </div>
-                    )}
-
-                    {item.type === "forum_answer_accepted" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Accepted your answer on <strong>"{item.payload?.title || "Forum Post"}"</strong>
-                          {item.payload?.xp && (
-                            <span className="ml-1 text-amber-600 font-bold dark:text-amber-400">
-                              (+{item.payload.xp} XP)
-                            </span>
-                          )}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            await markAsRead(item.id);
-                            onClose?.();
-                            navigate(`/community/help/${item.payload?.post_id}`);
-                          }}
-                          className="mt-2 inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
-                        >
-                          View Question
-                        </button>
-                      </div>
-                    )}
-
-                    {item.type === "match_request" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Requested tutoring in <strong>{item.payload?.subject}</strong> ({item.payload?.topic}).
-                        </p>
-                        {item.payload?.preview && (
-                          <p className="mt-1 text-[11px] text-slate-500 italic">
-                            "{item.payload.preview}"
-                          </p>
-                        )}
-
-                        {doneLabel ? (
-                          <span className="mt-2 inline-block rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            {doneLabel}
-                          </span>
-                        ) : (
-                          <div className="mt-3 flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMatchRequestAction(item, true);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                            >
-                              <Check className="h-3.5 w-3.5" /> Accept
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMatchRequestAction(item, false);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-xl bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300"
-                            >
-                              <X className="h-3.5 w-3.5" /> Decline
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {item.type === "match_accepted" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Accepted your tutor request for <strong>{item.payload?.subject}</strong>!
-                        </p>
-                        <button
-                          type="button"
-                          onClick={async (e) => {
-                            e.stopPropagation();
-                            await markAsRead(item.id);
-                            onClose?.();
-                            if (item.payload?.conversation_id) {
-                              navigate(`/community/chat/${item.payload.conversation_id}`);
-                            }
-                          }}
-                          className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" /> Open Chat
-                        </button>
-                      </div>
-                    )}
-
-                    {item.type === "match_declined" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Declined tutor request for <strong>{item.payload?.subject}</strong>.
-                        </p>
-                      </div>
-                    )}
-
-                    {item.type === "match_completed" && (
-                      <div className="mt-1">
-                        <p className="text-xs text-slate-700 dark:text-slate-300">
-                          Tutoring session completed for <strong>{item.payload?.subject}</strong> (Rated {item.payload?.rating}★).
-                        </p>
-                      </div>
-                    )}
-
-                    {item.type === "achievement_unlocked" && (
-                      <div className="mt-1">
-                        <p className="text-xs font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
-                          <AchievementIcon icon={item.payload?.icon} className="h-4 w-4 text-amber-600 dark:text-amber-400" textClassName="text-sm font-bold" />
-                          <span>{item.payload?.title || "New Badge"}</span>
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
-                          +{item.payload?.xp_reward || 0} XP
-                        </p>
-                      </div>
-                    )}
-
-                    {!["friend_request", "friend_request_accepted", "group_join_request", "group_join_approved", "group_study_session_scheduled", "forum_answer", "forum_answer_accepted", "match_request", "match_accepted", "match_declined", "match_completed", "achievement_unlocked"].includes(item.type) && (
-                      <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-                        {item.payload?.message || item.body || "New activity update."}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          groups.map((group) => (
+            <section key={group.label}>
+              <h3 className="mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">{group.label}</h3>
+              <ul className="space-y-2">
+                {group.items.map((item) => (
+                  <NotificationRow key={item.id} item={item} actor={actorProfiles[item.actor_id]} onOpen={open} onRead={read} onRemove={remove} onMessage={openChat} />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
+        {hasMore && !loading && (
+          <button type="button" onClick={loadMore} disabled={loadingMore} className={`${secondaryButton} mx-auto flex min-h-11`}>
+            {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />} Show older
+          </button>
         )}
       </div>
     </div>
   );
 
-  if (inlineMode) {
-    return content;
-  }
-
+  if (inlineMode) return content;
   return (
-    <div
-      className="fixed inset-0 z-[120] bg-slate-950/50 backdrop-blur-xs"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[120] bg-slate-950/50 backdrop-blur-xs" onClick={onClose}>
       <aside
-        className="motion-dialog absolute right-0 top-0 h-full w-full max-w-md border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#14171c] dark:text-slate-100 flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+        className="motion-dialog absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#14171c] dark:text-slate-100"
+        onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -556,9 +242,5 @@ function NotificationCenterInner({ onClose, onOpenChat, _onOpenSession, inlineMo
 }
 
 export default function NotificationCenter(props) {
-  return (
-    <ErrorBoundary>
-      <NotificationCenterInner {...props} />
-    </ErrorBoundary>
-  );
+  return <ErrorBoundary><NotificationCenterInner {...props} /></ErrorBoundary>;
 }

@@ -1,8 +1,13 @@
-import { toDate } from "../../lib/dates";
+import { toDate } from "../../lib/dates.js";
 
+// Local calendar day: toISOString() would shift late-night or early-morning sessions to another day.
 const dateKey = (value) => {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const date = toDate(value);
-  return date ? date.toISOString().slice(0, 10) : "";
+  if (!date) return "";
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 };
 
 export function calculateWeeklyProgress(sessions = []) {

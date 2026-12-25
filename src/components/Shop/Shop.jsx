@@ -342,7 +342,7 @@ export default function Shop() {
                     </button>
                   ) : (
                     <div className="flex min-h-[44px] items-center justify-center rounded-2xl bg-slate-50 px-3 py-2 text-center text-xs font-bold text-slate-400 dark:bg-slate-800/40 dark:text-slate-500">
-                      <Lock className="mr-1.5 h-3.5 w-3.5" /> Unlocks in Future Backend Update
+                      <Lock className="mr-1.5 h-3.5 w-3.5" /> Coming soon
                     </div>
                   )}
                 </div>

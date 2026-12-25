@@ -19,6 +19,8 @@ export default function GroupDetail({
   groupId,
   groupOverview,
   overviewLoading,
+  overviewError,
+  initialTab = "overview",
   currentUserId,
   onClose,
   onOpenChat,
@@ -30,7 +32,9 @@ export default function GroupDetail({
   groupActions,
   refetchOverview,
 }) {
-  const [modalSubTab, setModalSubTab] = useState("overview");
+  const [modalSubTab, setModalSubTab] = useState(initialTab);
+  useEffect(() => setModalSubTab(initialTab), [groupId, initialTab]);
+
   const [showInviteDialog, setShowInviteDialog] = useState(false);
 
   // Settings form state
@@ -57,7 +61,9 @@ export default function GroupDetail({
       maxWidth="max-w-2xl"
       closeOnOverlayClick={true}
     >
-      {overviewLoading ? (
+      {overviewError ? (
+        <p role="alert" className="py-12 text-center text-sm text-slate-700 dark:text-slate-200">{overviewError}</p>
+      ) : groupOverview?.group?.id !== groupId || (overviewLoading && !groupOverview) ? (
         <div className="flex min-h-[250px] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
         </div>
@@ -124,9 +130,9 @@ export default function GroupDetail({
                       label: `Requests (${groupOverview?.pending_requests?.length || 0})`,
                       badge: groupOverview?.pending_requests?.length,
                     },
-                    { id: "settings", label: "Settings" },
                   ]
                 : []),
+              ...(groupOverview?.my_role === "owner" ? [{ id: "settings", label: "Settings" }] : []),
             ].map((tab) => (
               <button
                 key={tab.id}

@@ -212,13 +212,12 @@ export async function enablePush(userId) {
   return subscription;
 }
 
-export async function disablePush(userId) {
-  if (!userId) return;
-
-  if (isPushSupported()) {
+export async function releasePushSubscription(userId) {
+  if (userId && isPushSupported()) {
     try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription();
+      // Unlike serviceWorker.ready, this resolves even when no worker is registered.
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
 
       if (subscription) {
         const endpoint = subscription.endpoint;
@@ -227,9 +226,15 @@ export async function disablePush(userId) {
         await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", userId);
       }
     } catch (err) {
-      console.warn("disablePush error:", err);
+      console.warn("releasePushSubscription error:", err);
     }
   }
+}
+
+export async function disablePush(userId) {
+  if (!userId) return;
+
+  await releasePushSubscription(userId);
 
   await supabase.from("notification_preferences").upsert(
     {

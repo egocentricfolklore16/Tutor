@@ -19,6 +19,9 @@ import {
 } from "./studyTrendUtils";
 import useTheme from "../../hooks/useTheme";
 
+const prefersReducedMotion = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * Custom dot renderer for daily hours data points.
  * Renders filled circle with card ring ONLY when hours > 0.
@@ -537,7 +540,7 @@ export function StudyTrendChart({
                   stroke: chartColors.surface,
                   strokeWidth: 2,
                 }}
-                isAnimationActive={true}
+                isAnimationActive={!prefersReducedMotion()}
                 animationDuration={700}
                 animationEasing="ease-out"
               />
@@ -558,7 +561,7 @@ export function StudyTrendChart({
                     stroke: chartColors.surface,
                     strokeWidth: 1.5,
                   }}
-                  isAnimationActive={true}
+                  isAnimationActive={!prefersReducedMotion()}
                   animationDuration={700}
                 />
               )}

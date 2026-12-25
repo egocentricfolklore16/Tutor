@@ -10,6 +10,9 @@ export const Z_INDEX = {
   CHAT: 60,
   POPOVER: 70,
   MODAL: 80,
+  // Shared dialogs open from any screen, including study rooms (z 1000-1100), so they sit above all of them.
+  MODAL_BACKDROP: 1200,
+  MODAL_PANEL: 1201,
   TOAST: 90,
   TOOLTIP: 100,
 };

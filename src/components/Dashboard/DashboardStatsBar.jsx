@@ -52,7 +52,7 @@ function DashboardStatsBar() {
 
   return (
     <section
-      className="mt-4 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/80"
+      className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/80"
       aria-label="Study statistics"
       aria-busy={loading}
     >

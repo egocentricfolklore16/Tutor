@@ -19,6 +19,7 @@ import { RoadmapPath } from "./RoadmapPath.jsx";
 import { NodeDetailSheet } from "./NodeDetailSheet.jsx";
 import { useLevelProgress } from "../hooks/useLevelProgress.js";
 import Modal from "../../../components/common/ResponsiveSheet";
+import { useProfile } from "../../../app/ProfileContext";
 
 /**
  * Rebuilt LevelRoadmap v2: Candy Crush-style level map powered ONLY by real Supabase data.
@@ -35,6 +36,7 @@ export function LevelRoadmap({
 }) {
   // Use real Supabase hook or fall back to props if explicitly passed
   const realProgress = useLevelProgress();
+  const { isLoading: isProfileLoading } = useProfile();
   const refreshProgress = realProgress.refreshAll;
 
   const level = Number.isFinite(Number(rawLevel)) ? Number(rawLevel) : realProgress.level;
@@ -59,7 +61,7 @@ export function LevelRoadmap({
   const currentNodeRef = useRef(null);
   const nodeRefs = useRef(new Map());
   const zoneRefs = useRef(new Map());
-  const prevLevelRef = useRef(level);
+  const prevLevelRef = useRef(null);
 
   // Generate nodes in scope
   const nodes = useMemo(() => generateMapNodes(level), [level]);
@@ -117,7 +119,7 @@ export function LevelRoadmap({
     return () => observer.disconnect();
   }, [measureNodes]);
 
-  // Auto-scroll anchor to current level node
+  // Scroll to the current level node on request
   const scrollToCurrentLevel = useCallback((smooth = true) => {
     if (currentNodeRef.current) {
       currentNodeRef.current.scrollIntoView({
@@ -126,13 +128,6 @@ export function LevelRoadmap({
       });
     }
   }, []);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      scrollToCurrentLevel(false);
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [level, scrollToCurrentLevel]);
 
   // Scroll listener for "Jump to my level" floating action button
   useEffect(() => {
@@ -149,6 +144,8 @@ export function LevelRoadmap({
 
   // Level-up celebration animation detection
   useEffect(() => {
+    // Until the profile loads, level is a placeholder and must not count as a level-up.
+    if (isProfileLoading) return;
     if (prevLevelRef.current && level > prevLevelRef.current) {
       const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const newMilestone = nodes.find((n) => n.level === level && n.isMilestone);
@@ -170,7 +167,7 @@ export function LevelRoadmap({
       }
     }
     prevLevelRef.current = level;
-  }, [level, nodes]);
+  }, [level, nodes, isProfileLoading]);
 
   // Keyboard navigation across nodes
   const handleNodeKeyDown = useCallback(

@@ -17,6 +17,7 @@ import {
   Clock,
 } from "lucide-react";
 import supabase from "../../lib/supabase";
+import { sendFriendRequest } from "../../features/community/services/friendsService";
 import Avatar from "../common/Avatar";
 import PageContainer from "../common/PageContainer";
 
@@ -28,6 +29,7 @@ export default function UserProfilePage() {
   const [userProfile, setUserProfile] = useState(null);
   const [tutorProfile, setTutorProfile] = useState(null);
   const [achievements, setAchievements] = useState([]);
+  const [actionError, setActionError] = useState("");
   const [friendshipStatus, setFriendshipStatus] = useState(null); // null | 'none' | 'pending' | 'accepted'
 
   const [loading, setLoading] = useState(true);
@@ -131,24 +133,19 @@ export default function UserProfilePage() {
       navigate(`/community/chat/${convId}`);
     } catch (err) {
       console.error("Error starting conversation:", err);
+      setActionError("The chat couldn't be opened. Please try again.");
     }
   };
 
   const handleSendFriendRequest = async () => {
     if (!currentUserId || !userId) return;
     try {
-      const { error } = await supabase.from("friendships").insert({
-        requester_id: currentUserId,
-        addressee_id: userId,
-        status: "pending",
-      });
-      if (error && !error.message?.includes("duplicate")) {
-        console.warn("Friendship notice:", error.message);
-      }
+      await sendFriendRequest(currentUserId, userId);
       setFriendshipStatus("pending");
+      setActionError("");
     } catch (err) {
       console.error("Error sending friend request:", err);
-      setFriendshipStatus("pending");
+      setActionError("Your friend request couldn't be sent. Please try again.");
     }
   };
 
@@ -299,6 +296,8 @@ export default function UserProfilePage() {
           )}
         </div>
       </div>
+
+      {actionError && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{actionError}</p>}
 
       {/* Badges / Achievements Row */}
       <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#14171c]">

@@ -1,9 +1,10 @@
 import React from "react";
-import { Globe, Users, Shield, Award } from "lucide-react";
+import { Globe, Users, Shield, Award, PenLine } from "lucide-react";
 
 export function FeedFilters({ activeFilter, onSelectFilter }) {
   const filters = [
     { id: "all", label: "All Activity", icon: Globe },
+    { id: "posts", label: "Posts", icon: PenLine },
     { id: "friends", label: "Friends", icon: Users },
     { id: "groups", label: "My Groups", icon: Shield },
     { id: "milestones", label: "Milestones", icon: Award },

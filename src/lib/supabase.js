@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { isRecoveryUrl, markPasswordRecovery } from "./passwordRecovery.js";
 
 const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL || "https://placeholder.supabase.co";
 const supabaseKey = import.meta.env?.VITE_SUPABASE_ANON_KEY || "placeholder-anon-key";
@@ -28,6 +29,11 @@ if (typeof window !== "undefined" && window.localStorage) {
   } catch (storageErr) {
     console.error("Error inspecting localStorage during Supabase client initialization:", storageErr);
   }
+}
+
+// createClient consumes the URL hash, so password-reset links must be noted first.
+if (typeof window !== "undefined" && window.location && isRecoveryUrl(window.location.hash, window.location.search)) {
+  markPasswordRecovery();
 }
 
 const supabase = createClient(supabaseUrl, supabaseKey);

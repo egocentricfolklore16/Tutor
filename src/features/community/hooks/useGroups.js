@@ -110,6 +110,7 @@ export function useGroupOverview(groupId) {
   const loadOverview = useCallback(async () => {
     if (!groupId) {
       setData(null);
+      setError(null);
       setLoading(false);
       return;
     }
@@ -120,11 +121,12 @@ export function useGroupOverview(groupId) {
       if (res && res.success) {
         setData(res);
       } else {
-        setError(res?.error || "Failed to load group details.");
+        setData(null);
+        setError(res?.error === "group_not_found" ? "This group no longer exists, or you don't have access to it." : "The group couldn't be loaded.");
       }
     } catch (err) {
       console.error("Error fetching group overview:", err);
-      setError(err.message || "Unable to load group details.");
+      setError("The group couldn't be loaded.");
     } finally {
       setLoading(false);
     }
@@ -196,6 +198,13 @@ export function useGroups(userId, options = {}) {
           { table: "study_groups", filter: `owner_id=eq.${userId}` },
           { table: "study_group_members", filter: `user_id=eq.${userId}` },
           { table: "study_group_join_requests", filter: `user_id=eq.${userId}` },
+          { table: "study_group_invites", filter: `invitee_id=eq.${userId}` },
+          ...(options.selectedGroupId
+            ? [
+                { table: "study_group_members", filter: `group_id=eq.${options.selectedGroupId}` },
+                { table: "study_group_join_requests", filter: `group_id=eq.${options.selectedGroupId}` },
+              ]
+            : []),
         ]
       : [],
     enabled: Boolean(userId),
@@ -225,6 +234,7 @@ export function useGroups(userId, options = {}) {
 
     groupOverview: overview.overview,
     overviewLoading: overview.loading,
+    overviewError: overview.error,
     refetchOverview: overview.refetch,
 
     groupActions: actions,

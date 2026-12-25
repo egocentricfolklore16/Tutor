@@ -3,14 +3,18 @@ import { Sparkles, Loader2 } from "lucide-react";
 import { useActivityFeed } from "../../hooks/useActivityFeed";
 import { FeedFilters } from "./FeedFilters";
 import { ActivityItem } from "./ActivityItem";
+import PostComposer from "./PostComposer";
+import { ReportDialog } from "../shared/ReportDialog";
 import { SkeletonList } from "../shared/SkeletonList";
 import { ErrorState } from "../shared/ErrorState";
 import { EmptyState } from "../shared/EmptyState";
 
-export function ActivityFeed({ onUserClick, currentUserId }) {
+export function ActivityFeed({ onUserClick, currentUserId, myGroups = [] }) {
   const [activeFilter, setActiveFilter] = useState("all");
+  const [reportItem, setReportItem] = useState(null);
+  const groupNames = new Map(myGroups.map((group) => [group.id, group.name]));
 
-  const { items, loading, loadingMore, hasMore, error, loadMore, toggleCheer, refetch } = useActivityFeed({
+  const { items, loading, loadingMore, hasMore, error, loadMore, toggleCheer, refetch, refresh } = useActivityFeed({
     filter: activeFilter,
     limit: 15,
     currentUserId,
@@ -18,6 +22,8 @@ export function ActivityFeed({ onUserClick, currentUserId }) {
 
   return (
     <div className="space-y-6">
+      {currentUserId && <PostComposer currentUserId={currentUserId} groups={myGroups} onPosted={refresh} />}
+
       {/* Feed Filters */}
       <FeedFilters activeFilter={activeFilter} onSelectFilter={setActiveFilter} />
 
@@ -29,8 +35,8 @@ export function ActivityFeed({ onUserClick, currentUserId }) {
       ) : items.length === 0 ? (
         <EmptyState
           icon={Sparkles}
-          title="No recent activity in your feed"
-          description="Complete a study session or follow friends to see milestones appear here live!"
+          title="Nothing here yet"
+          description="Share a post above, finish a study session or add friends to fill your feed."
         />
       ) : (
         <div className="space-y-3" role="list">
@@ -40,6 +46,10 @@ export function ActivityFeed({ onUserClick, currentUserId }) {
                 item={item}
                 onUserClick={onUserClick}
                 onCheer={(activityId) => toggleCheer(activityId)}
+                currentUserId={currentUserId}
+                groupName={groupNames.get(item.group_id)}
+                onChanged={refresh}
+                onReport={setReportItem}
               />
             </div>
           ))}
@@ -59,6 +69,16 @@ export function ActivityFeed({ onUserClick, currentUserId }) {
             </div>
           )}
         </div>
+      )}
+      {reportItem && (
+        <ReportDialog
+          isOpen
+          onClose={() => setReportItem(null)}
+          reporterId={currentUserId}
+          targetType="activity"
+          targetId={reportItem.id}
+          targetName={reportItem.actor_profile?.full_name}
+        />
       )}
     </div>
   );

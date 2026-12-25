@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Layers3,
   Pencil,
@@ -10,55 +11,9 @@ import {
 } from "lucide-react";
 import supabase from "../../../lib/supabase";
 import { gamificationService } from "../../../features/gamification";
+import { normalizeCardValue, normalizeFlashcard } from "../../../lib/flashcardText.js";
 import { FanGallery } from "../../fan-gallery";
 import { useRealtimeTable } from "../../../lib/realtime/index.js";
-
-const normalizeCardValue = (value, key, depth = 0) => {
-  if (value === null || value === undefined || depth > 3) return "";
-  if (typeof value === "object") {
-    const property = value[key] ?? value[key === "question" ? "front" : "back"];
-    return property === undefined ? "" : normalizeCardValue(property, key, depth + 1);
-  }
-
-  let text = typeof value === "string" ? value.trim() : String(value).trim();
-  if (!text) return "";
-
-  try {
-    const parsed = JSON.parse(text);
-    if (typeof parsed === "string") return normalizeCardValue(parsed, key, depth + 1);
-    if (parsed && typeof parsed === "object") {
-      const property = parsed[key] ?? parsed[key === "question" ? "front" : "back"];
-      if (property !== undefined) return normalizeCardValue(property, key, depth + 1);
-    }
-  } catch {
-    // Some legacy rows contain a single JSON property rather than valid JSON.
-  }
-
-  text = text
-    .replace(/^\s*\{\s*["']?(?:question|answer|front|back)["']?\s*:\s*/i, "")
-    .replace(/,\s*\}?\s*$/, "")
-    .replace(/\s*\}\s*$/, "")
-    .trim();
-
-  if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
-    try {
-      const parsed = JSON.parse(text);
-      if (typeof parsed === "string") return parsed.trim();
-    } catch {
-      text = text.slice(1, -1).replace(/\\"/g, '"').trim();
-    }
-  } else if (text.length >= 2 && text.startsWith("'") && text.endsWith("'")) {
-    text = text.slice(1, -1).trim();
-  }
-
-  return text.replace(/,\s*$/, "").trim();
-};
-
-const normalizeFlashcard = (card) => ({
-  ...card,
-  question: normalizeCardValue(card.question ?? card.front, "question"),
-  answer: normalizeCardValue(card.answer ?? card.back, "answer"),
-});
 
 const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
   const [cards, setCards] = useState([]);
@@ -223,11 +178,13 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
             <Layers3 className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">Daily Flashcard Review</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">Course flashcards</h2>
           </div>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400 sm:text-base">
-          Strengthen your memory retention with scientifically timed active recall intervals.
+          Browse and edit this course&apos;s cards.{" "}
+          <Link to="/review" className={`font-semibold underline underline-offset-4 ${accentLabel}`}>Daily review</Link>{" "}
+          schedules them for you across all your courses.
         </p>
       </header>
 
@@ -235,7 +192,7 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
         <div className="flex items-center justify-between gap-4">
           <p className="flex min-w-0 items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <Sparkles className={`h-4 w-4 shrink-0 ${accentText}`} />
-            <span>Due in Queue: <strong className="font-bold text-slate-900 dark:text-slate-100">{dueCount}</strong></span>
+            <span>Cards left: <strong className="font-bold text-slate-900 dark:text-slate-100">{dueCount}</strong></span>
           </p>
           <p className="shrink-0 text-sm text-slate-500 dark:text-slate-400">
             Card <span className="font-semibold text-slate-700 dark:text-slate-200">{cards.length && !isReviewComplete ? activeIndex + 1 : 0}</span> of {cards.length}
@@ -276,7 +233,7 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
             </h3>
             <p className="mt-2 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
               {cards.length
-                ? "You reviewed every card in this session. Come back later to strengthen your recall."
+                ? "You went through every card in this course."
                 : "There are no flashcards waiting in this session. Add a question and answer below to build your deck."}
             </p>
             {cards.length > 0 && (

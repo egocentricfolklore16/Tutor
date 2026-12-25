@@ -171,6 +171,8 @@ export function writeNotification(notification) {
     context: notification.context || "system",
     read: Boolean(notification.read),
     createdAt: notification.createdAt || new Date().toISOString(),
+    ...(notification.url ? { url: notification.url } : {}),
+    ...(notification.tag ? { tag: notification.tag } : {}),
   };
 
   const nextNotifications = [nextNotification, ...notifications].slice(0, 25);
@@ -262,6 +264,8 @@ export async function scheduleStudyReminder(session, preferences = null, now = D
       body,
       type: isDl ? "deadlineReminders" : "studyReminders",
       context: "study",
+      tag: tagStr,
+      url: isDl ? "/Planner" : `/courses/${session.id}`,
     }, mergedPreferences);
 
     if ("serviceWorker" in navigator) {
@@ -280,6 +284,22 @@ export async function scheduleStudyReminder(session, preferences = null, now = D
 
   reminderTimers.set(timerKey, timer);
   return timer;
+}
+
+function raiseGroupReminder(session, text, tag, preferences) {
+  const title = "Group Study Session";
+  const body = text(session.title || "Study Session", session.group_name || "Group");
+  const url = session.group_id ? `/community/groups?groupId=${session.group_id}&tab=sessions` : "/community/groups";
+  recordNotification({ title, body, type: "group_session_reminder", context: "community", tag, url }, preferences);
+
+  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    // The server push uses the same tag, so the browser replaces one with the other.
+    new Notification(title, { body, tag });
+  } catch {
+    // Android only allows notifications shown through the service worker.
+    navigator.serviceWorker?.ready.then((registration) => registration.showNotification(title, { body, tag, data: { url } }));
+  }
 }
 
 export function scheduleGroupSessionReminders(groupSessions, preferences = null, now = Date.now()) {
@@ -317,21 +337,7 @@ export function scheduleGroupSessionReminders(groupSessions, preferences = null,
       // Tolerance window: if fire time is past by less than 2 minutes, fire immediately
       if (timeDiff <= 0 && timeDiff >= -120000) {
         // Fire now
-        const bodyText = text(sess.title || "Study Session", sess.group_name || "Group");
-        recordNotification({
-          title: "Group Study Session",
-          body: bodyText,
-          type: "community",
-          context: "community",
-        }, prefs);
-
-        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-          new Notification("Group Study Session", {
-            body: bodyText,
-            tag: tagKey,
-          });
-        }
-
+        raiseGroupReminder(sess, text, tagKey, prefs);
         setFiredGroupReminder(tagKey, expiresAt);
       } else if (timeDiff > 0) {
         // Set in-tab timer
@@ -340,21 +346,7 @@ export function scheduleGroupSessionReminders(groupSessions, preferences = null,
         }
 
         const timer = setTimeout(() => {
-          const bodyText = text(sess.title || "Study Session", sess.group_name || "Group");
-          recordNotification({
-            title: "Group Study Session",
-            body: bodyText,
-            type: "community",
-            context: "community",
-          }, prefs);
-
-          if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-            new Notification("Group Study Session", {
-              body: bodyText,
-              tag: tagKey,
-            });
-          }
-
+          raiseGroupReminder(sess, text, tagKey, prefs);
           setFiredGroupReminder(tagKey, expiresAt);
           reminderTimers.delete(tagKey);
         }, timeDiff);
@@ -380,6 +372,12 @@ export async function scheduleSessionRemindersFromSessions(sessions, preferences
 
 export function markAllNotificationsRead() {
   const notifications = getStoredNotifications().map((item) => ({ ...item, read: true }));
+  saveStoredNotifications(notifications);
+  return notifications;
+}
+
+export function markNotificationRead(notificationId) {
+  const notifications = getStoredNotifications().map((item) => (item.id === notificationId ? { ...item, read: true } : item));
   saveStoredNotifications(notifications);
   return notifications;
 }

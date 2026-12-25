@@ -139,7 +139,7 @@ function Progress() {
         </div>
 
         <div className="mt-6 grid gap-6">
-          <div>
+          <div className="min-w-0">
             <LevelRoadmap
               level={xp.level}
               totalXp={xp.total}
@@ -165,7 +165,7 @@ function Progress() {
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <section className="lg:col-span-2">
+          <section className="min-w-0 lg:col-span-2">
             <StudyTrendChart
               sessions={sessions}
               dailyGoalHours={dailyGoalHours}

@@ -24,7 +24,6 @@ export function useFriends(currentUserId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
     setError(null);
     try {
       const data = await fetchUserFriendships(currentUserId);

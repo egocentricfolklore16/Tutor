@@ -7,7 +7,7 @@ import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import SplashScreen from "./components/common/SplashScreen.jsx";
 import { syncAndCheckAchievements } from "./lib/achievementSync.js";
 import ScrollToTop from "./components/common/ScrollToTop.jsx";
-import { disablePush } from "./lib/push.js";
+import { clearPasswordRecovery, isPasswordRecoveryPending, markPasswordRecovery } from "./lib/passwordRecovery.js";
 
 const Community = lazy(() => import("./components/Community/community.jsx"));
 const Layout = lazy(() => import("./app/Layout.jsx"));
@@ -19,12 +19,14 @@ const LoginPage = lazy(() => import("./components/Auth/LoginForm.jsx"));
 const PlannerPage = lazy(() => import("./components/Planner/Planner.jsx"));
 const StudyEnvironment = lazy(() => import("./components/Study/studyEnviron/StudyEnvironment.jsx"));
 const Library = lazy(() => import("./components/Library/Library.jsx"));
+const ReviewPage = lazy(() => import("./components/Review/ReviewPage.jsx"));
 const Progress = lazy(() => import("./components/Progress/Progress.jsx"));
 const NoteDetail = lazy(() => import("./components/Study/NoteDetail.jsx"));
 const Onboarding = lazy(() => import("./components/Auth/Onboarding.jsx"));
 const AuthCallback = lazy(() => import("./components/Auth/callback/page.jsx"));
 const AuthConfirm = lazy(() => import("./components/Auth/AuthConfirm.jsx"));
 const AuthConfirmed = lazy(() => import("./components/Auth/AuthConfirmed.jsx"));
+const ResetPassword = lazy(() => import("./components/Auth/ResetPassword.jsx"));
 const Settings = lazy(() => import("./components/Settings/Settings.jsx"));
 const FAQ = lazy(() => import("./components/FAQ/FAQ.jsx"));
 const StudyHistoryDetail = lazy(() => import("./components/Study/StudyHistoryDetail.jsx"));
@@ -87,6 +89,8 @@ function App() {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
 
+  const [recoveringPassword, setRecoveringPassword] = useState(isPasswordRecoveryPending);
+
   const sessionRef = useRef(session);
   useEffect(() => {
     sessionRef.current = session;
@@ -94,13 +98,13 @@ function App() {
 
   useEffect(() => {
     let mounted = true;
+    let checkedUserId = null;
 
-    // Safety watchdog timer: force loading flags to false after 5 seconds if auth promises hang
+    // Fall back to the signed-out view if reading the stored session hangs.
     const watchdogTimer = setTimeout(() => {
       if (mounted) {
-        console.error("Auth bootstrap or onboarding check timed out after 5000ms. Forcing loading resolution.");
+        console.error("Auth bootstrap timed out after 5000ms.");
         setLoading(false);
-        setOnboardingLoading(false);
       }
     }, 5000);
 
@@ -111,6 +115,29 @@ function App() {
     };
 
     window.addEventListener("hyper-tutor-onboarding-completed", handleOnboardingCompleted);
+
+    // Runs once per signed-in user. Supabase re-emits SIGNED_IN whenever the tab
+    // regains focus, and showing the loading screen then would unmount the page.
+    const verifyOnboarding = async (userId) => {
+      if (checkedUserId === userId) return;
+      checkedUserId = userId;
+      setOnboardingLoading(true);
+      setOnboardingError("");
+      syncAndCheckAchievements({ quiet: false });
+      try {
+        const completed = await checkOnboardingCompletion(userId);
+        if (mounted && checkedUserId === userId) setNeedsOnboarding(!completed);
+      } catch (profileErr) {
+        console.error("Unable to determine onboarding status:", profileErr);
+        if (mounted && checkedUserId === userId) {
+          setOnboardingError(
+            "We couldn't verify your onboarding status. Please refresh the page to try again."
+          );
+        }
+      } finally {
+        if (mounted && checkedUserId === userId) setOnboardingLoading(false);
+      }
+    };
 
     const bootstrapAuth = async () => {
       try {
@@ -137,51 +164,30 @@ function App() {
         const currentSession = data?.session || null;
         if (!mounted) return;
         setSession(currentSession);
-
-        if (currentSession?.user) {
-          // Sync achievements once when app loads for signed-in user
-          syncAndCheckAchievements({ quiet: false });
-
-          setOnboardingLoading(true);
-          setOnboardingError("");
-          try {
-            const completed = await checkOnboardingCompletion(currentSession.user.id);
-            if (mounted) setNeedsOnboarding(!completed);
-          } catch (profileErr) {
-            console.error("Unable to determine onboarding status:", profileErr);
-            if (mounted) {
-              setOnboardingError(
-                "We couldn't verify your onboarding status. Please refresh the page to try again."
-              );
-            }
-          } finally {
-            if (mounted) setOnboardingLoading(false);
-          }
-        }
+        if (currentSession?.user) verifyOnboarding(currentSession.user.id);
       } catch (err) {
         console.error("Unhandled exception during auth bootstrap:", err);
       } finally {
-        if (mounted) {
-          setLoading(false);
-        }
+        clearTimeout(watchdogTimer);
+        if (mounted) setLoading(false);
       }
     };
 
     bootstrapAuth();
 
+    // Keep this callback synchronous: awaiting Supabase calls inside it can deadlock the auth client.
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
 
       if (event === "SIGNED_OUT") {
-        if (sessionRef.current?.user?.id) {
-          disablePush(sessionRef.current.user.id).catch((error) => {
-            console.error("Unable to disable push notifications after sign-out:", error);
-          });
-        }
+        checkedUserId = null;
+        clearPasswordRecovery();
+        setRecoveringPassword(false);
         setSession(null);
         setNeedsOnboarding(false);
+        setOnboardingLoading(false);
         setOnboardingError("");
         const publicPaths = ["/login", "/signup", "/terms", "/privacy", "/auth/callback", "/auth/confirm", "/auth/confirmed", "/"];
         const currentPath = window.location.pathname;
@@ -191,24 +197,21 @@ function App() {
         return;
       }
 
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
-        setSession(nextSession);
-        if (nextSession?.user) {
+      if (event === "PASSWORD_RECOVERY") {
+        markPasswordRecovery();
+        setRecoveringPassword(true);
+      }
+
+      if (["SIGNED_IN", "TOKEN_REFRESHED", "USER_UPDATED", "PASSWORD_RECOVERY"].includes(event) && nextSession) {
+        setSession((previous) =>
+          previous?.access_token === nextSession.access_token && event !== "USER_UPDATED" ? previous : nextSession
+        );
+        const userId = nextSession.user?.id;
+        if (userId && userId !== checkedUserId) {
           setOnboardingLoading(true);
-          setOnboardingError("");
-          try {
-            const completed = await checkOnboardingCompletion(nextSession.user.id);
-            if (mounted) setNeedsOnboarding(!completed);
-          } catch (profileErr) {
-            console.error("Unable to determine onboarding status after auth change:", profileErr);
-            if (mounted) {
-              setOnboardingError(
-                "We couldn't verify your onboarding status. Please refresh the page to try again."
-              );
-            }
-          } finally {
-            if (mounted) setOnboardingLoading(false);
-          }
+          setTimeout(() => {
+            if (mounted) verifyOnboarding(userId);
+          }, 0);
         }
       }
     });
@@ -221,6 +224,12 @@ function App() {
     };
   }, []);
 
+  const finishPasswordRecovery = () => {
+    clearPasswordRecovery();
+    window.history.replaceState(null, "", "/Dashboard");
+    setRecoveringPassword(false);
+  };
+
   return (
     <ErrorBoundary>
       <SplashScreen />
@@ -228,6 +237,10 @@ function App() {
         <div className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
           <LoadingCompanion message="Loading Hyper Tutor..." />
         </div>
+      ) : recoveringPassword && session ? (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-950 p-6"><LoadingCompanion message="Loading page..." /></div>}>
+          <ResetPassword onDone={finishPasswordRecovery} />
+        </Suspense>
       ) : onboardingError ? (
         <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-center text-white">
           <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6">
@@ -253,6 +266,9 @@ function App() {
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
               <Route path="/onboarding" element={<Onboarding session={session} />} />
+              <Route path="/login" element={<Navigate to="/Dashboard" replace />} />
+              <Route path="/signin" element={<Navigate to="/Dashboard" replace />} />
+              <Route path="/signup" element={<Navigate to="/Dashboard" replace />} />
               <Route path="/*" element={<Layout session={session} needsOnboarding={needsOnboarding} />}>
                 <Route index element={<Overview />} />
                 <Route path="Dashboard" element={<Overview />} />
@@ -261,9 +277,8 @@ function App() {
                 <Route path="courses/:Studyid" element={<StudyEnvironment />} />
                 <Route path="courses/:Studyid/notes/:noteId" element={<NoteDetail />} />
                 <Route path="Study/*" element={<LegacyStudyRouteRedirect />} />
-                <Route path="signup" element={<SignupPage />} />
-                <Route path="signin" element={<LoginPage />} />
                 <Route path="Planner" element={<PlannerPage />} />
+                <Route path="review" element={<ReviewPage />} />
                 <Route path="Progress" element={<Progress />} />
                 <Route path="Library" element={<Library session={session} />} />
                 <Route path="Community/*" element={<Community />} />

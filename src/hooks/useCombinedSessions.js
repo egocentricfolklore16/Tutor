@@ -65,14 +65,16 @@ export function useCombinedSessions() {
       // 2. Query user's approved groups
       const { data: groupMemberRows, error: memberErr } = await supabase
         .from("study_group_members")
-        .select("group_id")
-        .eq("user_id", user.id)
-        .eq("status", "approved");
+        .select("*")
+        .eq("user_id", user.id);
 
       let normalizedGroup = [];
 
       if (!memberErr && groupMemberRows && groupMemberRows.length > 0) {
-        const approvedGroupIds = groupMemberRows.map((m) => m.group_id);
+        const approvedGroupIds = groupMemberRows
+          // Only some deployments have a status column on members.
+          .filter((m) => !m.status || m.status === "approved")
+          .map((m) => m.group_id);
 
         // Fetch group names
         const { data: groupsData } = await supabase

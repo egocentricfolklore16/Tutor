@@ -1,4 +1,5 @@
 import React from "react";
+import { Bot, CalendarDays, Users } from "lucide-react";
 import LegalLinks from "../Legal/LegalLinks";
 
 const AuthLayout = ({ children }) => (
@@ -20,13 +21,13 @@ const AuthLayout = ({ children }) => (
       <div className="relative z-10 flex max-w-lg flex-1 flex-col items-center justify-center text-center">
         <img src="/logo2.png" alt="Hyper Tutor mascot" className="mb-8 h-56 w-56 object-contain drop-shadow-xl" />
         <h2 className="max-w-md text-4xl font-black leading-tight tracking-tight text-emerald-950">Your study buddy is waiting.</h2>
-        <p className="mt-4 max-w-sm text-base leading-7 text-emerald-900/70">Build better habits, understand difficult topics, and make every study session count.</p>
+        <p className="mt-4 max-w-sm text-base leading-7 text-emerald-900/80">Build better habits, understand difficult topics, and make every study session count.</p>
       </div>
-      <div className="relative z-10 grid w-full max-w-lg grid-cols-3 gap-4 border-t border-emerald-900/10 pt-7 text-center">
-        <div><strong className="block text-2xl font-black">50K+</strong><span className="text-xs font-semibold uppercase tracking-wider text-emerald-900/60">Students</span></div>
-        <div><strong className="block text-2xl font-black">2M+</strong><span className="text-xs font-semibold uppercase tracking-wider text-emerald-900/60">Flashcards</span></div>
-        <div><strong className="block text-2xl font-black">98%</strong><span className="text-xs font-semibold uppercase tracking-wider text-emerald-900/60">Satisfaction</span></div>
-      </div>
+      <ul className="relative z-10 grid w-full max-w-lg grid-cols-3 gap-4 border-t border-emerald-900/10 pt-7 text-center text-sm font-bold">
+        {[[Bot, "AI tutor"], [CalendarDays, "Study planner"], [Users, "Study groups"]].map(([Icon, label]) => (
+          <li key={label} className="flex flex-col items-center gap-2"><Icon className="h-6 w-6 text-emerald-700" aria-hidden="true" />{label}</li>
+        ))}
+      </ul>
     </section>
   </main>
 );

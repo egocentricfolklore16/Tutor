@@ -729,7 +729,7 @@ function StudyHome() {
           <span className="text-sm text-slate-500 dark:text-slate-400">{safeItems.length}</span>
         </div>
         {safeItems.length ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             {safeItems.map(renderCard)}
           </div>
         ) : emptyText ? (
@@ -745,7 +745,7 @@ function StudyHome() {
 
   return (
     <PageContainer maxWidth="max-w-7xl">
-      <main className="min-w-0 px-3 py-5 sm:px-5 lg:px-7">
+      <div className="min-w-0 px-3 py-5 sm:px-5 lg:px-7">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Your learning plan</p>
@@ -808,7 +808,7 @@ function StudyHome() {
         </section>
 
         {combinedLoading ? (
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading courses">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3" aria-label="Loading courses">
             {Array.from({ length: 3 }, (_, index) => (
               <div
                 key={index}
@@ -988,7 +988,7 @@ function StudyHome() {
             </div>
           )}
         </section>
-      </main>
+      </div>
 
       <PlannerActivityModal
         mode={plannerOpen ? "session" : null}

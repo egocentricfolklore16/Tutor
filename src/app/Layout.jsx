@@ -9,14 +9,28 @@ import GlobalAITutorFab from "../components/common/GlobalAITutorFab";
 import InstallPrompt from "../components/InstallPrompt";
 import NotificationPromptCard from "../components/Notifications/NotificationPromptCard";
 import BottomNavBar from "../components/common/BottomNavBar";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 import LegalLinks from "../components/Legal/LegalLinks";
 import { ProfileProvider, useProfile } from "./ProfileContext";
 import { AITutorProvider, useAITutor } from "./AITutorContext";
+import { NotificationsProvider } from "./NotificationsContext";
 import { GuideProvider } from "../features/guide/GuideProvider";
 import "../features/guide/lumo-guide.css";
 
 const LumoGuide = lazy(() => import("../features/guide/LumoGuide"));
 const HelpLauncher = lazy(() => import("../features/guide/HelpLauncher"));
+
+const SIDEBAR_STORAGE_KEY = "hyper-tutor-sidebar-collapsed";
+
+function getInitialSidebarCollapsed() {
+  try {
+    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved !== null) return saved === "true";
+  } catch (error) {
+    console.warn("Unable to read the sidebar preference:", error);
+  }
+  return !window.matchMedia("(min-width: 1280px)").matches;
+}
 
 function GlobalStudyCompanion() {
   const { profile } = useProfile();
@@ -30,7 +44,7 @@ function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
   return (
     <div
       data-lumo-floating-controls
-      className={`fixed bottom-20 left-4 right-4 ${
+      className={`pointer-events-none fixed bottom-20 left-4 right-4 ${
         isStudyRoomOpen ? "z-[1100]" : "z-[40]"
       } ${isOpen ? "hidden" : "flex"} flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none md:bottom-6 md:left-auto md:right-6 md:w-[380px] md:px-0`}
     >
@@ -42,15 +56,17 @@ function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
           data-guide="new-session"
           aria-hidden={isStudyRoomOpen}
           tabIndex={isStudyRoomOpen ? -1 : undefined}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none ${
+          aria-label="New Course"
+          title="New Course"
+          className={`pointer-events-auto inline-flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-emerald-600 text-sm font-semibold text-white shadow-lg transition md:h-11 md:w-auto md:rounded-xl md:px-4 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none ${
             isStudyRoomOpen ? "invisible pointer-events-none" : ""
           }`}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New Course
+          <span className="hidden md:inline">New Course</span>
         </button>
       )}
-      <div className={isStudyRoomOpen ? "invisible pointer-events-none" : ""} aria-hidden={isStudyRoomOpen}>
+      <div className={isStudyRoomOpen ? "invisible pointer-events-none" : "pointer-events-auto"} aria-hidden={isStudyRoomOpen}>
         <InstallPrompt userId={user?.id} />
       </div>
     </div>
@@ -58,7 +74,7 @@ function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
 }
 
 function Layout({ session, needsOnboarding }) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isCollapsed, setIsCollapsed] = useState(getInitialSidebarCollapsed);
   const [isDesktop, setIsDesktop] = useState(() => {
     if (typeof window === "undefined") return true;
     return window.matchMedia("(min-width: 768px)").matches;
@@ -75,18 +91,27 @@ function Layout({ session, needsOnboarding }) {
   const location = useLocation();
   const isCoursesHome = location.pathname.toLowerCase() === "/courses";
   const isStudyEnvironment = location.pathname.startsWith("/courses/");
-  const isSidebarExpanded = isDesktop && !isStudyEnvironment && !isOpen;
+  const isSidebarExpanded = isDesktop && !isStudyEnvironment && !isCollapsed;
   const toggleSidebar = () => {
-    setIsOpen((prev) => !prev);
+    const next = !isCollapsed;
+    setIsCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch (error) {
+      console.warn("Unable to save the sidebar preference:", error);
+    }
   };
 
   const pageTitle = (() => {
     const p = location.pathname.toLowerCase();
     if (p.startsWith("/courses")) return "Courses";
+    if (p.startsWith("/review")) return "Review";
     if (p.startsWith("/planner")) return "Planner";
     if (p.startsWith("/progress")) return "Progress";
     if (p.startsWith("/library")) return "Library";
     if (p.startsWith("/community")) return "Community";
+    if (p.startsWith("/achievements")) return "Achievements";
+    if (p.startsWith("/shop")) return "Shop";
     if (p.startsWith("/faq")) return "FAQ";
     if (p.startsWith("/settings")) return "Settings";
     if (p === "/notifications") return "Notifications";
@@ -113,6 +138,7 @@ function Layout({ session, needsOnboarding }) {
 
   return (
     <ProfileProvider user={user}>
+      <NotificationsProvider key={user?.id} user={user}>
       <AITutorProvider session={session}>
         <GuideProvider>
         <div className="mainapp">
@@ -137,13 +163,13 @@ function Layout({ session, needsOnboarding }) {
 
           <div key={location.pathname} className="page-enter">
             {isFullWidthPage ? (
-              <Outlet />
+              <ErrorBoundary inline><Outlet /></ErrorBoundary>
             ) : (
               <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
                 <div className="min-w-0 flex-1">
-                  <Outlet />
+                  <ErrorBoundary inline><Outlet /></ErrorBoundary>
                 </div>
-                <section className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[320px] xl:shrink-0 xl:px-0">
+                <section className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[312px] xl:shrink-0 xl:pl-0 xl:pr-8">
                   <GlobalStudyCompanion />
                 </section>
               </div>
@@ -186,6 +212,7 @@ function Layout({ session, needsOnboarding }) {
         </div>
         </GuideProvider>
       </AITutorProvider>
+      </NotificationsProvider>
     </ProfileProvider>
   );
 }

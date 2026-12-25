@@ -295,7 +295,7 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search conversations..."
+            aria-label="Search conversations" placeholder="Search conversations..."
             className="w-full min-h-[36px] rounded-xl border border-slate-200/80 bg-slate-50 py-1 pl-8 pr-3 text-[13px] font-normal text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-800 dark:bg-[#18211f] dark:text-white"
           />
         </div>

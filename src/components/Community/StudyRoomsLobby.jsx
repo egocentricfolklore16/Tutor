@@ -256,7 +256,7 @@ export default function StudyRoomsLobby({ user, userSubjects = [] }) {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search study rooms..."
+            aria-label="Search study rooms" placeholder="Search study rooms..."
             className="w-full rounded-2xl border border-slate-200 bg-white py-2 pl-9 pr-4 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-[#14171c] dark:text-white"
           />
         </div>

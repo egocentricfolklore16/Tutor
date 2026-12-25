@@ -411,6 +411,8 @@ form { animation: form-enter 260ms ease-out both; }
 }
 
 .dark body,
+.mainapp { min-height: 100vh; min-height: 100dvh; }
+
 .dark .mainapp {
   background: var(--bg-base);
   color: #f2f0ec;

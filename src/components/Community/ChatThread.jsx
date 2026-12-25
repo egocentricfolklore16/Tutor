@@ -26,6 +26,7 @@ import {
 import supabase from "../../lib/supabase";
 import { useRealtimeTable } from "../../lib/realtime/index.js";
 import { toTime } from "../../lib/dates";
+import { useAppNotifications } from "../../app/NotificationsContext";
 import ResourcePicker from "./ResourcePicker";
 import ResourceCard from "./ResourceCard";
 import {
@@ -49,6 +50,7 @@ export default function ChatThread({
   onBack,
   headerAction,
 }) {
+  const { markConversationRead } = useAppNotifications();
   const [conversation, setConversation] = useState(null);
   const [peerProfile, setPeerProfile] = useState(null);
   const [peerLastReadAt, setPeerLastReadAt] = useState(null);
@@ -210,7 +212,8 @@ export default function ChatThread({
     } catch (err) {
       console.error("Failed to update last_read_at:", err);
     }
-  }, [conversationId, currentUserId]);
+    markConversationRead(conversationId);
+  }, [conversationId, currentUserId, markConversationRead]);
 
   // Load draft on conversation change
   useEffect(() => {

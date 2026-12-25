@@ -60,7 +60,7 @@ export function useLeaderboard({
         if (rpcError) throw rpcError;
 
         const formatted = {
-          entries: data?.entries || [],
+          entries: Array.isArray(data?.entries) ? data.entries : [],
           me: data?.me || null,
         };
 

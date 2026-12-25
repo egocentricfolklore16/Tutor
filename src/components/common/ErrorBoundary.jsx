@@ -26,6 +26,21 @@ class ErrorBoundary extends React.Component {
   };
 
   render() {
+    if (this.state.hasError && this.props.inline) {
+      return (
+        <div role="alert" className="mx-auto my-10 max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
+          <h1 className="text-lg font-bold text-slate-900 dark:text-white">This page hit a problem</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Your saved work is not affected. Try loading the page again.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 min-h-11 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+          >
+            Reload page
+          </button>
+        </div>
+      );
+    }
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-white p-6 text-center">

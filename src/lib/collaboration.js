@@ -23,7 +23,7 @@ export function getCollaborationInfo(interest) {
   }
   return {
     badge: "Personalized Community Experience",
-    description: "Tailored social learning features will adapt to your collaboration preference when Phase 2 launches.",
+    description: "Tailored social learning features based on your collaboration preference are coming soon.",
   };
 }
 

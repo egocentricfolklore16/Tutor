@@ -1,94 +1,60 @@
-# Hyper Tutor Push Notification Pipeline
+# Notifications
 
-## Overview
-Hyper Tutor provides real-time in-app and background push notifications across phone and desktop viewports for three primary events:
-1. **New Message** (Direct DMs and Group study chats)
-2. **Incoming Friend Request**
-3. **Accepted Friend Request**
-
----
-
-## Event Architecture & Flow
+## How it works
 
 ```
-[Database Event (INSERT/UPDATE)]
-       │
-       ▼
-[Postgres Triggers (tr_on_message_insert / tr_on_friendship_change)]
-       │
-       ▼
-[in_app_notifications table (delivery_status = 'pending')]
-       │
-       ▼
-[Edge Function (send-push)] ◄── User Preferences & Quiet Hours
-       │
-       ▼
-[Web Push API (VAPID / Service Worker)] ──► Device Screen / Lockscreen
-       │
-       ▼
-[User Taps Notification] ──► Deep Link Navigation to Conversation or Friends tab
+Something happens (message, friend request, planner reminder due, ...)
+  -> database trigger, or queue_scheduled_notifications() every minute
+  -> row in in_app_notifications (the inbox, updated live in the app)
+  -> send-push edge function (only if the person has a registered device)
+  -> phone or desktop alert -> tap opens payload.url
 ```
 
----
+Everything is created in the database by `supabase/migrations/20261225130000_notifications_and_community.sql`.
+Clients can only read, delete and mark their own rows as read. A failed notification never blocks the
+action that caused it.
 
-## Database Schema & Migrations
+## What people receive
 
-### Tables Created (`supabase/migrations/20250524000000_chat_and_push_notifications.sql`)
-- `push_subscriptions`: Stores VAPID endpoint, keys (`p256dh`, `auth`), platform, and user_agent. Unique index on `endpoint`.
-- `notification_preferences`: Configures user settings:
-  - `push_enabled` (master toggle)
-  - `push_messages`
-  - `push_friend_requests`
-  - `push_friend_accepts`
-  - `show_message_preview`
-  - `quiet_hours_start` & `quiet_hours_end`
-- `conversation_mutes`: Configures per-chat mute windows (`muted_until`).
-- `in_app_notifications`: Logs all notification events with `delivery_status` (`pending`, `sent`, `failed`, `skipped`) for idempotency.
+| Area | Types |
+| --- | --- |
+| Chat | `message` (one unread row per chat, with a count) |
+| Friends | `friend_request`, `friend_request_accepted` |
+| Groups | `group_join_request`, `group_join_approved`, `group_join_declined`, `group_invite`, `group_invite_accepted`, `group_member_joined`, `group_member_removed`, `group_role_changed`, `group_deleted` |
+| Group sessions | `group_study_session_scheduled`, `group_session_updated`, `group_session_cancelled`, `group_session_live`, `group_session_reminder` |
+| Help forum | `forum_answer`, `forum_answer_accepted`, `forum_upvotes` (at 1, 5, 10, 25, ... votes) |
+| Tutoring | `match_request`, `match_accepted`, `match_declined`, `match_completed` |
+| Feed | `activity_cheer`, `activity_comment` |
+| Study reminders | `planner_reminder`, `flashcards_due`, `weekly_summary`, `session_reminder`, `streak_at_risk`, `streak_final`, `inactivity` |
+| Progress | `achievement_unlocked`, `level_up`, `streak_milestone`, `streak_freeze_used` |
+| Account | `payment_success`, `subscription_ending` |
 
----
+`session_reminder`, `streak_at_risk`, `streak_final` and `inactivity` are pushed by the older
+`send-notifications` function; the migration copies them into the inbox.
 
-## Edge Function (`supabase/functions/send-push/index.ts`)
+## Preferences
 
-The `send-push` Deno Edge Function validates authorization, checks recipient preferences, evaluates quiet hours and conversation mutes, constructs rich payload JSON, and delivers push notifications using `web-push`.
+Stored in `notification_preferences` and edited in Settings > Notifications. `push_*` settings only stop
+device alerts. Reminder settings stop the reminder itself. Quiet hours use the person's own timezone;
+planner and group session reminders ignore them. The rules are in `supabase/functions/_shared/push-rules.js`.
 
-### Key Safety & Filtering Guards:
-- **Self-Action Suppression**: Never notifies a user about their own actions.
-- **Preference Checks**: Skips if the notification type is disabled or quiet hours are active.
-- **Mute Window**: Skips message notifications if the conversation is muted.
-- **Preview Hiding**: Replaces content snippet with "Sent you a message" if `show_message_preview` is disabled.
-- **Idempotency**: Prevents double dispatches using `delivery_status`.
-- **Expired Cleanup**: Deletes invalid subscriptions on HTTP 404/410 errors.
+## Set up
 
----
+1. Run the migration.
+2. Set the edge function secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `CRON_SECRET`,
+   and `VITE_VAPID_PUBLIC_KEY` in the frontend. `npx web-push generate-vapid-keys` creates a key pair.
+   `CRON_SECRET` must equal the `cron_secret` stored in Supabase Vault.
+3. Deploy the functions. `send-push` checks its caller itself, so it needs `--no-verify-jwt`:
 
-## How to Setup & Deploy Push Notifications
-
-1. **Generate VAPID Keys**:
    ```bash
-   npx web-push generate-vapid-keys
+   supabase functions deploy send-push --no-verify-jwt
+   supabase functions deploy planner-reminders --no-verify-jwt
    ```
 
-2. **Configure Environment Variables**:
-   - Client (`.env`):
-     ```env
-     VITE_VAPID_PUBLIC_KEY=your_public_vapid_key
-     ```
-   - Edge Function Secrets (`supabase secrets set`):
-     ```bash
-     supabase secrets set VAPID_PUBLIC_KEY=your_public_vapid_key
-     supabase secrets set VAPID_PRIVATE_KEY=your_private_vapid_key
-     supabase secrets set VAPID_SUBJECT=mailto:support@hypertutor.app
-     ```
+`pg_cron` and `pg_net` must be enabled. Without `pg_cron`, call `planner-reminders` every minute instead.
 
-3. **Deploy Migration & Edge Function**:
-   ```bash
-   supabase db push
-   supabase functions deploy send-push
-   supabase functions deploy send-test-notification
-   ```
+## Adding a type
 
-4. **Adding a New Notification Type**:
-   - Update `in_app_notifications.type` check constraint.
-   - Add Postgres trigger or client caller inserting into `in_app_notifications`.
-   - Update `send-push/index.ts` payload builder for the new notification type.
-   - Add deep link handling in `public/sw.js`.
+1. Add its wording and link to `notification_content()` in a new migration.
+2. Call `create_notification()` from a trigger. Pass a `p_dedupe_key` if the event can fire twice.
+3. Map it to a preference in `push-rules.js` if its prefix is not already covered.

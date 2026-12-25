@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
-import { UserX, Search, Users, Trophy, Sparkles, ShieldCheck } from "lucide-react";
+import { UserX, Search, Users, Trophy, Sparkles, MessageSquare } from "lucide-react";
 import Avatar from "../../../../components/common/Avatar";
 
-export default function FriendList({ friends = [], currentUserId: _currentUserId, onRemoveFriend }) {
+export default function FriendList({ friends = [], currentUserId, onRemoveFriend, onMessage, onUserClick }) {
   const [filterQuery, setFilterQuery] = useState("");
 
   const filteredFriends = useMemo(() => {
@@ -84,13 +84,14 @@ export default function FriendList({ friends = [], currentUserId: _currentUserId
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {filteredFriends.map((f) => {
             const prof = f.friend_profile;
+            const friendId = f.requester_id === currentUserId ? f.addressee_id : f.requester_id;
 
             return (
               <div
                 key={f.id}
                 className="flex items-center justify-between rounded-2xl bg-slate-50/60 p-3.5 dark:bg-[#18211f] shadow-surface hover:shadow-surface-hover transition-all"
               >
-                <div className="flex items-center gap-3 min-w-0 pr-2">
+                <button type="button" onClick={() => onUserClick?.(friendId)} className="flex min-w-0 items-center gap-3 rounded-xl pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
                   <Avatar
                     src={prof?.user_img}
                     name={prof?.full_name}
@@ -106,12 +107,12 @@ export default function FriendList({ friends = [], currentUserId: _currentUserId
                       @{prof?.username || "user"} · Lvl {prof?.level || 1}
                     </p>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="inline-flex min-h-[44px] items-center gap-1 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" /> Study Partner
-                  </span>
+                  <button type="button" onClick={() => onMessage?.(friendId)} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950">
+                    <MessageSquare className="h-4 w-4" /> Message
+                  </button>
                   {onRemoveFriend && (
                     <button
                       type="button"

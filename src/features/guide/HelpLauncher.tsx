@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Search, X, CircleHelp, Check } from "lucide-react";
+import { Search, X, Check } from "lucide-react";
 import { useGuide } from "./useGuide";
 import { grandTour, taskFlows } from "./guideConfig";
 
@@ -28,17 +28,6 @@ export default function HelpLauncher() {
 
   return (
     <>
-      <button
-        type="button"
-        data-guide="help-launcher"
-        onClick={() => setOpen(true)}
-        className="lumo-help-launcher"
-        aria-label="Open tour and tips"
-        title="Tour and tips"
-      >
-        <CircleHelp className="h-5 w-5" />
-      </button>
-
       {open && (
         <aside className="lumo-help-menu" role="dialog" aria-label="Tour and tips">
           <header>
@@ -52,7 +41,7 @@ export default function HelpLauncher() {
           </header>
           <label className="lumo-help-search">
             <Search className="h-4 w-4" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tasks" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search tasks" placeholder="Search tasks" />
           </label>
           <nav>
             {items.map((item) => (

@@ -98,7 +98,7 @@ export function useNotifications(userId) {
           }
         }
 
-        if (getPermissionState() === "granted") {
+        if (getPermissionState() === "granted" && data?.push_enabled !== false) {
           await syncSubscription(userId);
         }
       } catch (err) {

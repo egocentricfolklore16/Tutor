@@ -1,8 +1,8 @@
 .planner-mascot-lane {
   position: relative;
   z-index: 10;
-  height: 64px;
-  margin: -2px 0 -10px;
+  height: 108px;
+  margin: 4px 0 -10px;
   pointer-events: none;
   --owl-width: 160px;
 }
@@ -17,7 +17,7 @@
 .planner-mascot-lane.align-center > .owl-root { right:calc(50% - var(--owl-width)/2); }
 .planner-calendar-ao {
   position:absolute;
-  left:0; right:0; top:54px; height:16px;
+  left:0; right:0; bottom:-6px; height:16px;
   z-index:15;
   background:linear-gradient(to bottom, rgba(0,0,0,.18), transparent);
   opacity:.5;
@@ -94,7 +94,7 @@
 @keyframes caret-blink { 50% { opacity:0 } }
 
 @media (max-width:639px) {
-  .planner-mascot-lane { height:58px; --owl-width:120px; margin-bottom:-6px; }
+  .planner-mascot-lane { height:112px; --owl-width:120px; margin-bottom:-6px; }
   .planner-mascot-lane > .owl-root { right:4%; bottom:calc(-120px * var(--owl-hidden-fraction) + 8px); }
   .lumo-thought-bubble { right:calc(4% + var(--owl-width) + 8px); left:4px; min-width:0; max-width:none; bottom:24px; padding:8px 10px; }
   .progress-mascot-stage { min-height:130px; }

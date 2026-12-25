@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import supabase from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
+import { useAppNotifications } from "../../app/NotificationsContext";
 import { getCollaborationInfo } from "../../lib/collaboration";
 import { getUserSubjectsList } from "../../lib/userSubjects.js";
 import PageContainer from "../common/PageContainer";
@@ -50,6 +51,7 @@ import {
 } from "../../features/community/services/groupsService";
 import FriendList from "../../features/community/components/friends/FriendList";
 import PendingRequests from "../../features/community/components/friends/PendingRequests";
+import FriendSuggestions from "../../features/community/components/friends/FriendSuggestions";
 import UserSearch from "../../features/community/components/friends/UserSearch";
 import GroupCard from "../../features/community/components/groups/GroupCard";
 import CreateGroupModal from "../../features/community/components/groups/CreateGroupModal";
@@ -61,10 +63,11 @@ const Community = () => {
   const location = useLocation();
   const params = useParams();
   const { profile } = useProfile();
+  const { notifications } = useAppNotifications();
   const collaborationInfo = getCollaborationInfo(profile?.collaboration_interest);
 
   const [activeTab, setActiveTab] = useState("groups");
-  const [openSessionId, setOpenSessionId] = useState(null);
+  const [openSession, setOpenSession] = useState(null);
   const [user, setUser] = useState(null);
 
   // Maximize / Minimize state for chat
@@ -163,7 +166,12 @@ const Community = () => {
   // ==========================================
   const [groupSearch, setGroupSearch] = useState("");
   const [selectedPrivacy, setSelectedPrivacy] = useState("all");
-  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  // The open group lives in the address, so notifications can link to it and Back closes it.
+  const groupParams = new URLSearchParams(location.search);
+  const selectedGroupId = pathLower.includes("/groups") ? groupParams.get("groupId") : null;
+  const setSelectedGroupId = (groupId) => {
+    navigate(groupId ? `/community/groups?groupId=${groupId}` : "/community/groups", { replace: !groupId });
+  };
 
   const {
     exploreGroups,
@@ -175,6 +183,7 @@ const Community = () => {
     refetchMyGroupInvites,
     groupOverview,
     overviewLoading,
+    overviewError,
     refetchOverview,
     groupActions,
   } = useGroups(user?.id, {
@@ -319,6 +328,41 @@ const Community = () => {
 
   const acceptedFriends = friendships.filter((f) => f.status === "accepted");
   const pendingIncoming = friendships.filter((f) => f.status === "pending" && f.addressee_id === user?.id);
+  const tabBadges = {
+    chat: notifications.filter((item) => item.type === "message" && !item.is_read).length,
+    friends: pendingIncoming.length,
+    groups: myGroupInvites?.length || 0,
+  };
+
+  // Tell the person when an action fails instead of leaving the button looking broken.
+  const withFeedback = (action, success) => async (...args) => {
+    try {
+      await action(...args);
+      if (success) showToast(success);
+      return true;
+    } catch (err) {
+      console.error("Community action failed:", err);
+      showToast("That didn't work. Please try again.");
+      return false;
+    }
+  };
+  const handleSendFriendRequest = withFeedback(sendFriendRequest, "Friend request sent.");
+  const handleAcceptFriend = withFeedback((id) => updateFriendshipStatus(id, "accepted"), "You're now friends!");
+  const handleDeclineFriend = withFeedback((id) => updateFriendshipStatus(id, "declined"), "Request declined.");
+  const handleInviteResponse = async (inviteId, status) => {
+    const done = await withFeedback(groupActions.respondToInvite, status === "accepted" ? "Joined study group!" : "Invitation declined.")(inviteId, status);
+    refetchMyGroupInvites();
+    if (done && status === "accepted") {
+      refetchMyGroups();
+      refetchExplore();
+    }
+  };
+
+  const handleMessageFriend = withFeedback(async (friendId) => {
+    const { data, error } = await supabase.rpc("get_or_create_direct_conversation", { p_other_user_id: friendId });
+    if (error) throw error;
+    navigate(`/community/chat/${data}`);
+  });
 
   const userSubjects = useMemo(() => getUserSubjectsList(profile), [profile]);
 
@@ -406,6 +450,11 @@ const Community = () => {
                     >
                       <Icon className="h-4 w-4" />
                       <span>{tab.label}</span>
+                      {tabBadges[tab.id] > 0 && (
+                        <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-bold text-white">
+                          {tabBadges[tab.id]}<span className="sr-only"> new</span>
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -418,6 +467,7 @@ const Community = () => {
               {activeTab === "feed" && (
                 <ActivityFeed
                   currentUserId={user?.id}
+                  myGroups={myGroups.map((m) => m.group).filter(Boolean)}
                   onUserClick={(userId) => navigate(`/community/u/${userId}`)}
                 />
               )}
@@ -473,24 +523,14 @@ const Community = () => {
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  await groupActions.respondToInvite(inv.id, "accepted");
-                                  showToast("Joined study group!");
-                                  refetchMyGroupInvites();
-                                  refetchMyGroups();
-                                  refetchExplore();
-                                }}
+                                onClick={() => handleInviteResponse(inv.id, "accepted")}
                                 className="inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none"
                               >
                                 Accept
                               </button>
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  await groupActions.respondToInvite(inv.id, "declined");
-                                  showToast("Invitation declined.");
-                                  refetchMyGroupInvites();
-                                }}
+                                onClick={() => handleInviteResponse(inv.id, "declined")}
                                 className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 motion-reduce:transition-none"
                               >
                                 Decline
@@ -594,7 +634,7 @@ const Community = () => {
                             group={grp}
                             onOpenGroup={(grpId) => setSelectedGroupId(grpId)}
                             onRequestJoin={handleJoinOrRequest}
-                            onCancelRequest={(reqId) => groupActions.cancelRequest(reqId).then(() => refetchExplore())}
+                            onCancelRequest={(reqId) => withFeedback(groupActions.cancelRequest, "Request cancelled.")(reqId).then(() => refetchExplore())}
                           />
                         ))}
                       </div>
@@ -608,14 +648,16 @@ const Community = () => {
                       groupId={selectedGroupId}
                       groupOverview={groupOverview}
                       overviewLoading={overviewLoading}
+                      overviewError={overviewError}
+                      initialTab={groupParams.get("tab") || "overview"}
                       currentUserId={user?.id}
                       onClose={() => setSelectedGroupId(null)}
                       onOpenChat={(convId) => {
                         navigate(`/community/chat/${convId}`);
-                        setSelectedGroupId(null);
                       }}
                       onJoinSession={(sessionId) => {
-                        setOpenSessionId(sessionId);
+                        // Closing the group clears its overview, so keep the chat id with the session.
+                        setOpenSession({ id: sessionId, conversationId: groupOverview?.conversation_id });
                         setSelectedGroupId(null);
                       }}
                       onRequestJoinClick={(grp) => {
@@ -665,10 +707,10 @@ const Community = () => {
                     searchLoading={searchLoading}
                     friendships={friendships}
                     currentUserId={user?.id}
-                    onSendRequest={sendFriendRequest}
-                    onCancelRequest={removeFriendship}
-                    onAcceptRequest={(reqId) => updateFriendshipStatus(reqId, "accepted")}
-                    onDeclineRequest={(reqId) => updateFriendshipStatus(reqId, "declined")}
+                    onSendRequest={handleSendFriendRequest}
+                    onCancelRequest={withFeedback(removeFriendship, "Request cancelled.")}
+                    onAcceptRequest={handleAcceptFriend}
+                    onDeclineRequest={handleDeclineFriend}
                   />
 
                   {friendsLoading ? (
@@ -679,9 +721,11 @@ const Community = () => {
                     <div className="space-y-6">
                       <PendingRequests
                         requests={pendingIncoming}
-                        onAccept={(reqId) => updateFriendshipStatus(reqId, "accepted")}
-                        onDecline={(reqId) => updateFriendshipStatus(reqId, "declined")}
+                        onAccept={handleAcceptFriend}
+                        onDecline={handleDeclineFriend}
                       />
+
+                      <FriendSuggestions onSendRequest={handleSendFriendRequest} onUserClick={(userId) => navigate(`/community/u/${userId}`)} />
 
                       <div className="rounded-2xl bg-white p-5 shadow-surface dark:bg-[#14171c]">
                         <p className="text-base font-bold text-slate-900 dark:text-white mb-4">
@@ -690,7 +734,9 @@ const Community = () => {
                         <FriendList
                           friends={acceptedFriends}
                           currentUserId={user?.id}
-                          onRemoveFriend={removeFriendship}
+                          onRemoveFriend={withFeedback(removeFriendship, "Friend removed.")}
+                          onMessage={handleMessageFriend}
+                          onUserClick={(userId) => navigate(`/community/u/${userId}`)}
                         />
                       </div>
                     </div>
@@ -775,12 +821,12 @@ const Community = () => {
             </div>
 
             {/* Live Session Room Overlay */}
-            {openSessionId && (
+            {openSession && (
               <SessionRoom
-                sessionId={openSessionId}
-                groupConversationId={groupOverview?.conversation_id}
+                sessionId={openSession.id}
+                groupConversationId={openSession.conversationId}
                 currentUserId={user?.id}
-                onClose={() => setOpenSessionId(null)}
+                onClose={() => setOpenSession(null)}
               />
             )}
           </PageContainer>

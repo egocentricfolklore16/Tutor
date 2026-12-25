@@ -55,7 +55,7 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
           data-guide="lumo-ai-fab"
           aria-label="Open Lumo"
           title="Open Lumo"
-          className="group relative inline-flex min-h-11 items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-2.5 text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-slate-800 dark:focus-visible:ring-offset-slate-900 motion-reduce:transition-none"
+          className="pointer-events-auto group relative inline-flex h-12 w-12 items-center justify-center gap-2.5 rounded-full bg-slate-900 text-white shadow-lg md:h-11 md:w-auto md:rounded-xl md:px-4 transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-slate-800 dark:focus-visible:ring-offset-slate-900 motion-reduce:transition-none"
         >
           <div className="relative flex items-center justify-center">
             <LumoAvatar size="sm" state={lumoState} className="motion-safe:transition-transform motion-safe:duration-300 group-hover:rotate-6" />
@@ -66,7 +66,7 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
               </span>
             )}
           </div>
-          <span className="text-sm font-semibold tracking-wide">Lumo</span>
+          <span className="hidden text-sm font-semibold tracking-wide md:inline">Lumo</span>
         </button>
       </div>
 
@@ -77,7 +77,7 @@ const GlobalAITutorFab = ({ session: _session, isStudyRoomOpen = false }) => {
           aria-label={mode === "closed" ? undefined : "Lumo AI tutor"}
           className={
             mode === "closed"
-              ? `fixed inset-0 md:left-auto md:right-0 md:top-16 md:w-[420px] ${chatLayer} pointer-events-none translate-x-full opacity-0 transition-all duration-200 ease-in-out motion-reduce:transition-none`
+              ? `fixed inset-0 md:left-auto md:right-0 md:top-16 md:w-[420px] ${chatLayer} invisible pointer-events-none translate-x-full opacity-0 transition-all duration-200 ease-in-out motion-reduce:transition-none`
               : mode === "fullpage"
               ? `fixed isolate inset-0 h-[100dvh] w-full ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out motion-reduce:transition-none`
               : `fixed isolate inset-0 w-full min-w-0 ${chatLayer} translate-x-0 opacity-100 transition-all duration-200 ease-in-out md:left-auto md:right-0 md:top-16 md:w-[420px] max-w-full motion-reduce:transition-none`

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Sparkles, Check, X, Loader2, AlertCircle } from "lucide-react";
 import supabase from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
-import { needsUsername, repeatsRealName } from "../../lib/usernames";
+import { cleanUsername, isUsernameTaken, needsUsername, usernameProblem } from "../../lib/usernames";
 
 export default function ChooseUsernameCard() {
   const { profile, refetchProfile } = useProfile();
@@ -28,21 +28,10 @@ export default function ChooseUsernameCard() {
     setErrorMsg("");
     setSuccessMsg("");
 
-    const cleaned = usernameInput.trim().toLowerCase();
-
-    if (!cleaned) {
-      setErrorMsg("Please enter a username.");
-      return;
-    }
-
-    const validRegex = /^[a-z0-9_]{3,20}$/;
-    if (!validRegex.test(cleaned)) {
-      setErrorMsg("Username must be 3-20 characters using lowercase letters, numbers, or underscores.");
-      return;
-    }
-
-    if (repeatsRealName(cleaned, profile.full_name)) {
-      setErrorMsg("That looks like your real name. Please pick something else.");
+    const cleaned = cleanUsername(usernameInput);
+    const problem = usernameProblem(cleaned, profile.full_name);
+    if (problem) {
+      setErrorMsg(problem);
       return;
     }
 
@@ -57,12 +46,7 @@ export default function ChooseUsernameCard() {
         .eq("user_id", user.id);
 
       if (error) {
-        if (
-          error.code === "23505" ||
-          error.message?.toLowerCase().includes("unique") ||
-          error.message?.toLowerCase().includes("duplicate") ||
-          error.message?.toLowerCase().includes("already exists")
-        ) {
+        if (isUsernameTaken(error)) {
           throw new Error("That username is already taken. Please pick another one.");
         }
         throw new Error(error.message || "Failed to set username.");
@@ -99,7 +83,7 @@ export default function ChooseUsernameCard() {
       </div>
 
       <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-        Only your friends see your full name. Other learners see your username, so don't use your real name.
+        Only your friends see your full name. Other learners see your username, so don't use your real name. You can change it later in Settings.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">

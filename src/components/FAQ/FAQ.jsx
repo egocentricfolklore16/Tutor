@@ -12,6 +12,7 @@ const faqs = [
   ["Getting started", "Can I use Hyper Tutor as a working professional?", "Yes. Choose Lifelong learner or Working professional during onboarding so your goals and flexible routine can guide recommendations."],
   ["Account", "How do I change my profile picture?", "Open Settings, choose an image, and select Save picture. Your new picture then appears everywhere your profile is shown."],
   ["Account", "What image types are supported?", "Most browser-supported image formats are accepted. Images must be smaller than 5 MB."],
+  ["Account", "Who can see my full name?", "Only you and the friends you have accepted. Other learners see your username, or a label like learner_4f2a if you haven't chosen one. You can choose one in Community."],
   ["Account", "Who can see my profile picture?", "Signed-in Hyper Tutor learners can see it next to your name in places like Community, chats and leaderboards. It is not visible to people who are signed out."],
   ["Account", "How do I sign out?", "Select Log out beneath New Course in the sidebar."],
   ["Account", "What if I forget my password?", "Select Forgot password on the login page, enter your email, and follow the reset link."],

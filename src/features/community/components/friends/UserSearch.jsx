@@ -26,7 +26,7 @@ export default function UserSearch({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by username or full name..."
+            placeholder="Search by username..."
             className="w-full min-h-[44px] rounded-2xl bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 outline-none shadow-inset-field focus:shadow-focus dark:bg-[#18211f] dark:text-white"
           />
         </div>

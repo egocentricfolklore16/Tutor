@@ -90,7 +90,7 @@ export default function Onboarding({ session: _session }) {
 
         const updatedForm = { ...INITIAL_FORM };
         updatedForm.display_name =
-          profile?.username || profile?.full_name || derivedFirstName;
+          profile?.full_name || derivedFirstName;
 
         if (profile?.primary_goal) updatedForm.primary_goal = profile.primary_goal;
         if (profile?.education_level) updatedForm.education_level = profile.education_level;
@@ -275,7 +275,6 @@ export default function Onboarding({ session: _session }) {
         case "name": {
           const nameTrimmed = form.display_name.trim();
           profileUpdates = {
-            username: nameTrimmed,
             full_name: nameTrimmed,
           };
           break;

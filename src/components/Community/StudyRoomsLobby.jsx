@@ -1,3 +1,4 @@
+import { notify } from "../common/dialogs.js";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -151,7 +152,7 @@ export default function StudyRoomsLobby({ user, userSubjects = [] }) {
       setJoiningRoom({ id: newRoom.id, name: createName });
     } catch (err) {
       console.error("Error creating study room:", err);
-      alert(err.message || "Failed to create study room.");
+      notify(err.message || "The study room couldn't be created. Please try again.", "error");
     } finally {
       setCreating(false);
     }

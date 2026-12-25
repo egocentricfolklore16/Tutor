@@ -23,7 +23,7 @@ export function getCollaborationInfo(interest) {
   }
   return {
     badge: "Personalized Community Experience",
-    description: "Tailored social learning features based on your collaboration preference are coming soon.",
+    description: "Study groups, friends, quiet study rooms and Q&A forums. Join in as much or as little as you like.",
   };
 }
 

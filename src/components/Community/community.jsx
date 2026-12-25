@@ -20,6 +20,7 @@ import {
   Minimize2,
   CheckCircle,
 } from "lucide-react";
+import { useMediaQuery } from "../../hooks/useMediaQuery.js";
 import supabase from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
 import { useAppNotifications } from "../../app/NotificationsContext";
@@ -81,6 +82,14 @@ const Community = () => {
   });
 
   const maximizeBtnRef = useRef(null);
+  const activeTabRef = useRef(null);
+  const isWide = useMediaQuery("(min-width: 768px)");
+
+  // On phones the tab bar scrolls sideways, so bring the open tab into view.
+  useEffect(() => {
+    const tab = activeTabRef.current;
+    if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 16;
+  }, [activeTab]);
 
   const toggleMaximize = useCallback(() => {
     setIsMaximized((prev) => {
@@ -390,7 +399,8 @@ const Community = () => {
 
             {/* Header Banner */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80 sm:p-6">
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              {/* Chat needs the height, so there only the tabs are shown. */}
+              <div className={activeTab === "chat" ? "sr-only" : "mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"}>
                 <div>
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -422,7 +432,7 @@ const Community = () => {
               </div>
 
               {/* Navigation Sub-Tabs Segmented Bar */}
-              <div className="mt-4 flex w-full gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex w-full gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900 md:grid md:grid-cols-4 2xl:grid-cols-8">
                 {[
                   { id: "feed", label: "Activity Feed", icon: Sparkles, path: "/community/feed" },
                   { id: "groups", label: "Groups", icon: Shield, path: "/community/groups" },
@@ -438,12 +448,14 @@ const Community = () => {
                   return (
                     <button
                       key={tab.id}
+                      ref={isActive ? activeTabRef : undefined}
+                      aria-current={isActive ? "page" : undefined}
                       type="button"
                       onClick={() => {
                         setActiveTab(tab.id);
                         navigate(tab.path);
                       }}
-                      className={`flex min-h-11 min-w-[110px] flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
+                      className={`flex min-h-11 min-w-[110px] flex-1 shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
                         isActive
                           ? "bg-emerald-600 text-white dark:bg-emerald-500"
                           : "text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -507,15 +519,15 @@ const Community = () => {
                       <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
                         <Users className="h-4 w-4 text-amber-500" /> Pending Group Invitations ({myGroupInvites.length})
                       </h3>
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
                         {myGroupInvites.map((inv) => (
                           <div
                             key={inv.id}
-                            className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900"
+                            className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900"
                           >
                             <Avatar src={inv.inviter?.user_img} name={inv.inviter?.full_name} username={inv.inviter?.username} size="md" />
-                            <div className="min-w-0 flex-1 pr-2">
-                              <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                            <div className="min-w-[8rem] flex-1 pr-2">
+                              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                                 {inv.group?.name || "Study Group"}
                               </p>
                               <p className="text-[10px] text-slate-500">
@@ -548,7 +560,7 @@ const Community = () => {
                   {myGroups.length > 0 && (
                     <div className="order-1 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80">
                       <h3 className="mb-4 text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">My Groups ({myGroups.length})</h3>
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
                         {myGroups.map((mem) => {
                           const grp = mem.group;
                           if (!grp) return null;
@@ -572,7 +584,7 @@ const Community = () => {
                                 <span className="mt-2 block text-sm font-bold text-slate-900 dark:text-slate-100">{grp.name}</span>
                                 <span className="mt-1 line-clamp-2 block text-sm leading-6 text-slate-600 dark:text-slate-300">{grp.description || "No description provided."}</span>
                                 <span className="mt-4 flex items-center justify-between text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                                  <span>{grp.member_count || 1} members</span>
+                                  <span>{grp.member_count || 1} {(grp.member_count || 1) === 1 ? "member" : "members"}</span>
                                   <span className="inline-flex items-center gap-1 hover:underline">
                                     Open Group <ChevronRight className="h-4 w-4" />
                                   </span>
@@ -753,10 +765,12 @@ const Community = () => {
                     className={
                       isMaximized
                         ? "fixed inset-0 z-[3000] bg-white dark:bg-[#14171c] h-[100dvh] w-screen flex flex-col p-2 sm:p-4 pb-safe pt-safe overflow-hidden"
-                        : "w-full h-[calc(100dvh-16rem)] min-h-[500px] overflow-hidden rounded-2xl bg-white shadow-surface dark:bg-[#14171c] min-w-0 flex flex-col"
+                        : "w-full h-[calc(100dvh-19rem)] min-h-[420px] overflow-hidden rounded-2xl bg-white shadow-surface dark:bg-[#14171c] min-w-0 flex flex-col"
                     }
                   >
-                    <div className="hidden md:flex h-full w-full bg-white dark:bg-[#14171c] overflow-hidden min-w-0">
+                    {/* Only the layout in use is mounted: each chat holds live connections and marks messages read. */}
+                    {isWide ? (
+                    <div className="flex h-full w-full bg-white dark:bg-[#14171c] overflow-hidden min-w-0">
                       <div className="w-80 shrink-0 border-r border-slate-100 dark:border-slate-800 h-full overflow-hidden flex flex-col min-w-0">
                         <ChatInbox
                           currentUserId={user?.id}
@@ -789,8 +803,8 @@ const Community = () => {
                         )}
                       </div>
                     </div>
-
-                    <div className="block md:hidden h-full w-full overflow-hidden min-w-0">
+                    ) : (
+                    <div className="h-full w-full overflow-hidden min-w-0">
                       {activeConversationId ? (
                         <div className="h-full w-full min-w-0 flex flex-col overflow-hidden">
                           <ChatThread
@@ -811,6 +825,7 @@ const Community = () => {
                         </div>
                       )}
                     </div>
+                    )}
                   </div>
                 );
 

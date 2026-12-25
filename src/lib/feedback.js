@@ -613,10 +613,12 @@ export async function toggleFeedbackVote(feedbackId, userId) {
       .maybeSingle();
 
     if (existing) {
-      await supabase.from("feedback_votes").delete().eq("id", existing.id);
+      const { error } = await supabase.from("feedback_votes").delete().eq("id", existing.id);
+      if (error) throw error;
       return { success: true, voted: false };
     } else {
-      await supabase.from("feedback_votes").insert([{ feedback_id: feedbackId, user_id: userId }]);
+      const { error } = await supabase.from("feedback_votes").insert([{ feedback_id: feedbackId, user_id: userId }]);
+      if (error) throw error;
       return { success: true, voted: true };
     }
   } catch (fallbackErr) {

@@ -45,9 +45,9 @@ export function useLevelProgress() {
           .gte("completed_at", isoDate),
         supabase
           .from("daily_session_tracking")
-          .select("id, tracking_date, session_count")
+          .select("id, activity_date, sessions_completed")
           .eq("user_id", user.id)
-          .gte("tracking_date", isoDate.slice(0, 10)),
+          .gte("activity_date", isoDate.slice(0, 10)),
       ]);
 
       const historyCount = historyData?.length || 0;

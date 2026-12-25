@@ -1,3 +1,4 @@
+import { notify } from "../common/dialogs.js";
 import React, { useState, useEffect, useCallback } from "react";
 import { ThumbsUp, Lightbulb, Plus, Sparkles, Filter } from "lucide-react";
 import { fetchPublicRoadmap, toggleFeedbackVote, FEEDBACK_TYPES, FEEDBACK_STATUSES } from "../../lib/feedback";
@@ -25,7 +26,7 @@ export default function RoadmapBoard({ user }) {
 
   useRealtimeTables({
     subscriptions: [
-      { table: "roadmap_tickets" },
+      { table: "feedback" },
       { table: "feedback_replies" },
     ],
     onChange: loadRoadmap,
@@ -35,7 +36,7 @@ export default function RoadmapBoard({ user }) {
 
   const handleVoteToggle = async (ideaId) => {
     if (!userId) {
-      alert("Please sign in to vote on roadmap ideas.");
+      notify("Please sign in to vote on ideas.", "error");
       return;
     }
 
@@ -53,7 +54,7 @@ export default function RoadmapBoard({ user }) {
 
     const res = await toggleFeedbackVote(ideaId, userId);
     if (!res.success) {
-      // Revert if error
+      notify("Your vote couldn't be saved. Please try again.", "error");
       loadRoadmap();
     }
   };

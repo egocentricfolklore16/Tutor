@@ -10,7 +10,6 @@ import {
   toggleMessageReaction,
   filterMessagesBySearchQuery,
   formatReplyReference,
-  togglePinnedMessage,
 } from "../src/lib/communityChat.js";
 
 test("formatRelativeTime returns 'just now' for null or invalid inputs", () => {
@@ -172,13 +171,4 @@ test("formatReplyReference formats target message preview for reply quote", () =
   assert.equal(ref.id, "msg-10");
   assert.equal(ref.senderName, "Alice Newton");
   assert.equal(ref.snippet, "What time is our group study session?");
-});
-
-test("togglePinnedMessage adds and removes message ID from pinned list", () => {
-  const pinned = ["msg-1"];
-  const added = togglePinnedMessage(pinned, "msg-2");
-  assert.deepEqual(added, ["msg-1", "msg-2"]);
-
-  const removed = togglePinnedMessage(added, "msg-1");
-  assert.deepEqual(removed, ["msg-2"]);
 });

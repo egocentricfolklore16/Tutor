@@ -23,8 +23,9 @@ import {
   Search,
   PinOff,
 } from "lucide-react";
+import { confirmAction } from "../common/dialogs.js";
 import supabase from "../../lib/supabase";
-import { useRealtimeTable } from "../../lib/realtime/index.js";
+import { useRealtimeTable, useRealtimeTables } from "../../lib/realtime/index.js";
 import { toTime } from "../../lib/dates";
 import { useAppNotifications } from "../../app/NotificationsContext";
 import { fetchGroupOverview } from "../../features/community/services/groupsService";
@@ -38,10 +39,10 @@ import {
   clearChatDraft,
   parseLinksInText,
   sanitizeUrl,
+  groupReactions,
   toggleMessageReaction,
   filterMessagesBySearchQuery,
   formatReplyReference,
-  togglePinnedMessage,
 } from "../../lib/communityChat";
 
 const EMOJI_LIST = ["😀", "😂", "😍", "👍", "❤️", "🔥", "🎉", "📚", "💡", "👏", "💯", "🙏", "✨", "🙌", "🎓", "⭐"];
@@ -93,9 +94,11 @@ export default function ChatThread({
 
   // Active action menu for touch/mobile or hover
   const [activeMenuMsgId, setActiveMenuMsgId] = useState(null);
+  const [menuOpensDown, setMenuOpensDown] = useState(false);
 
   // Pinned Messages state
-  const [pinnedMsgIds, setPinnedMsgIds] = useState([]);
+  const [pinnedMessages, setPinnedMessages] = useState([]);
+  const pinnedMsgIds = pinnedMessages.map((message) => message.id);
   const [showPinnedDrawer, setShowPinnedDrawer] = useState(false);
 
   // Reply & Quote state
@@ -381,6 +384,38 @@ export default function ChatThread({
     }
   }, []);
 
+  const loadReactions = useCallback(async (messageIds) => {
+    if (!messageIds.length) return;
+    const { data, error } = await supabase
+      .from("message_reactions")
+      .select("message_id, user_id, emoji")
+      .in("message_id", messageIds)
+      .order("created_at");
+    if (error) {
+      console.error("Error loading reactions:", error);
+      return;
+    }
+    const byMessage = groupReactions(data);
+    const loaded = new Set(messageIds);
+    setMessages((prev) => prev.map((m) => (loaded.has(m.id) ? { ...m, reactions: byMessage[m.id] || {} } : m)));
+  }, []);
+
+  const loadPins = useCallback(async () => {
+    if (!conversationId) return;
+    const { data, error } = await supabase
+      .from("pinned_messages")
+      .select("message_id, messages(id, content, sender_id, resource_id)")
+      .eq("conversation_id", conversationId)
+      .order("created_at");
+    if (error) {
+      console.error("Error loading pinned messages:", error);
+      return;
+    }
+    const pinned = (data || []).map((row) => row.messages).filter(Boolean);
+    setPinnedMessages(pinned);
+    fetchSenderProfiles([...new Set(pinned.map((m) => m.sender_id))]);
+  }, [conversationId, fetchSenderProfiles]);
+
   const fetchInitialMessages = useCallback(async () => {
     if (!conversationId) return;
     setLoading(true);
@@ -398,6 +433,8 @@ export default function ChatThread({
       setMessages(items);
       setHasMoreOlder(data?.length === 30);
 
+      void loadReactions(items.map((m) => m.id));
+      void loadPins();
       const senderIds = Array.from(new Set(items.map((m) => m.sender_id)));
       if (senderIds.length > 0) {
         await fetchSenderProfiles(senderIds);
@@ -410,7 +447,7 @@ export default function ChatThread({
     } finally {
       setLoading(false);
     }
-  }, [conversationId, fetchSenderProfiles, updateLastReadAt]);
+  }, [conversationId, fetchSenderProfiles, loadPins, loadReactions, updateLastReadAt]);
 
   useEffect(() => {
     fetchInitialMessages();
@@ -444,7 +481,7 @@ export default function ChatThread({
 
         if (existingIndex >= 0) {
           return previous.map((message, index) =>
-            index === existingIndex ? { ...newMsg, isOptimistic: false } : message
+            index === existingIndex ? { ...message, ...newMsg, isOptimistic: false } : message
           );
         }
 
@@ -515,6 +552,7 @@ export default function ChatThread({
         setMessages((prev) => [...olderItems, ...prev]);
         setHasMoreOlder(data.length === 30);
 
+        void loadReactions(olderItems.map((m) => m.id));
         const senderIds = Array.from(new Set(olderItems.map((m) => m.sender_id)));
         if (senderIds.length > 0) {
           await fetchSenderProfiles(senderIds);
@@ -548,10 +586,29 @@ export default function ChatThread({
     }
   };
 
+  useRealtimeTables({
+    subscriptions: [
+      { table: "message_reactions", filter: `conversation_id=eq.${conversationId}` },
+      { table: "pinned_messages", filter: `conversation_id=eq.${conversationId}` },
+    ],
+    enabled: Boolean(conversationId && currentUserId),
+    onChange: (payload) => {
+      if (payload.table === "pinned_messages") {
+        loadPins();
+        return;
+      }
+      const messageId = payload.new?.message_id || payload.old?.message_id;
+      if (messageId && messages.some((m) => m.id === messageId)) loadReactions([messageId]);
+    },
+  });
+
   // Toggle Emoji Reaction
   const handleToggleReaction = async (msgId, emoji) => {
     setMobileActionMsg(null);
     setActiveMenuMsgId(null);
+    const target = messages.find((m) => m.id === msgId);
+    if (!target || target.isOptimistic) return;
+    const hadReacted = Boolean(target.reactions?.[emoji]?.includes(currentUserId));
 
     setMessages((prev) =>
       prev.map((m) => {
@@ -562,17 +619,14 @@ export default function ChatThread({
     );
 
     try {
-      // Optional Supabase DB sync for message_reactions table
-      await supabase.from("message_reactions").upsert(
-        {
-          message_id: msgId,
-          user_id: currentUserId,
-          emoji,
-        },
-        { onConflict: "message_id,user_id,emoji" }
-      );
-    } catch {
-      // Ignore database mismatch gracefully
+      const { error } = hadReacted
+        ? await supabase.from("message_reactions").delete().eq("message_id", msgId).eq("user_id", currentUserId).eq("emoji", emoji)
+        : await supabase.from("message_reactions").insert({ message_id: msgId, conversation_id: conversationId, user_id: currentUserId, emoji });
+      if (error) throw error;
+    } catch (err) {
+      console.error("Error saving reaction:", err);
+      showToast("Your reaction couldn't be saved.");
+      loadReactions([msgId]);
     }
   };
 
@@ -582,19 +636,20 @@ export default function ChatThread({
     setActiveMenuMsgId(null);
 
     const isPinned = pinnedMsgIds.includes(msgId);
-    const updatedPins = togglePinnedMessage(pinnedMsgIds, msgId);
-    setPinnedMsgIds(updatedPins);
-
-    showToast(isPinned ? "Message unpinned." : "Message pinned to chat.");
+    const target = messages.find((m) => m.id === msgId);
+    if (!isPinned && (!target || target.isOptimistic)) return;
+    setPinnedMessages((prev) => (isPinned ? prev.filter((m) => m.id !== msgId) : [...prev, target]));
 
     try {
-      if (isPinned) {
-        await supabase.from("pinned_messages").delete().eq("conversation_id", conversationId).eq("message_id", msgId);
-      } else {
-        await supabase.from("pinned_messages").insert({ conversation_id: conversationId, message_id: msgId, pinned_by: currentUserId });
-      }
-    } catch {
-      // Ignore if table missing
+      const { error } = isPinned
+        ? await supabase.from("pinned_messages").delete().eq("message_id", msgId)
+        : await supabase.from("pinned_messages").insert({ conversation_id: conversationId, message_id: msgId, pinned_by: currentUserId });
+      if (error && error.code !== "23505") throw error;
+      showToast(isPinned ? "Message unpinned." : "Message pinned to chat.");
+    } catch (err) {
+      console.error("Error updating pinned message:", err);
+      showToast(isPinned ? "The message couldn't be unpinned." : "The message couldn't be pinned.");
+      loadPins();
     }
   };
 
@@ -646,6 +701,7 @@ export default function ChatThread({
     if (editingMsgId) {
       // Handle Edit Mode
       const msgIdToUpdate = editingMsgId;
+      const original = messages.find((m) => m.id === msgIdToUpdate);
       setEditingMsgId(null);
       setInputContent("");
       clearChatDraft(conversationId);
@@ -657,10 +713,20 @@ export default function ChatThread({
       );
 
       try {
-        await supabase.from("messages").update({ content, is_edited: true }).eq("id", msgIdToUpdate);
+        const { data, error } = await supabase
+          .from("messages")
+          .update({ content, is_edited: true })
+          .eq("id", msgIdToUpdate)
+          .select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("Message was not updated");
         showToast("Message updated.");
       } catch (err) {
         console.error("Error editing message:", err);
+        if (original) {
+          setMessages((prev) => prev.map((m) => (m.id === msgIdToUpdate ? { ...m, content: original.content, is_edited: original.is_edited } : m)));
+        }
+        showToast("Your edit couldn't be saved.");
       }
       return;
     }
@@ -731,6 +797,7 @@ export default function ChatThread({
           sender_id: currentUserId,
           content: failedMsg.content,
           resource_id: failedMsg.resource_id,
+          reply_to_message_id: failedMsg.reply_to_message_id || null,
         })
         .select()
         .single();
@@ -760,6 +827,7 @@ export default function ChatThread({
 
   const handleDeleteMessage = async (msgId) => {
     setActiveMenuMsgId(null);
+    if (!(await confirmAction({ title: "Delete this message?", message: "It will be removed for everyone in this chat." }))) return;
     try {
       setMessages((prev) => prev.filter((m) => m.id !== msgId));
       const { error } = await supabase
@@ -859,9 +927,8 @@ export default function ChatThread({
             </button>
           </div>
           <div className="max-h-28 overflow-y-auto space-y-1">
-            {pinnedMsgIds.map((pId) => {
-              const pMsg = messages.find((m) => m.id === pId);
-              if (!pMsg) return null;
+            {pinnedMessages.map((pMsg) => {
+              const pId = pMsg.id;
               const pProf = senderProfiles[pMsg.sender_id];
               return (
                 <div
@@ -1059,6 +1126,7 @@ export default function ChatThread({
       <div
         ref={threadContainerRef}
         onScroll={handleScroll}
+        data-chat-messages
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3.5 space-y-3 bg-slate-50/50 dark:bg-[#18211f]/30"
       >
         {loading ? (
@@ -1140,7 +1208,11 @@ export default function ChatThread({
                                     <div className="relative">
                                       <button
                                         type="button"
-                                        onClick={() => {
+                                        onClick={(event) => {
+                                          // Open downwards when there is no room for the menu above the message.
+                                          const list = event.currentTarget.closest("[data-chat-messages]");
+                                          const roomAbove = event.currentTarget.getBoundingClientRect().top - (list?.getBoundingClientRect().top ?? 0);
+                                          setMenuOpensDown(roomAbove < 240);
                                           if (window.innerWidth < 768) {
                                             setMobileActionMsg(msg);
                                           } else {
@@ -1156,7 +1228,7 @@ export default function ChatThread({
 
                                       {activeMenuMsgId === msg.id && (
                                         <div
-                                          className={`absolute bottom-full mb-1 z-30 flex flex-col rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-800 dark:bg-[#18211f] min-w-[130px] ${
+                                          className={`absolute ${menuOpensDown ? "top-full mt-1" : "bottom-full mb-1"} z-30 flex flex-col rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-800 dark:bg-[#18211f] min-w-[130px] ${
                                             isOwnCluster ? "right-0" : "left-0"
                                           }`}
                                         >

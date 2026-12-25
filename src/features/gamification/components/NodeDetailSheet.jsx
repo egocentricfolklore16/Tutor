@@ -88,7 +88,7 @@ export function NodeDetailSheet({
         <div className="mt-4 rounded-xl bg-slate-50 p-4 border border-slate-100 dark:bg-slate-900/60 dark:border-slate-800">
           <p className="text-sm text-slate-700 dark:text-slate-300 font-medium">
             {isTeaser
-              ? teaserText || "Reach Level 20 to unlock exclusive profile frames and legendary avatar badges!"
+              ? teaserText || "Keep climbing to reach Level 20!"
               : milestoneDesc || "Earn XP by completing study sessions and quizzes to level up!"}
           </p>
         </div>

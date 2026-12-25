@@ -1,3 +1,4 @@
+import { confirmAction } from "../common/dialogs.js";
 import React, { useState, useMemo } from "react";
 import {
   Plus,
@@ -168,10 +169,10 @@ const PlannerPage = () => {
     setActivityMode(mode);
   };
 
-  const handleFormSubmit = async (formData, scope = "all") => {
+  const handleFormSubmit = async (formData) => {
     try {
-      if (editingActivity) {
-        await updateActivity(editingActivity.id, formData, scope);
+      if (editingActivity?.id) {
+        await updateActivity(editingActivity.id, formData);
         showToast("Activity updated in your planner");
       } else {
         await createActivity(formData);
@@ -187,9 +188,9 @@ const PlannerPage = () => {
     }
   };
 
-  const handleDeleteActivity = async (id, scope = "all", ruleId = null, dateStr = null) => {
+  const handleDeleteActivity = async (id, type) => {
     try {
-      await deleteActivity(id, scope, ruleId, dateStr);
+      await deleteActivity(id, type);
       showToast("Activity deleted");
       setActivityMode(null);
       setEditingActivity(null);
@@ -201,13 +202,20 @@ const PlannerPage = () => {
     }
   };
 
+  const handleConfirmedDelete = async (id, type) => {
+    const label = type === "deadline" ? "deadline" : "time block";
+    if (await confirmAction({ title: `Delete this ${label}?`, message: "It will be removed from your planner." })) {
+      await handleDeleteActivity(id, type);
+    }
+  };
+
   const handleRequestRemoveRecurring = (session) => {
     setSessionToDelete(session);
   };
 
   const handleUpdateRecurringFrequency = async (id, newFrequency) => {
     try {
-      await updateActivity(id, { recurring_frequency: newFrequency }, "all");
+      await updateActivity(id, { type: "recurring_session", recurring_frequency: newFrequency });
       showToast("Recurring frequency updated");
       refetch();
     } catch (err) {
@@ -226,7 +234,7 @@ const PlannerPage = () => {
     setRemovedSessionIds((prev) => new Set(prev).add(targetId));
 
     try {
-      await deleteActivity(targetId, "all");
+      await deleteActivity(targetId, "recurring_session");
       showToast("Recurring session removed");
       setSessionToDelete(null);
       refetch();
@@ -253,12 +261,12 @@ const PlannerPage = () => {
       title: `${activity.title} (Copy)`,
     };
     setEditingActivity(duplicateData);
-    setActivityMode(activity.type === "time_block" ? "timeblock" : activity.isRecurring ? "recurring" : "session");
+    setActivityMode(activity.type === "time_block" ? "timeblock" : activity.type === "deadline" ? "deadline" : activity.isRecurring ? "recurring" : "session");
   };
 
   const handleMarkStatus = async (activityId, newStatus) => {
     try {
-      await updateActivity(activityId, { status: newStatus }, "this_only");
+      await updateActivity(activityId, { status: newStatus });
       showToast(`Session marked as ${newStatus}`);
       refetch();
     } catch (err) {
@@ -428,6 +436,8 @@ const PlannerPage = () => {
             <DeadlineManager
               sessions={visibleActivities}
               onAddActivity={() => handleAddActivity(selectedDate, "deadline")}
+              onEditActivity={handleEditActivity}
+              onDeleteActivity={(id) => handleConfirmedDelete(id, "deadline")}
             />
             <RecurringSetup
               sessions={visibleActivities}
@@ -438,7 +448,7 @@ const PlannerPage = () => {
             <TimeBlocking
               blockedTimes={visibleActivities.filter((a) => a.type === "time_block")}
               onAddActivity={() => handleAddActivity(selectedDate, "timeblock")}
-              onDeleteBlock={(id) => handleDeleteActivity(id, "all")}
+              onDeleteBlock={(id) => handleConfirmedDelete(id, "time_block")}
             />
           </div>
           <ExternalCalendarSync sessions={visibleActivities} />
@@ -449,6 +459,7 @@ const PlannerPage = () => {
         mode={activityMode}
         selectedDate={selectedDate}
         initialData={editingActivity}
+        activities={visibleActivities}
         subjects={allSubjects}
         preferredTime={profile?.preferred_time}
         onAddSubject={(newSub) => setCustomSubjects((prev) => [...prev, newSub])}

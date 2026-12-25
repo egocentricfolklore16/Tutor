@@ -37,7 +37,7 @@ function GlobalStudyCompanion() {
   return <StudyCompanion topic={profile?.current_topic || "your studies"} />;
 }
 
-function FloatingControls({ isStudyRoomOpen, isCoursesHome, user }) {
+function FloatingControls({ isStudyRoomOpen, hideNewCourse, user }) {
   const navigate = useNavigate();
   const { isOpen } = useAITutor();
 
@@ -46,10 +46,10 @@ function FloatingControls({ isStudyRoomOpen, isCoursesHome, user }) {
       data-lumo-floating-controls
       className={`pointer-events-none fixed bottom-20 left-4 right-4 ${
         isStudyRoomOpen ? "z-[1100]" : "z-[40]"
-      } ${isOpen ? "hidden" : "flex"} flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none md:bottom-6 md:left-auto md:right-6 md:w-[380px] md:px-0`}
+      } ${isOpen ? "hidden" : "flex"} flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none ${isStudyRoomOpen ? "md:bottom-16" : "md:bottom-6"} md:left-auto md:right-6 md:w-[380px] md:px-0`}
     >
       <GlobalAITutorFab isStudyRoomOpen={isStudyRoomOpen} />
-      {!isCoursesHome && (
+      {!hideNewCourse && (
         <button
           type="button"
           onClick={() => navigate("/courses", { state: { openCreateSession: true } })}
@@ -90,6 +90,8 @@ function Layout({ session, needsOnboarding }) {
 
   const location = useLocation();
   const isCoursesHome = location.pathname.toLowerCase() === "/courses";
+  // In an open chat the button would cover Send.
+  const isChatThread = /^\/community\/chat\/[^/]+/i.test(location.pathname);
   const isStudyEnvironment = location.pathname.startsWith("/courses/");
   const isSidebarExpanded = isDesktop && !isStudyEnvironment && !isCollapsed;
   const toggleSidebar = () => {
@@ -187,7 +189,7 @@ function Layout({ session, needsOnboarding }) {
           ? createPortal(
               <FloatingControls
                 isStudyRoomOpen={isStudyRoomOpen}
-                isCoursesHome={isCoursesHome}
+                hideNewCourse={isCoursesHome || isChatThread}
                 user={user}
               />,
               document.body
@@ -195,7 +197,7 @@ function Layout({ session, needsOnboarding }) {
           : (
               <FloatingControls
                 isStudyRoomOpen={isStudyRoomOpen}
-                isCoursesHome={isCoursesHome}
+                hideNewCourse={isCoursesHome || isChatThread}
                 user={user}
               />
             )}

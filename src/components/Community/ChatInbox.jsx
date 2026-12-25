@@ -154,7 +154,7 @@ export default function ChatInbox({ currentUserId, onSelectConversation, onFindF
       if (resourceIds.length > 0) {
         try {
           const { data: resRows } = await supabase
-            .from("resources")
+            .from("session_resources")
             .select("id, title")
             .in("id", resourceIds);
 

@@ -29,7 +29,7 @@ export const MAP_ZONES = [
     badgeBg: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300",
     nodeColor: "cyan",
     icon: "target",
-    description: "Unlock focus tools, Pomodoro timer themes & streak freezes",
+    description: "Turn your first sessions into a steady study habit",
   },
   {
     id: "zone-3",
@@ -43,7 +43,7 @@ export const MAP_ZONES = [
     badgeBg: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
     nodeColor: "amber",
     icon: "book",
-    description: "Master AI Quiz generation & advanced study modes",
+    description: "Deepen what you know with regular quizzes and reviews",
   },
   {
     id: "zone-4",
@@ -57,7 +57,7 @@ export const MAP_ZONES = [
     badgeBg: "bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300",
     nodeColor: "purple",
     icon: "award",
-    description: "Harness 2x Gem Multiplier & Streak Society membership",
+    description: "Stand among the most dedicated learners",
   },
   {
     id: "zone-5",
@@ -71,7 +71,7 @@ export const MAP_ZONES = [
     badgeBg: "bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200",
     nodeColor: "yellow",
     icon: "crown",
-    description: "Exclusive profile frames & legendary avatar badges",
+    description: "The top of the roadmap, reached by lasting dedication",
   },
 ];
 
@@ -151,7 +151,7 @@ export function generateMapNodes(userLevel = 1) {
       level: 20,
       isMilestone: true,
       milestoneTitle: finalMilestone?.title || "Hyper Tutor Legend",
-      milestoneDesc: finalMilestone?.desc || "Unlock exclusive profile frames & legendary avatar badges",
+      milestoneDesc: finalMilestone?.desc || "The top of the roadmap",
       milestoneIcon: finalMilestone?.icon || "crown",
       xpRequired: getXpRequiredForLevel(20),
       zone: finalZone,

@@ -1,3 +1,4 @@
+import { confirmAction, notify } from "../common/dialogs.js";
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -383,7 +384,11 @@ function StudyHome() {
     if (!sessionItem) return;
     setMenuId(null);
     const label = sessionItem.Topic || sessionItem.topic || sessionItem.Subject || sessionItem.subject || "Session";
-    if (!window.confirm(`Delete “${label}” and its attached materials?`)) return;
+    const confirmed = await confirmAction({
+      title: "Delete this course?",
+      message: `“${label}” will be removed. Its notes, flashcards, quizzes and files stay in your Library.`,
+    });
+    if (!confirmed) return;
     const { error: deleteError } = await deleteSession({ id: sessionItem.id });
     if (deleteError) {
       setError(deleteError?.message || "Unable to delete session.");
@@ -395,7 +400,8 @@ function StudyHome() {
   const removeHistory = async (event, item) => {
     event.stopPropagation();
     if (!item?.id) return;
-    if (!window.confirm("Delete this session history record?")) return;
+    const confirmed = await confirmAction({ title: "Delete this record?", message: "It will no longer count towards your study history." });
+    if (!confirmed) return;
     setDeletingHistoryId(item.id);
     const { error: deleteError } = await supabase.from("study_history").delete().eq("id", item.id);
     if (deleteError) {
@@ -992,13 +998,17 @@ function StudyHome() {
 
       <PlannerActivityModal
         mode={plannerOpen ? "session" : null}
-        selectedDate={new Date()}
         subjects={plannerSubjects}
         preferredTime={profile?.preferred_time}
         isSaving={isCreatingPlannerActivity}
         onClose={() => setPlannerOpen(false)}
         onSubmit={async (formData) => {
-          await createActivity(formData);
+          try {
+            await createActivity(formData);
+          } catch (createError) {
+            notify(createError.message || "This couldn't be saved. Please try again.", "error");
+            return;
+          }
           setPlannerOpen(false);
           refreshSessions();
         }}

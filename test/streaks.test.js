@@ -264,8 +264,8 @@ test("getWeekActivity constructs 7-day Sunday-Saturday boolean array for active 
               lte: () =>
                 Promise.resolve({
                   data: [
-                    { activity_date: "2026-05-10", met_daily_goal: true }, // Sunday
-                    { activity_date: "2026-05-12", met_daily_goal: true }, // Tuesday
+                    { activity_date: "2026-05-10", sessions_completed: 1 }, // Sunday
+                    { activity_date: "2026-05-12", sessions_completed: 1 }, // Tuesday
                   ],
                 }),
             }),

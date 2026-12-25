@@ -171,6 +171,15 @@ export const trackStudyRewardActivity = async ({ id, isResume = false }) => {
   }
 };
 
+/** What to tell a student when the server refuses to finish a session. */
+export const describeCompletionError = (error) => {
+  if (error?.message?.includes("STUDY_TIME_TOO_SHORT")) {
+    const minutes = Math.max(1, Number.parseInt(error.details, 10) || 1);
+    return `Almost there! Study for about ${minutes} more ${minutes === 1 ? "minute" : "minutes"} to complete this session, or leave now and continue later. Your progress is saved.`;
+  }
+  return "Your session couldn't be saved. Check your connection and try again.";
+};
+
 export const completeSession = async ({ id, userId, timeline = [] }) => {
   if (!id) return { error: new Error("Missing session ID") };
 

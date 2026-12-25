@@ -268,6 +268,16 @@ export function parseLinksInText(text) {
   return parts;
 }
 
+/** Rows of { message_id, user_id, emoji } as { [messageId]: { [emoji]: [userIds...] } }. */
+export function groupReactions(rows) {
+  const grouped = {};
+  for (const { message_id: messageId, user_id: userId, emoji } of rows || []) {
+    grouped[messageId] ??= {};
+    (grouped[messageId][emoji] ??= []).push(userId);
+  }
+  return grouped;
+}
+
 /**
  * Toggles an emoji reaction for a message by a user.
  * Reactions parameter format: Map or Object of { [emoji]: [userIds...] }
@@ -334,21 +344,4 @@ export function formatReplyReference(messages = [], replyToId, profilesMap = {})
     senderName,
     snippet,
   };
-}
-
-/**
- * Toggles a message ID in a pinned messages array.
- */
-export function togglePinnedMessage(pinnedIds = [], messageId) {
-  if (!messageId) return Array.isArray(pinnedIds) ? pinnedIds : [];
-  const currentList = Array.isArray(pinnedIds) ? [...pinnedIds] : [];
-  const idx = currentList.indexOf(messageId);
-
-  if (idx >= 0) {
-    currentList.splice(idx, 1);
-  } else {
-    currentList.push(messageId);
-  }
-
-  return currentList;
 }

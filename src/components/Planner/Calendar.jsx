@@ -438,7 +438,7 @@ const Calendar = ({
             </dl>
 
             <div className="flex gap-2 pt-2">
-              {onMarkStatus && !selectedSession.is_group_session && !isDeadline(selectedSession) && !isTimeBlock(selectedSession) && (
+              {onMarkStatus && !selectedSession.is_group_session && !selectedSession.isRecurring && !isDeadline(selectedSession) && !isTimeBlock(selectedSession) && (
                 <button
                   type="button"
                   onClick={() => {

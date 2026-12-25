@@ -100,6 +100,10 @@ export async function getUserSlippingData(userId, limit = 10) {
   return { data, error };
 }
 
+function localDateString(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 /**
  * Calculates a 7-element boolean array for current Sunday-Saturday week completion.
  *
@@ -123,19 +127,20 @@ export async function getWeekActivity(userId, streakData, options = {}) {
   const sunday = new Date(now);
   sunday.setDate(now.getDate() - currentDayIndex);
 
-  const sundayStr = sunday.toISOString().split("T")[0];
-  const todayStr = now.toISOString().split("T")[0];
+  // Local dates: toISOString() would move evenings and early mornings to another day.
+  const sundayStr = localDateString(sunday);
+  const todayStr = localDateString(now);
 
   const { data: records } = await supabase
     .from("daily_session_tracking")
-    .select("activity_date, met_daily_goal")
+    .select("activity_date, sessions_completed")
     .eq("user_id", userId)
     .gte("activity_date", sundayStr)
     .lte("activity_date", todayStr);
 
   const activeDates = new Set(
     (records || [])
-      .filter((r) => r.met_daily_goal !== false)
+      .filter((r) => Number(r.sessions_completed) > 0)
       .map((r) => r.activity_date)
   );
 
@@ -148,7 +153,7 @@ export async function getWeekActivity(userId, streakData, options = {}) {
   for (let i = 0; i <= currentDayIndex; i++) {
     const d = new Date(sunday);
     d.setDate(sunday.getDate() + i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = localDateString(d);
     if (activeDates.has(dateStr)) {
       result[i] = true;
     }

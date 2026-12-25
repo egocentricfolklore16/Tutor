@@ -311,14 +311,14 @@ form { animation: form-enter 260ms ease-out both; }
 .settings-page { background: transparent; }
 .dark .settings-page { background: transparent; color: #f1f5f9; }
 .settings-card { border: 1px solid #e2e8f0; border-radius: 1rem; background: #ffffff; padding: 1rem; }
-.dark .settings-card { border-color: #1e293b; background: #0f172a; color: #f1f5f9; }
+.dark .settings-card { border-color: var(--color-ht-border); background: var(--color-ht-surface); color: #f1f5f9; }
 .settings-section { border: 0; background: transparent; }
 .settings-field,
 .settings-card input:not([type="checkbox"]):not([type="file"]),
 .settings-card select { border: 1px solid #e2e8f0 !important; border-radius: 0.75rem; background: #f8fafc !important; padding: 0.625rem 0.75rem; color: #0f172a; outline: none; box-shadow: none; }
 .dark .settings-field,
 .dark .settings-card input:not([type="checkbox"]):not([type="file"]),
-.dark .settings-card select { background: #0f172a !important; color: #f1f5f9 !important; border-color: #334155 !important; box-shadow: none; }
+.dark .settings-card select { background: var(--color-ht-raised) !important; color: #f1f5f9 !important; border-color: var(--color-ht-border) !important; box-shadow: none; }
 .settings-page button:focus-visible,
 .settings-page input:focus-visible,
 .settings-page select:focus-visible,
@@ -921,6 +921,12 @@ html.dark [class~="dark:border-slate-900"] {
 
 html.dark [class~="dark:text-slate-950"] {
   color: var(--color-ht-on-accent) !important;
+}
+
+/* Amber fills become a dark tint above, so dark text on them would be unreadable. */
+html.dark [class~="dark:bg-amber-400"][class~="dark:text-slate-950"],
+html.dark [class~="dark:bg-amber-500"][class~="dark:text-slate-950"] {
+  color: var(--color-ht-text) !important;
 }
 
 html.dark [class~="bg-emerald-50"],

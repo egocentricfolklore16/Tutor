@@ -6,6 +6,7 @@ import {
   heartbeatSession,
   trackStudyRewardActivity,
   completeSession,
+  describeCompletionError,
   deleteSession,
 } from "../lib/sessionService";
 
@@ -171,7 +172,7 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
       setIsCompleting(false);
 
       if (error) {
-        setCompletionError("Failed to save session completion. Please try again.");
+        setCompletionError(describeCompletionError(error));
       } else {
         isFinishedRef.current = true;
         setIsCompleted(true);

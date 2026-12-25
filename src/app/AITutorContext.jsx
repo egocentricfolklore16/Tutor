@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import invokeAiTutor, { normalizeActions } from "../lib/aiTutor";
 import supabase from "../lib/supabase";
 import { DEFAULT_TUTOR_MODE, getTutorMode } from "../lib/tutorModes";
+import { useMediaQuery } from "../hooks/useMediaQuery.js";
 
 const AITutorContext = createContext(null);
 const PAGE_SIZE = 50;
@@ -34,18 +35,6 @@ function mapPathToScreen(pathname) {
   if (pathname.startsWith("/Settings")) return "settings";
   if (pathname.startsWith("/onboarding")) return "onboarding";
   return "dashboard";
-}
-
-function useMediaQuery(query) {
-  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const media = window.matchMedia(query);
-    const listener = (event) => setMatches(event.matches);
-    media.addEventListener("change", listener);
-    return () => media.removeEventListener("change", listener);
-  }, [query]);
-  return matches;
 }
 
 export function AITutorProvider({ children, session }) {

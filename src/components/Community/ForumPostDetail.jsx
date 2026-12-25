@@ -1,3 +1,4 @@
+import { confirmAction } from "../common/dialogs.js";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -357,18 +358,22 @@ export default function ForumPostDetail() {
       fetchPostDetails();
     } catch (err) {
       console.error("Error updating post status:", err);
+      showToast("The status couldn't be changed. Please try again.");
     }
   };
 
   // Delete Post (Author)
   const handleDeletePost = async () => {
-    if (!post || !window.confirm("Delete this question permanently?")) return;
+    if (!post) return;
+    const confirmed = await confirmAction({ title: "Delete this question?", message: "The question and all its answers will be deleted. This can't be undone." });
+    if (!confirmed) return;
     try {
       const { error } = await supabase.from("forum_posts").delete().eq("id", post.id);
       if (error) throw error;
       navigate("/community/help");
     } catch (err) {
       console.error("Error deleting post:", err);
+      showToast("The question couldn't be deleted. Please try again.");
     }
   };
 
@@ -387,6 +392,7 @@ export default function ForumPostDetail() {
       fetchPostDetails();
     } catch (err) {
       console.error("Error updating post:", err);
+      showToast(err.message || "Your changes couldn't be saved. Please try again.");
     }
   };
 

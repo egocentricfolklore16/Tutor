@@ -1,3 +1,4 @@
+import { confirmAction, notify } from "../common/dialogs.js";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useNavigate } from "react-router-dom";
@@ -516,11 +517,14 @@ export default function VirtualStudyRoom() {
       if (updatedRoom) setRoom((prev) => ({ ...prev, ...updatedRoom }));
     } catch (err) {
       console.error("Error setting room phase:", err);
+      notify("The timer couldn't be changed. Please try again.", "error");
     }
   };
 
   const handleCloseRoom = async () => {
-    if (!roomId || !window.confirm("Close this study room for everyone?")) return;
+    if (!roomId) return;
+    const confirmed = await confirmAction({ title: "Close this room?", message: "Everyone in it will leave, and the chat will be gone.", confirmLabel: "Close room" });
+    if (!confirmed) return;
     try {
       const { error } = await supabase
         .from("study_rooms")
@@ -531,6 +535,7 @@ export default function VirtualStudyRoom() {
       navigate("/community/rooms");
     } catch (err) {
       console.error("Error closing room:", err);
+      notify("The room couldn't be closed. Please try again.", "error");
     }
   };
 
@@ -550,6 +555,7 @@ export default function VirtualStudyRoom() {
       setShowHostSettings(false);
     } catch (err) {
       console.error("Error updating host settings:", err);
+      notify("The room settings couldn't be saved. Please try again.", "error");
     }
   };
 
@@ -569,6 +575,7 @@ export default function VirtualStudyRoom() {
       fetchRoster();
     } catch (err) {
       console.error("Error setting goal:", err);
+      notify("Your goal couldn't be saved. Please try again.", "error");
     }
   };
 
@@ -998,7 +1005,7 @@ export default function VirtualStudyRoom() {
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 p-4">
             <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-white">
               <MessageSquare className="h-4 w-4 text-emerald-400" />
-              <span className="truncate">Room Chat (Ephemeral)</span>
+              <span className="truncate">Room chat</span>
             </div>
             <button
               type="button"
@@ -1053,12 +1060,6 @@ export default function VirtualStudyRoom() {
                         </span>
                         {msg.sending ? <span>Sending…</span> : msg.sent ? <span>Sent</span> : null}
                       </div>
-                      {typingUserIds.length > 0 && (
-                        <p className="px-4 pb-1 text-[10px] text-slate-400">Someone is typing…</p>
-                      )}
-                      {chatError && (
-                        <p role="status" className="px-4 pb-1 text-[10px] text-rose-400">{chatError}</p>
-                      )}
                       <p className="text-slate-200 font-medium leading-relaxed">{msg.text}</p>
                     </div>
                   )}
@@ -1066,6 +1067,9 @@ export default function VirtualStudyRoom() {
               ))
             )}
           </div>
+
+          {typingUserIds.length > 0 && <p className="shrink-0 px-4 pb-1 text-[11px] text-slate-400">Someone is typing…</p>}
+          {chatError && <p role="alert" className="shrink-0 px-4 pb-1 text-[11px] text-rose-400">{chatError}</p>}
 
           {/* Quick Reaction Emoji Bar */}
           <div className="px-4 py-1.5 border-t border-slate-800 flex items-center justify-around bg-slate-950/60 shrink-0">
@@ -1159,20 +1163,21 @@ export default function VirtualStudyRoom() {
               currentUserId={currentUserId}
               onSelectFriend={async (friend) => {
                 try {
-                  const { data: convId } = await supabase.rpc("get_or_create_direct_conversation", {
+                  const { data: convId, error: conversationError } = await supabase.rpc("get_or_create_direct_conversation", {
                     p_other_user_id: friend.user_id,
                   });
-                  if (convId) {
-                    await supabase.from("messages").insert({
-                      conversation_id: convId,
-                      sender_id: currentUserId,
-                      content: `Join my virtual study room "${room.name}": ${window.location.origin}/community/rooms/${roomId}`,
-                    });
-                  }
-                  alert(`Invite sent to ${friend.full_name || friend.username}!`);
+                  if (conversationError) throw conversationError;
+                  const { error: messageError } = await supabase.from("messages").insert({
+                    conversation_id: convId,
+                    sender_id: currentUserId,
+                    content: `Join my virtual study room "${room.name}": ${window.location.origin}/community/rooms/${roomId}`,
+                  });
+                  if (messageError) throw messageError;
+                  notify(`Invite sent to ${friend.full_name || friend.username}.`);
                   setShowInviteModal(false);
                 } catch (err) {
                   console.error("Error sending room invite:", err);
+                  notify("The invite couldn't be sent. Please try again.", "error");
                 }
               }}
             />

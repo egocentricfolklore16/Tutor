@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
@@ -22,6 +22,9 @@ import {
   X,
   Youtube,
 } from "lucide-react";
+import QuizModal from "../Study/QuizModal.jsx";
+import { confirmAction, notify } from "../common/dialogs.js";
+import { gradeQuiz, normalizeQuizQuestion } from "../../lib/quizQuestions.js";
 import supabase from "../../lib/supabase";
 import { useRealtimeTables } from "../../lib/realtime/index.js";
 import { gamificationService } from "../../features/gamification";
@@ -83,7 +86,7 @@ function LibraryItem({
         onClick={onPreview}
         onKeyDown={handleCardKeyDown}
         tabIndex={onPreview ? 0 : undefined}
-        aria-label={onPreview ? `Preview ${title}` : undefined}
+        aria-label={onPreview ? `Open ${title}` : undefined}
         className={`group relative flex min-h-[140px] w-full min-w-0 flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition dark:border-slate-800 dark:bg-slate-900/80 sm:flex-row sm:items-start ${onPreview ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70" : ""}`}
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -110,7 +113,7 @@ function LibraryItem({
       onClick={onPreview}
       onKeyDown={handleCardKeyDown}
       tabIndex={onPreview ? 0 : undefined}
-      aria-label={onPreview ? `Preview ${title}` : undefined}
+      aria-label={onPreview ? `Open ${title}` : undefined}
       className={`flex h-full min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-4 transition dark:border-slate-800 dark:bg-slate-900/80 ${onPreview ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70" : ""}`}
     >
       <div className="flex min-w-0 items-start gap-3">
@@ -118,21 +121,22 @@ function LibraryItem({
           {React.createElement(Icon, { className: `h-5 w-5 ${iconClass}`, "aria-hidden": true })}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-bold text-slate-900 dark:text-slate-100" title={title}>{title}</h3>
+          <h3 className="line-clamp-2 break-words font-bold text-slate-900 dark:text-slate-100" title={title}>{title}</h3>
           <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">{date}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
       </div>
       <div className="mt-3 min-w-0">{category}</div>
       <p className="mt-3 min-h-[3.75rem] min-w-0 line-clamp-3 break-words text-xs leading-5 text-slate-600 dark:text-slate-300">
         {preview}
       </p>
-      {children && <div className="mt-auto min-w-0 pt-3">{children}</div>}
+      {children && <div className="min-w-0 pt-3">{children}</div>}
+      <div className="mt-auto flex items-center justify-end gap-2 pt-3">{actions}</div>
     </article>
   );
 }
 
 function Library({ session }) {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("all");
   const [libraryView, setLibraryView] = useState(() => {
     try {
@@ -170,6 +174,7 @@ function Library({ session }) {
 
   const [retakingQuizMap, setRetakingQuizMap] = useState({});
   const [quizSavingId, setQuizSavingId] = useState(null);
+  const [player, setPlayer] = useState(null);
 
   const [flippedCards, setFlippedCards] = useState({});
   const reviewedCardIdsRef = useRef(new Set());
@@ -317,7 +322,7 @@ function Library({ session }) {
     if (!sessionId) {
       return (
         <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-          Standalone Library Item
+          Saved in Library
         </span>
       );
     }
@@ -557,6 +562,38 @@ function Library({ session }) {
     setQuizSavingId(null);
   };
 
+  // Quizzes whose course is finished have nowhere else to be taken, so they open here.
+  const openQuiz = (quiz) => {
+    try {
+      setPlayer({ quiz: { ...quiz, questions: quiz.questions.map(normalizeQuizQuestion) }, answers: {}, result: null });
+    } catch (quizError) {
+      console.error("Quiz could not be opened:", quizError);
+      notify("This quiz can't be opened because one of its questions is incomplete.", "error");
+    }
+  };
+
+  const submitQuiz = async () => {
+    const userId = session?.user?.id;
+    if (!userId || !player || quizSavingId) return;
+    const { quiz, answers } = player;
+    setQuizSavingId(quiz.id);
+    const graded = gradeQuiz(quiz.questions, answers);
+    const { data: attempt, error: attemptErr } = await supabase
+      .from("session_quiz_attempts")
+      .insert({ quiz_id: quiz.id, user_id: userId, ...graded })
+      .select()
+      .single();
+    setQuizSavingId(null);
+    if (attemptErr) {
+      console.error("Quiz attempt could not be saved:", attemptErr);
+      notify("Your answers couldn't be saved. Please try again.", "error");
+      return;
+    }
+    setQuizzes((previous) => previous.map((item) => (item.id === quiz.id ? { ...item, attempts: [attempt, ...(item.attempts || [])] } : item)));
+    setPlayer({ quiz: null, answers: {}, result: { quiz, answers, score: graded.score, total: graded.total } });
+    gamificationService.checkAndClaimQuests();
+  };
+
   const handleFlipFlashcard = (card) => {
     const isWillBeFlipped = !flippedCards[card.id];
     setFlippedCards((prev) => ({ ...prev, [card.id]: isWillBeFlipped }));
@@ -573,6 +610,7 @@ function Library({ session }) {
   };
 
   const handleDeleteNote = async (id) => {
+    if (!(await confirmAction({ title: "Delete this note?", message: "This can't be undone." }))) return;
     setDeletingId(id);
     const { error: err } = await supabase.from("session_notes").delete().eq("id", id);
     if (err) setError("Failed to delete note.");
@@ -581,6 +619,7 @@ function Library({ session }) {
   };
 
   const handleDeleteFlashcard = async (id) => {
+    if (!(await confirmAction({ title: "Delete this flashcard?", message: "Its review progress will be deleted too. This can't be undone." }))) return;
     setDeletingId(id);
     const { error: err } = await supabase.from("session_flashcards").delete().eq("id", id);
     if (err) setError("Failed to delete flashcard.");
@@ -589,6 +628,7 @@ function Library({ session }) {
   };
 
   const handleDeleteResource = async (resource) => {
+    if (!(await confirmAction({ title: "Delete this resource?", message: "This can't be undone." }))) return;
     setDeletingId(resource.id);
     const { error: err } = await supabase.from("session_resources").delete().eq("id", resource.id);
     if (err) setError("Failed to delete resource.");
@@ -602,6 +642,7 @@ function Library({ session }) {
   };
 
   const handleDeleteQuiz = async (id) => {
+    if (!(await confirmAction({ title: "Delete this quiz?", message: "Its questions and your past attempts will be deleted too. This can't be undone." }))) return;
     setDeletingId(id);
     const { error: err } = await supabase.from("session_quizzes").delete().eq("id", id);
     if (err) setError("Failed to delete quiz.");
@@ -961,7 +1002,7 @@ function Library({ session }) {
                     <FileText className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> Notes ({filteredNotes.length})
                   </h2>
                 </div>
-                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-2"}>
+                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "flex flex-col gap-2"}>
                   {filteredNotes.map((note) => (
                     <LibraryItem
                       key={note.id}
@@ -972,11 +1013,12 @@ function Library({ session }) {
                       title={note.title}
                       date={new Date(note.created_at).toLocaleDateString()}
                       category={renderSessionBadge(note.session_id)}
-                      preview={note.content}
+                      preview={note.content?.replace(/^\s*#{1,6}\s+/gm, "").replace(/\*\*|__|`/g, "")}
+                      onPreview={() => navigate(`/courses/${note.session_id || "library"}/notes/${note.id}`, { state: { returnTo: "/Library" } })}
                       actions={(
                         <button
                           type="button"
-                          onClick={() => handleDeleteNote(note.id)}
+                          onClick={(event) => { event.stopPropagation(); handleDeleteNote(note.id); }}
                           disabled={deletingId === note.id}
                           className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 motion-reduce:transition-none"
                           title="Delete note"
@@ -999,7 +1041,7 @@ function Library({ session }) {
                     <Layers3 className="h-5 w-5 text-amber-600 dark:text-amber-400" /> Flashcards ({filteredFlashcards.length})
                   </h2>
                 </div>
-                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-2"}>
+                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "flex flex-col gap-2"}>
                   {filteredFlashcards.map((card) => {
                     const isFlipped = flippedCards[card.id];
                     return (
@@ -1059,7 +1101,7 @@ function Library({ session }) {
                     <BookOpen className="h-5 w-5 text-sky-600 dark:text-sky-400" /> Resources ({filteredResources.length})
                   </h2>
                 </div>
-                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-2"}>
+                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "flex flex-col gap-2"}>
                   {filteredResources.map((res) => {
                     const ResourceIcon = res.kind === "youtube"
                       ? Youtube
@@ -1150,12 +1192,13 @@ function Library({ session }) {
                     <HelpCircle className="h-5 w-5 text-amber-600 dark:text-amber-300" /> Quizzes ({filteredQuizzes.length})
                   </h2>
                 </div>
-                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-2"}>
+                <div className={libraryView === "grid" ? "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]" : "flex flex-col gap-2"}>
                   {filteredQuizzes.map((quiz) => {
                     const question = quiz.questions?.[0];
                     const attemptsList = quiz.attempts || [];
                     const latestAttempt = attemptsList[0];
                     const isRetaking = retakingQuizMap[quiz.id];
+                    const isFullQuiz = !quiz.session_id && quiz.questions?.length > 1;
 
                     return (
                       <LibraryItem
@@ -1188,6 +1231,14 @@ function Library({ session }) {
                               >
                                 <span className="hidden sm:inline">Practice</span><ArrowRight className="h-4 w-4" />
                               </Link>
+                            ) : isFullQuiz ? (
+                              <button
+                                type="button"
+                                onClick={() => openQuiz(quiz)}
+                                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400 motion-reduce:transition-none"
+                              >
+                                {latestAttempt ? "Retake" : "Practice"}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+                              </button>
                             ) : latestAttempt && !isRetaking && (
                               <button
                                 type="button"
@@ -1212,9 +1263,9 @@ function Library({ session }) {
                       >
                         {question && (
                           <div className="min-w-0 space-y-2">
-                            {quiz.session_id ? (
+                            {quiz.session_id || isFullQuiz ? (
                               <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {quiz.questions?.length || 0} questions · Open the course to take the complete practice set.
+                                {quiz.questions.length} {quiz.questions.length === 1 ? "question" : "questions"}{quiz.session_id ? " · Open the course to take the complete practice set." : ""}
                               </p>
                             ) : latestAttempt && !isRetaking ? (
                               <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-800 dark:bg-slate-900">
@@ -1257,6 +1308,19 @@ function Library({ session }) {
               </section>
             )}
           </div>
+        )}
+        {player && (
+          <QuizModal
+            quiz={player.quiz}
+            answers={player.answers}
+            result={player.result}
+            saving={Boolean(quizSavingId)}
+            onSelectAnswer={(questionId, index) => setPlayer((current) => ({ ...current, answers: { ...current.answers, [questionId]: index } }))}
+            onSubmit={submitQuiz}
+            onClose={() => setPlayer(null)}
+            onDone={() => setPlayer(null)}
+            onTryAgain={() => setPlayer({ quiz: player.result.quiz, answers: {}, result: null })}
+          />
         )}
         {previewResource && (
           <ResourcePreviewModal resource={previewResource} onClose={closeResourcePreview} />

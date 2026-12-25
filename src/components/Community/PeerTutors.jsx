@@ -1,3 +1,4 @@
+import { notify } from "../common/dialogs.js";
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -195,10 +196,11 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       setReqSubject("");
       setReqTopic("");
       setReqMessage("");
+      notify("Request sent.");
       fetchTutorMatches();
     } catch (err) {
       console.error("Error sending tutor request:", err);
-      alert(err.message || "Failed to send request.");
+      notify(err.message || "Your request couldn't be sent. Please try again.", "error");
     } finally {
       setSendingRequest(false);
     }
@@ -212,7 +214,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       setSentFriendReqs((prev) => new Set(prev).add(partnerUserId));
     } catch (err) {
       console.error("Error adding partner friend:", err);
-      alert("Your friend request couldn't be sent. Please try again.");
+      notify("Your friend request couldn't be sent. Please try again.", "error");
     }
   };
 
@@ -232,6 +234,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       }
     } catch (err) {
       console.error("Error responding to request:", err);
+      notify(err.message || "Your answer couldn't be sent. Please try again.", "error");
     }
   };
 
@@ -246,6 +249,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       fetchMyRequests();
     } catch (err) {
       console.error("Error canceling request:", err);
+      notify(err.message || "The request couldn't be cancelled. Please try again.", "error");
     }
   };
 
@@ -269,6 +273,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       fetchMyRequests();
     } catch (err) {
       console.error("Error completing match request:", err);
+      notify(err.message || "Your rating couldn't be saved. Please try again.", "error");
     } finally {
       setSubmittingRating(false);
     }
@@ -296,10 +301,10 @@ export default function PeerTutors({ user, userSubjects = [] }) {
       if (error) throw error;
 
       fetchOwnTutorProfile();
-      alert("Tutor profile updated successfully!");
+      notify("Tutor profile saved.");
     } catch (err) {
       console.error("Error saving tutor profile:", err);
-      alert(err.message || "Failed to update profile.");
+      notify(err.message || "Your tutor profile couldn't be saved. Please try again.", "error");
     } finally {
       setSavingTutorProfile(false);
     }
@@ -440,8 +445,7 @@ export default function PeerTutors({ user, userSubjects = [] }) {
                           <div className="flex items-center gap-1.5 text-xs font-bold text-amber-200 dark:text-amber-400">
                             <Star className="h-3.5 w-3.5 fill-current" />
                             <span>
-                              {m.rating_avg ? m.rating_avg.toFixed(1) : "5.0"} (
-                              {m.rating_count || 0})
+                              {m.rating_count > 0 ? `${Number(m.rating_avg).toFixed(1)} (${m.rating_count})` : "No ratings yet"}
                             </span>
                           </div>
                         </div>

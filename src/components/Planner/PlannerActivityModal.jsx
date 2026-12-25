@@ -16,11 +16,10 @@ import {
 import { getPermissionState } from "../../lib/push";
 import {
   formatTimeSlot,
-  calculateEndTimeString,
+  addMinutesToTime,
   getPlannerDefaults,
   generateRecurrencePreview,
-  suggestNextFreeSlot,
-} from "../../lib/plannerUtils";
+  suggestNextFreeSlot, getDefaultSlot } from "../../lib/plannerUtils";
 import { usePlannerConflicts } from "../../hooks/usePlanner";
 import Modal from "../common/ResponsiveSheet";
 
@@ -47,6 +46,7 @@ function PlannerActivityModal({
   isSaving = false,
   onClose,
   onSubmit,
+  activities = [],
   onDelete = null,
   _onDuplicate = null,
   preferredTime = null,
@@ -66,19 +66,10 @@ function PlannerActivityModal({
   useEffect(() => {
     if (!modeProp) return;
 
-    const targetDateObj = selectedDate || new Date();
-    const dateStr = targetDateObj instanceof Date && !isNaN(targetDateObj.getTime())
-      ? `${targetDateObj.getFullYear()}-${String(targetDateObj.getMonth() + 1).padStart(2, '0')}-${String(targetDateObj.getDate()).padStart(2, '0')}`
-      : defaults.date;
+    const { date: dateStr, startTime: timeStr } = getDefaultSlot(selectedDate, defaults.startTime);
 
-    let timeStr = defaults.startTime;
-    if (selectedDate instanceof Date && !isNaN(selectedDate.getTime())) {
-      if (selectedDate.getHours() !== 0 || selectedDate.getMinutes() !== 0) {
-        timeStr = `${String(selectedDate.getHours()).padStart(2, '0')}:${String(selectedDate.getMinutes()).padStart(2, '0')}`;
-      }
-    }
 
-    const dayOfWeek = targetDateObj instanceof Date && !isNaN(targetDateObj.getTime()) ? targetDateObj.getDay() : new Date().getDay();
+    const dayOfWeek = new Date(`${dateStr}T00:00:00`).getDay();
 
     if (initialData) {
       const initDate = initialData.date
@@ -134,19 +125,10 @@ function PlannerActivityModal({
   const mode = activeMode;
 
   const [form, setForm] = useState(() => {
-    const targetDateObj = selectedDate || new Date();
-    const dateStr = targetDateObj instanceof Date && !isNaN(targetDateObj.getTime())
-      ? `${targetDateObj.getFullYear()}-${String(targetDateObj.getMonth() + 1).padStart(2, '0')}-${String(targetDateObj.getDate()).padStart(2, '0')}`
-      : defaults.date;
+    const { date: dateStr, startTime: timeStr } = getDefaultSlot(selectedDate, defaults.startTime);
 
-    let timeStr = defaults.startTime;
-    if (selectedDate instanceof Date && !isNaN(selectedDate.getTime())) {
-      if (selectedDate.getHours() !== 0 || selectedDate.getMinutes() !== 0) {
-        timeStr = `${String(selectedDate.getHours()).padStart(2, '0')}:${String(selectedDate.getMinutes()).padStart(2, '0')}`;
-      }
-    }
 
-    const dayOfWeek = targetDateObj instanceof Date && !isNaN(targetDateObj.getTime()) ? targetDateObj.getDay() : new Date().getDay();
+    const dayOfWeek = new Date(`${dateStr}T00:00:00`).getDay();
 
     if (initialData) {
       const initDate = initialData.date
@@ -214,7 +196,7 @@ function PlannerActivityModal({
 
   // Conflict detection
   const currentStartAt = form.date && form.startTime ? `${form.date}T${form.startTime}:00` : null;
-  const { conflicts } = usePlannerConflicts(currentStartAt, form.duration, form.id);
+  const conflicts = usePlannerConflicts(activities, mode === "deadline" ? null : currentStartAt, form.duration, form.id);
 
   if (!modeProp) return null;
 
@@ -275,10 +257,11 @@ function PlannerActivityModal({
       return;
     }
 
-    if (form.date && form.startTime && !isDeadline) {
+    // Repeats carry on into the future, and existing activities may be edited after they started.
+    if (form.date && form.startTime && !isDeadline && !isRecurring && !isEditing) {
       const selectedDateTime = new Date(`${form.date}T${form.startTime}:00`);
-      if (selectedDateTime < new Date()) {
-        setValidationError("Cannot schedule an activity in the past.");
+      if (selectedDateTime.getTime() < Date.now() - 60000) {
+        setValidationError("That start time has already passed. Please choose a later one.");
         return;
       }
     }
@@ -296,9 +279,8 @@ function PlannerActivityModal({
         setValidationError("Please select a start time.");
         return;
       }
-      const endTime = calculateEndTimeString(form.startTime, form.duration);
-      if (endTime <= form.startTime && !endTime.includes("PM")) {
-        setValidationError("End time must be after start time.");
+      if (!addMinutesToTime(form.startTime, form.duration)) {
+        setValidationError("A time block must end before midnight.");
         return;
       }
     }
@@ -336,13 +318,6 @@ function PlannerActivityModal({
       >
         <div>
           <p className="-mt-2 mb-4 text-xs text-slate-500 dark:text-slate-400">{subtitleText}</p>
-
-          {/* Validation Errors */}
-          {validationError && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
-              {validationError}
-            </div>
-          )}
 
           {/* Conflict Warning Card */}
           {conflicts.length > 0 && (
@@ -720,6 +695,13 @@ function PlannerActivityModal({
               )}
             </div>
 
+            {/* Next to the save button, so it is in view when saving is refused. */}
+            {validationError && (
+              <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                {validationError}
+              </div>
+            )}
+
             {/* Sticky action bar */}
             <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
               {isEditing && onDelete ? (
@@ -779,7 +761,10 @@ function PlannerActivityModal({
             </button>
             <button
               type="button"
-              onClick={() => onDelete(form.id, form.type)}
+              onClick={() => {
+                setShowDeleteConfirm(false);
+                onDelete(form.id, form.type);
+              }}
               className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
             >
               Confirm delete

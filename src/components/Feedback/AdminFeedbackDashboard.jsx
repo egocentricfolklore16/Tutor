@@ -1,3 +1,4 @@
+import { notify } from "../common/dialogs.js";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Inbox,
@@ -84,7 +85,7 @@ export default function AdminFeedbackDashboard({ user }) {
     if (!selectedItem) return;
     const res = await updateAdminFeedback(selectedItem.id, { admin_notes: adminNotesInput });
     if (res.success) {
-      alert("Admin notes saved.");
+      notify("Notes saved.");
       loadData();
     }
   };
@@ -119,7 +120,7 @@ export default function AdminFeedbackDashboard({ user }) {
       setReplyMessage("");
       loadData();
     } else {
-      alert("Failed to send reply: " + res.error);
+      notify("The reply couldn't be sent. Please try again.", "error");
     }
   };
 

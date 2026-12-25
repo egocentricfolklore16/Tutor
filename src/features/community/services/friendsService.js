@@ -9,7 +9,7 @@ export async function fetchUserFriendships(userId) {
 
   const { data, error } = await supabase
     .from("friendships")
-    .select("id, requester_id, addressee_id, status, created_at, updated_at")
+    .select("id, requester_id, addressee_id, status, created_at, responded_at")
     .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
 
   if (error) throw error;
@@ -90,7 +90,7 @@ export async function sendFriendRequest(currentUserId, targetUserId) {
     .select()
     .single();
 
-  if (error && !error.message?.includes("duplicate")) throw error;
+  if (error && error.code !== "23505" && !error.message?.includes("duplicate")) throw error;
   return data;
 }
 
@@ -100,10 +100,7 @@ export async function sendFriendRequest(currentUserId, targetUserId) {
 export async function updateFriendshipStatus(friendshipId, status) {
   const { data, error } = await supabase
     .from("friendships")
-    .update({
-      status,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ status })
     .eq("id", friendshipId)
     .select()
     .single();

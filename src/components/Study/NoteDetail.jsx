@@ -144,11 +144,16 @@ function NoteDetail() {
           .select("id, session_id, title, content, created_at")
           .eq("id", noteId)
           .maybeSingle(),
-        supabase.from("Study").select("Status").eq("id", Studyid).maybeSingle(),
+        // Notes kept from a finished course, or written in the Library, have no course to look up.
+        Studyid === "library" ? { data: null } : supabase.from("Study").select("Status").eq("id", Studyid).maybeSingle(),
       ]);
 
       if (error) setStatus("error");
       else {
+        if (!data) {
+          setStatus("missing");
+          return;
+        }
         setNote(data);
         setSessionStatus(study?.Status || "");
         setStatus("ready");
@@ -191,19 +196,26 @@ function NoteDetail() {
   }, [isDownloadMenuOpen]);
 
   const theme = {
-    "very important": { page: "bg-red-50 dark:bg-slate-950", accent: "text-red-700 dark:text-red-400", button: "bg-red-600 hover:bg-red-700", border: "border-red-200 dark:border-red-900/50", soft: "border-red-100 dark:border-slate-800" },
-    medium: { page: "bg-orange-50 dark:bg-slate-950", accent: "text-orange-700 dark:text-orange-400", button: "bg-orange-600 hover:bg-orange-700", border: "border-orange-200 dark:border-orange-900/50", soft: "border-orange-100 dark:border-slate-800" },
-    "not so important": { page: "bg-green-50 dark:bg-slate-950", accent: "text-green-700 dark:text-emerald-400", button: "bg-green-600 hover:bg-green-700", border: "border-green-200 dark:border-emerald-900/50", soft: "border-green-100 dark:border-slate-800" },
+    "very important": { page: "bg-red-50/70 dark:bg-slate-950", accent: "text-red-700 dark:text-red-400", button: "bg-red-600 hover:bg-red-700", border: "border-red-200 dark:border-red-900/50", soft: "border-red-100 dark:border-slate-800" },
+    medium: { page: "bg-orange-50/70 dark:bg-slate-950", accent: "text-orange-700 dark:text-orange-400", button: "bg-orange-600 hover:bg-orange-700", border: "border-orange-200 dark:border-orange-900/50", soft: "border-orange-100 dark:border-slate-800" },
+    "not so important": { page: "bg-green-50/70 dark:bg-slate-950", accent: "text-green-700 dark:text-emerald-400", button: "bg-green-600 hover:bg-green-700", border: "border-green-200 dark:border-emerald-900/50", soft: "border-green-100 dark:border-slate-800" },
     default: { page: "bg-slate-50 dark:bg-slate-950", accent: "text-slate-700 dark:text-slate-300", button: "bg-slate-600 hover:bg-slate-700", border: "border-slate-200 dark:border-slate-800", soft: "border-slate-100 dark:border-slate-800" },
   }[sessionStatus.trim().toLowerCase()] || {
     page: "bg-slate-50 dark:bg-slate-950", accent: "text-slate-700 dark:text-slate-300", button: "bg-slate-600 hover:bg-slate-700", border: "border-slate-200 dark:border-slate-800", soft: "border-slate-100 dark:border-slate-800",
   };
   const historyReturnPath = location.state?.returnTo;
-  const backPath = typeof historyReturnPath === "string" && /^\/courses\/history\/[^/]+$/.test(historyReturnPath)
+  const backPath = typeof historyReturnPath === "string" && /^\/(?:Library|courses\/history\/[^/]+)$/.test(historyReturnPath)
     ? historyReturnPath
-    : `/courses/${Studyid}`;
+    : Studyid === "library" ? "/Library" : `/courses/${Studyid}`;
 
   if (status === "loading") return <LoadingCompanion message="Loading note..." />;
+  if (status === "missing") return (
+    <div className="mx-auto max-w-md px-6 py-16 text-center">
+      <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">This note isn&apos;t here any more</h1>
+      <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">It may have been deleted. Your other notes are in your Library.</p>
+      <button type="button" onClick={() => navigate("/Library")} className="mt-5 min-h-11 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">Open Library</button>
+    </div>
+  );
   if (status === "error") return <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8"><div className="mx-auto max-w-3xl rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-red-700 dark:text-red-300">Unable to load this note.</div></main>;
 
   return (
@@ -211,7 +223,7 @@ function NoteDetail() {
       <main className="px-5 py-8 md:px-10">
       <div className="mx-auto max-w-3xl">
         <button type="button" onClick={() => navigate(backPath)} className={`mb-6 inline-flex items-center gap-2 text-sm font-semibold ${theme.accent}`}>
-          <ArrowLeft className="h-4 w-4" /> Back to notes
+          <ArrowLeft className="h-4 w-4" /> {backPath === "/Library" ? "Back to Library" : "Back to notes"}
         </button>
         <article className={`rounded-xl border ${theme.border} bg-white dark:bg-slate-900 p-6 shadow-sm md:p-10`}>
           <div className={`mb-6 flex items-start justify-between gap-3 border-b ${theme.soft} pb-6`}>
@@ -233,7 +245,7 @@ function NoteDetail() {
                 <summary
                   title="Download note"
                   aria-label="Download note"
-                  className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400 [&::-webkit-details-marker]:hidden"
+                  className="flex h-10 min-w-10 cursor-pointer list-none px-2.5 text-sm font-medium items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400 [&::-webkit-details-marker]:hidden"
                 >
                   <Download className="h-5 w-5" aria-hidden="true" />
                   <span className="sr-only md:not-sr-only md:ml-2">Download</span>
@@ -249,7 +261,7 @@ function NoteDetail() {
                 disabled={!speechSupported}
                 title={speechSupported ? (voiceState === "reading" ? "Pause reading" : voiceState === "paused" ? "Resume reading" : "Read note aloud") : "Speech synthesis is not supported in this browser"}
                 aria-label={speechSupported ? (voiceState === "reading" ? "Pause reading" : voiceState === "paused" ? "Resume reading" : "Read note aloud") : "Speech synthesis is not supported in this browser"}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400"
+                className="flex h-10 min-w-10 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400"
               >
                 {voiceState === "reading" ? <Pause className="h-5 w-5" aria-hidden="true" /> : voiceState === "paused" ? <Play className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
                 <span className="sr-only md:not-sr-only md:ml-2">{voiceState === "reading" ? "Pause" : voiceState === "paused" ? "Resume" : "Voice"}</span>
@@ -277,7 +289,7 @@ function NoteDetail() {
                 ul: ({ children }) => <ul className="mb-4 list-disc space-y-1 pl-6 text-sm font-normal leading-relaxed md:text-base md:leading-8">{children}</ul>,
                 ol: ({ children }) => <ol className="mb-4 list-decimal space-y-1 pl-6 text-sm font-normal leading-relaxed md:text-base md:leading-8">{children}</ol>,
                 li: ({ children }) => <li className="pl-1">{children}</li>,
-                strong: ({ children }) => <strong className="font-normal text-slate-900 dark:text-slate-100 md:font-bold">{children}</strong>,
+                strong: ({ children }) => <strong className="text-slate-900 dark:text-slate-100 font-bold">{children}</strong>,
                 blockquote: ({ children }) => <blockquote className="my-4 border-l-4 border-emerald-300 pl-4 text-slate-600 dark:border-emerald-700 dark:text-slate-400">{children}</blockquote>,
                 code: ({ children }) => <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm dark:bg-slate-800">{children}</code>,
               }}

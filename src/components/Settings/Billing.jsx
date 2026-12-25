@@ -118,7 +118,7 @@ export default function Billing({ user }) {
       <div>
         <h2 className="text-2xl font-bold text-slate-900">Billing & Subscriptions</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Choose a plan that fits your study goals. Upgrade or manage your subscription anytime.
+          See your current plan and past payments. Paid plans aren't on sale yet.
         </p>
       </div>
 
@@ -157,17 +157,14 @@ export default function Billing({ user }) {
                   <h3 className="text-xl font-bold text-slate-900">{plan.name}</h3>
                   <div className="mt-2 flex items-baseline gap-1">
                     <span className="text-3xl font-black text-slate-900">
-                      {formatPrice(plan.price_naira)}
+                      {isPaidPlan ? "Price to come" : formatPrice(plan.price_naira)}
                     </span>
-                    <span className="text-sm font-medium text-slate-500">
-                      /{plan.billing_interval || "month"}
-                    </span>
+                    {isFreePlan && (
+                      <span className="text-sm font-medium text-slate-500">
+                        /{plan.billing_interval || "month"}
+                      </span>
+                    )}
                   </div>
-                  {isPaidPlan && (
-                    <p className="mt-1 text-xs text-amber-600 font-semibold">
-                      * Placeholder price - subject to confirmation
-                    </p>
-                  )}
                 </div>
 
                 <div className="mb-6 space-y-3">
@@ -211,10 +208,10 @@ export default function Billing({ user }) {
                       aria-describedby={`paid-plan-unavailable-${plan.id}`}
                       className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-500"
                     >
-                      Checkout unavailable
+                      Not available yet
                     </button>
                     <p id={`paid-plan-unavailable-${plan.id}`} className="mt-2 text-xs leading-5 text-slate-500">
-                      Paid-plan pricing is still being confirmed, so checkout is disabled.
+                      You can keep using Hyper Tutor on the Free plan.
                     </p>
                   </>
                 ) : (

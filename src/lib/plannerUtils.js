@@ -138,8 +138,27 @@ export function formatTimeSlot(timeStr) {
 }
 
 /**
- * Calculates end time string from startTime ("14:00") and durationMinutes (45)
+ * The date and start time a new activity opens with. A slot today that has already passed
+ * moves to the next quarter of an hour, so the form can be saved as it opens.
  */
+export function getDefaultSlot(selectedDate, preferredTime, now = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  const slot = selectedDate instanceof Date && !isNaN(selectedDate.getTime()) ? new Date(selectedDate) : new Date(now);
+  const hasOwnTime = Boolean(selectedDate) && (slot.getHours() !== 0 || slot.getMinutes() !== 0);
+  if (!hasOwnTime) {
+    const [hours, minutes] = String(preferredTime || '09:00').split(':').map(Number);
+    slot.setHours(hours || 0, minutes || 0, 0, 0);
+  }
+  if (slot <= now && slot.toDateString() === now.toDateString()) {
+    slot.setTime(now.getTime());
+    slot.setMinutes((Math.floor(now.getMinutes() / 15) + 1) * 15, 0, 0);
+  }
+  return {
+    date: `${slot.getFullYear()}-${pad(slot.getMonth() + 1)}-${pad(slot.getDate())}`,
+    startTime: `${pad(slot.getHours())}:${pad(slot.getMinutes())}`,
+  };
+}
+
 /**
  * Calculates minutes difference between two time strings ("09:00" and "10:30")
  */
@@ -154,19 +173,47 @@ export function calculateMinutesBetween(startTimeStr, endTimeStr) {
   return Math.max(0, endMins - startMins);
 }
 
-export function calculateEndTimeString(startTimeStr, durationMinutes) {
-  if (!startTimeStr) return '';
-  const [hours, minutes] = startTimeStr.split(':').map(Number);
-  if (isNaN(hours) || isNaN(minutes)) return '';
+/** "HH:MM" after adding minutes, or "" when that would pass midnight. */
+export function addMinutesToTime(startTimeStr, durationMinutes) {
+  const [hours, minutes] = String(startTimeStr || '').split(':').map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return '';
+  const total = hours * 60 + minutes + Number(durationMinutes || 0);
+  if (total >= 24 * 60) return '';
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
 
-  const totalMinutes = hours * 60 + minutes + Number(durationMinutes || 0);
-  const endHours = Math.floor(totalMinutes / 60) % 24;
-  const endMins = totalMinutes % 60;
+const PLANNER_TABLES = {
+  deadline: 'deadlines',
+  time_block: 'time_blocks',
+  recurring_session: 'recurring_sessions',
+  study: 'Study',
+};
 
-  const period = endHours >= 12 ? 'PM' : 'AM';
-  const displayHours = endHours % 12 === 0 ? 12 : endHours % 12;
-  const displayMins = String(endMins).padStart(2, '0');
-  return `${displayHours}:${displayMins} ${period}`;
+/** Which table and row a planner item is stored in. Repeats have ids like rec-<rule id>-2026-01-31. */
+export function resolvePlannerTarget(itemId, itemType) {
+  const repeat = /^rec-(.+)-\d{4}-\d{2}-\d{2}$/.exec(String(itemId));
+  if (repeat) return { id: repeat[1], type: 'recurring_session', table: PLANNER_TABLES.recurring_session };
+  const type = PLANNER_TABLES[itemType] ? itemType : 'study';
+  return { id: itemId, type, table: PLANNER_TABLES[type] };
+}
+
+/** Planner items that overlap [startAt, startAt + durationMinutes), earliest first. */
+export function findPlannerConflicts(activities, startAt, durationMinutes, excludeId = null) {
+  const start = new Date(startAt || NaN).getTime();
+  const end = start + Number(durationMinutes) * 60000;
+  if (!(end > start)) return [];
+  const excluded = excludeId ? resolvePlannerTarget(excludeId) : null;
+  return (activities || [])
+    .filter((item) => item.type !== 'deadline' && !['completed', 'cancelled'].includes(item.status))
+    // Editing one repeat changes the whole series, so none of it can clash with itself.
+    .filter((item) => !excluded || String(resolvePlannerTarget(item.id).id) !== String(excluded.id))
+    .map((item) => {
+      const itemStart = new Date(item.date).getTime();
+      return { id: item.id, title: item.title, start: itemStart, end: itemStart + Number(item.duration || 0) * 60000 };
+    })
+    .filter((item) => item.start < end && item.end > start)
+    .sort((a, b) => a.start - b.start)
+    .map((item) => ({ id: item.id, title: item.title, start_at: new Date(item.start).toISOString(), end_at: new Date(item.end).toISOString() }));
 }
 
 /**

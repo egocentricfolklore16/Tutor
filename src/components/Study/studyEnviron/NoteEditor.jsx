@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Download, FileText, Loader2, Mic, Sparkles, Trash2, X } from "lucide-react";
+import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
 import invokeAiTutor from "../../../lib/aiTutor";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
+import { useDictation } from "../../../hooks/useDictation.js";
 import Modal from "../../common/ResponsiveSheet";
 import { useRealtimeTables } from "../../../lib/realtime/index.js";
 
@@ -18,10 +20,8 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   const [showResourceOptions, setShowResourceOptions] = useState(false);
   const [useResources, setUseResources] = useState(true);
   const [error, setError] = useState("");
-  const [isRecording, setIsRecording] = useState(false);
 
   const knownResourceIdsRef = useRef(null);
-  const mediaRecorderRef = useRef(null);
 
   const fetchNotes = useCallback(async () => {
     if (!studyId) {
@@ -199,6 +199,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   };
 
   const removeNote = async (id) => {
+    if (!(await confirmAction({ title: "Delete this note?", message: "This can't be undone." }))) return;
     const { error: deleteError } = await supabase.from("session_notes").delete().eq("id", id);
     if (deleteError) setError(deleteError.message);
     else setNotes((current) => current.filter((note) => note.id !== id));
@@ -218,50 +219,21 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
     URL.revokeObjectURL(url);
   };
 
-  const toggleMicDictation = async () => {
-    if (isRecording) {
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        mediaRecorderRef.current.stop();
+  const dictation = useDictation({
+    onError: setError,
+    onFinish: async (text) => {
+      try {
+        await persistNote({
+          title: `Voice note (${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`,
+          content: text,
+          source: "voice",
+        });
+      } catch (saveError) {
+        console.error("Unable to save voice note:", saveError);
+        setError("Your voice note couldn't be saved. Please try again.");
       }
-      setIsRecording(false);
-      return;
-    }
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("Audio recording is not supported in this browser environment.");
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      mediaRecorderRef.current = mediaRecorder;
-      const chunks = [];
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunks.push(event.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        if (chunks.length > 0) {
-          await persistNote({
-            title: `Voice Note (${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`,
-            content: "Audio dictation recorded during session.",
-            source: "voice",
-          });
-        }
-      };
-
-      mediaRecorder.start();
-      setIsRecording(true);
-      setError("");
-    } catch (err) {
-      console.error("Microphone access error:", err);
-      setError("Microphone access was denied or unavailable.");
-      setIsRecording(false);
-    }
-  };
+    },
+  });
 
   return (
     <div className="space-y-5">
@@ -270,6 +242,12 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
           <span>{error}</span>
           <button type="button" aria-label="Dismiss error" onClick={() => setError("")}><X className="h-4 w-4" /></button>
         </div>
+      )}
+
+      {dictation.isListening && (
+        <p role="status" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100">
+          {dictation.transcript || "Listening… speak your note, then press the microphone again to save it."}
+        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -285,19 +263,25 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
           >
             <Download className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={toggleMicDictation}
-            aria-label={isRecording ? "Stop voice dictation" : "Start voice dictation"}
-            title={isRecording ? "Stop voice dictation" : "Start voice dictation"}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition ${
-              isRecording
-                ? "border-rose-500 bg-rose-500 text-white animate-pulse"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            }`}
-          >
-            <Mic className="h-4 w-4" />
-          </button>
+          {dictation.isSupported && (
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                if (dictation.isListening) dictation.stop();
+                else dictation.start();
+              }}
+              aria-label={dictation.isListening ? "Stop voice dictation" : "Start voice dictation"}
+              title={dictation.isListening ? "Stop voice dictation" : "Start voice dictation"}
+              className={`flex h-10 w-10 items-center justify-center rounded-xl border shadow-sm transition ${
+                dictation.isListening
+                  ? "border-rose-500 bg-rose-500 text-white motion-safe:animate-pulse"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              <Mic className="h-4 w-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -409,7 +393,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
             <FileText className="h-5 w-5" />
           </div>
           <p className="font-semibold text-slate-700 dark:text-slate-200">Your notes will live here</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Create a clear, organized set of notes with AI or dictate via microphone.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{dictation.isSupported ? "Create notes with AI, or dictate them with the microphone." : "Create a clear, organized set of notes with AI."}</p>
         </div>
       ) : (
         <div className="space-y-3">

@@ -4,6 +4,7 @@ import supabase from "../../lib/supabase";
 import { enablePush, disablePush, isPushSupported, isIosNeedingInstall } from "../../lib/push";
 import { getNotificationPreferences, persistNotificationPreferences } from "../../lib/notifications";
 import { formatPushError } from "../../hooks/useNotifications";
+import { describeDevice } from "../../lib/device.js";
 
 const SECTIONS = [
   {
@@ -122,7 +123,7 @@ export default function NotificationSettings({ userId }) {
       // 2. Fetch registered push subscription devices
       const { data: devData } = await supabase
         .from("push_subscriptions")
-        .select("id, platform, user_agent, created_at, last_seen_at")
+        .select("id, user_agent, created_at, last_seen_at")
         .eq("user_id", userId)
         .order("last_seen_at", { ascending: false });
 
@@ -353,8 +354,8 @@ export default function NotificationSettings({ userId }) {
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Smartphone className="h-4 w-4 text-slate-400 shrink-0" />
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-200">{dev.platform || "Web Device"}</p>
-                    <p className="truncate text-[10px] text-slate-400">{dev.user_agent || "Unknown user agent"}</p>
+                    <p className="truncate text-xs font-bold text-slate-800 dark:text-slate-200">{describeDevice(dev.user_agent)}</p>
+                    {dev.last_seen_at && <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">Last active {new Date(dev.last_seen_at).toLocaleDateString()}</p>}
                   </div>
                 </div>
 

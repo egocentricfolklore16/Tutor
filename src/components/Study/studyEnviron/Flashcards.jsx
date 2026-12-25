@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
 import { gamificationService } from "../../../features/gamification";
 import { normalizeCardValue, normalizeFlashcard } from "../../../lib/flashcardText.js";
@@ -114,6 +115,7 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
   };
 
   const removeCard = async (id) => {
+    if (!(await confirmAction({ title: "Delete this flashcard?", message: "Its review progress will be deleted too. This can't be undone." }))) return;
     const { error: deleteError } = await supabase.from("session_flashcards").delete().eq("id", id);
     if (deleteError) setError(deleteError.message);
     else {

@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import supabase from '../lib/supabase';
 import {
-  calculateEndTimeString,
+  addMinutesToTime,
   calculateMinutesBetween,
+  findPlannerConflicts,
   getFailedPlannerQueries,
+  resolvePlannerTarget,
 } from '../lib/plannerUtils.js';
 import { useRealtimeTables } from '../lib/realtime/index.js';
 
@@ -93,6 +95,11 @@ export function generateRecurringOccurrences(rule, rangeFrom, rangeTo) {
   }
 
   return occurrences;
+}
+
+function toStudyPriority(priority) {
+  if (priority === 'urgent') return 'very important';
+  return priority === 'low' ? 'not so important' : 'medium';
 }
 
 export function usePlannerActivities(dateRange = {}) {
@@ -329,7 +336,7 @@ export function usePlannerActivities(dateRange = {}) {
     subscriptions: realtimeUserId
       ? [
           { table: "Study", filter: `user_id=eq.${realtimeUserId}` },
-          { table: "study_plans", filter: `user_id=eq.${realtimeUserId}` },
+          { table: "study_plans", filter: `student_id=eq.${realtimeUserId}` },
           { table: "deadlines", filter: `user_id=eq.${realtimeUserId}` },
           { table: "time_blocks", filter: `user_id=eq.${realtimeUserId}` },
           { table: "recurring_sessions", filter: `user_id=eq.${realtimeUserId}` },
@@ -357,45 +364,12 @@ export function usePlannerActivities(dateRange = {}) {
   };
 }
 
-export function usePlannerConflicts(startAt, durationMinutes, excludeId = null) {
-  const [conflicts, setConflicts] = useState([]);
-  const [isChecking, setIsChecking] = useState(false);
-
-  useEffect(() => {
-    if (!startAt || !durationMinutes) {
-      setConflicts([]);
-      return;
-    }
-
-    let isMounted = true;
-    const timer = setTimeout(async () => {
-      setIsChecking(true);
-      try {
-        const { data, error } = await supabase.rpc('find_planner_conflicts', {
-          p_start_at: new Date(startAt).toISOString(),
-          p_duration_minutes: Number(durationMinutes),
-          p_exclude_activity_id: excludeId || null,
-        });
-
-        if (!error && Array.isArray(data) && isMounted) {
-          setConflicts(data);
-        } else {
-          if (isMounted) setConflicts([]);
-        }
-      } catch (err) {
-        console.warn('Conflict check error:', err);
-        if (isMounted) setConflicts([]);
-      }
-      if (isMounted) setIsChecking(false);
-    }, 250);
-
-    return () => {
-      clearTimeout(timer);
-      isMounted = false;
-    };
-  }, [startAt, durationMinutes, excludeId]);
-
-  return { conflicts, isChecking };
+/** Activities already in the planner that overlap the time being edited. */
+export function usePlannerConflicts(activities, startAt, durationMinutes, excludeId = null) {
+  return useMemo(
+    () => findPlannerConflicts(activities, startAt, durationMinutes, excludeId),
+    [activities, startAt, durationMinutes, excludeId]
+  );
 }
 
 export function useCreateActivity() {
@@ -416,7 +390,7 @@ export function useCreateActivity() {
         const deadlinePayload = {
           user_id: user.id,
           title: payload.title.trim(),
-          subject: payload.subject || null,
+          subject: payload.subject || 'General',
           due_date: payload.date || payload.due_date,
           status: payload.priority || payload.status || 'medium',
           reminder_minutes: payload.reminder !== null ? Number(payload.reminder) : 15,
@@ -437,11 +411,11 @@ export function useCreateActivity() {
         const startTime = payload.startTime || payload.start_time;
         let endTime = payload.endTime || payload.end_time;
         if (!endTime && startTime && payload.duration) {
-          endTime = calculateEndTimeString(startTime, payload.duration);
+          endTime = addMinutesToTime(startTime, payload.duration);
         }
 
-        if (endTime <= startTime) {
-          throw new Error('End time must be after start time.');
+        if (!endTime || endTime <= startTime) {
+          throw new Error('A time block must end on the same day it starts.');
         }
 
         const blockPayload = {
@@ -502,7 +476,7 @@ export function useCreateActivity() {
         user_id: user.id,
         Subject: payload.subject || 'General',
         Topic: payload.title.trim(),
-        Status: payload.priority === 'urgent' ? 'very important' : payload.priority === 'low' ? 'not so important' : 'medium',
+        Status: toStudyPriority(payload.priority),
         Date: payload.date,
         Start: payload.startTime || '09:00',
         Duration: Number(payload.duration || 45) / 60,
@@ -543,21 +517,13 @@ export function useUpdateActivity() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      // Resolve rule ID or activity ID if it starts with rec-
-      let id = idInput;
-      if (typeof id === 'string' && id.startsWith('rec-')) {
-        const parts = id.split('-');
-        if (parts.length >= 2) {
-          id = parts[1];
-        }
-      }
-
-      const targetType = payload.type || (typeof idInput === 'string' && idInput.startsWith('rec-') ? 'recurring_session' : null);
+      const { id, type: targetType } = resolvePlannerTarget(idInput, payload.type);
+      const repeats = Boolean(payload.recurring_frequency) && payload.recurring_frequency !== 'none';
 
       if (targetType === 'deadline') {
         const updateData = {};
         if (payload.title) updateData.title = payload.title.trim();
-        if (payload.subject !== undefined) updateData.subject = payload.subject;
+        if (payload.subject !== undefined) updateData.subject = payload.subject || 'General';
         if (payload.date || payload.due_date) updateData.due_date = payload.date || payload.due_date;
         if (payload.priority || payload.status) updateData.status = payload.priority || payload.status;
         if (payload.reminder !== undefined) updateData.reminder_minutes = payload.reminder;
@@ -579,6 +545,10 @@ export function useUpdateActivity() {
         if (payload.date || payload.block_date) updateData.block_date = payload.date || payload.block_date;
         if (payload.startTime || payload.start_time) updateData.start_time = payload.startTime || payload.start_time;
         if (payload.endTime || payload.end_time) updateData.end_time = payload.endTime || payload.end_time;
+        else if (updateData.start_time && payload.duration) {
+          updateData.end_time = addMinutesToTime(updateData.start_time, payload.duration);
+          if (!updateData.end_time) throw new Error('A time block must end on the same day it starts.');
+        }
 
         const { error: err } = await supabase
           .from('time_blocks')
@@ -591,17 +561,29 @@ export function useUpdateActivity() {
         return;
       }
 
-      if (targetType === 'recurring_session' || payload.recurring_frequency) {
+      if (targetType === 'recurring_session') {
         const updateData = {};
         if (payload.title) updateData.title = payload.title.trim();
         if (payload.subject !== undefined) updateData.subject = payload.subject;
         if (payload.startTime || payload.start_time) updateData.start_time = payload.startTime || payload.start_time;
         if (payload.duration || payload.duration_minutes) updateData.duration_minutes = Number(payload.duration || payload.duration_minutes);
 
-        if (payload.recurring_frequency || payload.frequency) {
+        if (repeats || payload.frequency) {
           let freq = payload.recurring_frequency || payload.frequency;
           if (freq === 'custom') freq = 'weekly';
           updateData.frequency = freq;
+          // A weekly rule needs its days. Changing only the frequency keeps the day it started on.
+          if (freq === 'weekly' && !payload.recurring_days_of_week && !payload.days_of_week) {
+            const { data: rule, error: ruleError } = await supabase
+              .from('recurring_sessions')
+              .select('days_of_week, start_date')
+              .eq('id', id)
+              .single();
+            if (ruleError) throw ruleError;
+            if (!rule.days_of_week?.length) {
+              updateData.days_of_week = [new Date(`${rule.start_date}T00:00:00`).getDay()];
+            }
+          }
         }
 
         if (payload.recurring_days_of_week || payload.days_of_week) updateData.days_of_week = payload.recurring_days_of_week || payload.days_of_week;
@@ -625,8 +607,10 @@ export function useUpdateActivity() {
       if (payload.date) updateData.Date = payload.date;
       if (payload.startTime) updateData.Start = payload.startTime;
       if (payload.duration) updateData.Duration = Number(payload.duration) / 60;
-      if (payload.status) updateData.session_status = payload.status;
+      if (payload.status) updateData.session_status = payload.status === 'scheduled' ? 'active' : payload.status;
       if (payload.completed !== undefined) updateData.completed = payload.completed;
+      if (payload.priority) updateData.Status = toStudyPriority(payload.priority);
+      if (payload.reminder !== undefined) updateData.reminder_minutes = payload.reminder === null ? 15 : Number(payload.reminder);
 
       const { error: err } = await supabase
         .from('Study')
@@ -652,7 +636,7 @@ export function useDeleteActivity() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState(null);
 
-  const deleteActivity = async (activityIdInput, activityType = 'study') => {
+  const deleteActivity = async (activityIdInput, activityType = null) => {
     setIsDeleting(true);
     setError(null);
 
@@ -660,63 +644,9 @@ export function useDeleteActivity() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      let activityId = activityIdInput;
-      let effectiveType = activityType;
-
-      if (typeof activityId === 'string' && activityId.startsWith('rec-')) {
-        const parts = activityId.split('-');
-        if (parts.length >= 2) {
-          activityId = parts[1];
-        }
-        effectiveType = 'recurring_session';
-      }
-
-      if (effectiveType === 'deadline') {
-        const { error: err } = await supabase
-          .from('deadlines')
-          .delete()
-          .eq('id', activityId)
-          .eq('user_id', user.id);
-        if (err) throw err;
-        setIsDeleting(false);
-        return;
-      }
-
-      if (activityType === 'time_block') {
-        const { error: err } = await supabase
-          .from('time_blocks')
-          .delete()
-          .eq('id', activityId)
-          .eq('user_id', user.id);
-        if (err) throw err;
-        setIsDeleting(false);
-        return;
-      }
-
-      if (activityType === 'recurring_session') {
-        const { error: err } = await supabase
-          .from('recurring_sessions')
-          .delete()
-          .eq('id', activityId)
-          .eq('user_id', user.id);
-        if (err) throw err;
-        setIsDeleting(false);
-        return;
-      }
-
-      // Try deleting from Study table, with fallbacks if needed
-      const { error: studyErr } = await supabase
-        .from('Study')
-        .delete()
-        .eq('id', activityId)
-        .eq('user_id', user.id);
-
-      if (studyErr) {
-        // Fallback checks
-        await supabase.from('deadlines').delete().eq('id', activityId).eq('user_id', user.id);
-        await supabase.from('time_blocks').delete().eq('id', activityId).eq('user_id', user.id);
-        await supabase.from('recurring_sessions').delete().eq('id', activityId).eq('user_id', user.id);
-      }
+      const { id, table } = resolvePlannerTarget(activityIdInput, activityType);
+      const { error: err } = await supabase.from(table).delete().eq('id', id).eq('user_id', user.id);
+      if (err) throw err;
 
       setIsDeleting(false);
     } catch (err) {

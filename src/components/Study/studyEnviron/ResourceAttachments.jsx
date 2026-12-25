@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ExternalLink, FileUp, Link2, Loader2, Plus, Trash2, Youtube, FileText } from "lucide-react";
+import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
 import { sanitizeUrl } from "../../../lib/communityChat";
 import ResourcePreviewModal from "../../common/ResourcePreviewModal";
@@ -221,6 +222,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
   };
 
   const removeResource = async (resource) => {
+    if (!(await confirmAction({ title: "Delete this resource?", message: "Lumo will no longer be able to use it. This can't be undone." }))) return;
     setDeletingId(resource.id);
     const { error: deleteError } = await supabase
       .from("session_resources")

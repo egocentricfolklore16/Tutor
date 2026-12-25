@@ -20,7 +20,7 @@ test("getCollaborationInfo maps all 4 onboarding collaboration preferences accur
 test("getCollaborationInfo falls back safely when preference is missing, null, or unknown", () => {
   const fallbackNull = getCollaborationInfo(null);
   assert.equal(fallbackNull.badge, "Personalized Community Experience");
-  assert.ok(fallbackNull.description.includes("Tailored social learning features"));
+  assert.ok(fallbackNull.description.includes("Study groups"));
 
   const fallbackUndefined = getCollaborationInfo(undefined);
   assert.equal(fallbackUndefined.badge, "Personalized Community Experience");

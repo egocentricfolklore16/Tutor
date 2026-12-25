@@ -119,7 +119,7 @@ export default function LeaderboardTab({ user, userGroups = [] }) {
         </div>
 
         {/* Control Bars */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-[repeat(auto-fit,minmax(230px,1fr))] border-t border-slate-100 dark:border-slate-800">
           <ScopeTabs scope={scope} onChange={setScope} />
 
           {/* Group Picker if Scope is Group */}

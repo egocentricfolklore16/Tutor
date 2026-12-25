@@ -37,7 +37,6 @@ export default function Shop() {
   const { balance: gemsBalance } = gems;
 
   const [activeTab, setActiveTab] = useState("shop"); // 'shop' | 'history'
-  const [selectedCategory, setSelectedCategory] = useState("all");
   const [buyingFreeze, setBuyingFreeze] = useState(false);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [purchaseError, setPurchaseError] = useState(null);
@@ -52,14 +51,6 @@ export default function Shop() {
     }
     loadTransactions();
   }, []);
-
-  const categories = [
-    { id: "all", label: "All Items" },
-    { id: "protection", label: "Streak Protection" },
-    { id: "cosmetics", label: "Avatar Frames" },
-    { id: "timer", label: "Timer Skins" },
-    { id: "ai", label: "AI Tutor" },
-  ];
 
   const handleBuyStreakFreeze = async () => {
     if (gemsBalance < 50) {
@@ -105,72 +96,7 @@ export default function Shop() {
       ownedCount: freezeTokens,
       maxCount: 2,
     },
-    {
-      id: "streak-repair",
-      category: "protection",
-      title: "Streak Repair Pass",
-      description: "Repair a broken streak within 48 hours of missing a study day. Limited to 1 per month.",
-      price: 100,
-      icon: ShieldCheck,
-      iconColor: "text-amber-500",
-      bgColor: "bg-amber-100 dark:bg-amber-950/40",
-      actionable: false,
-      badge: "Preview",
-    },
-    {
-      id: "emerald-frame",
-      category: "cosmetics",
-      title: "Emerald Scholar Frame",
-      description: "A glowing emerald avatar border showcasing your commitment to learning.",
-      price: 75,
-      icon: Palette,
-      iconColor: "text-emerald-500",
-      bgColor: "bg-emerald-100 dark:bg-emerald-950/40",
-      actionable: false,
-      badge: "Coming Soon",
-    },
-    {
-      id: "gold-frame",
-      category: "cosmetics",
-      title: "Gold Champion Frame",
-      description: "An opulent golden halo border unlocked by top community scholars.",
-      price: 150,
-      icon: Sparkles,
-      iconColor: "text-amber-500",
-      bgColor: "bg-amber-100 dark:bg-amber-950/40",
-      actionable: false,
-      badge: "Coming Soon",
-    },
-    {
-      id: "forest-timer",
-      category: "timer",
-      title: "Forest Zen Timer Skin",
-      description: "Calming ambient forest sounds and a soothing visual progress pulse during focus sessions.",
-      price: 40,
-      icon: Clock,
-      iconColor: "text-teal-500",
-      bgColor: "bg-teal-100 dark:bg-teal-950/40",
-      actionable: false,
-      badge: "Coming Soon",
-    },
-    {
-      id: "ai-hints",
-      category: "ai",
-      title: "AI Tutor Instant Hint Pack",
-      description: "Get 5 bonus instant explanatory hints when working through tough practice problems.",
-      price: 30,
-      icon: Bot,
-      iconColor: "text-violet-500",
-      bgColor: "bg-violet-100 dark:bg-violet-950/40",
-      actionable: false,
-      badge: "Coming Soon",
-    },
   ];
-
-  const filteredItems = shopItems.filter((item) => {
-    if (selectedCategory === "all") return true;
-    return item.category === selectedCategory;
-  });
 
   return (
     <PageContainer maxWidth="max-w-5xl">
@@ -194,7 +120,7 @@ export default function Shop() {
               Redeem Gems & Protection
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Spend your hard-earned study gems on streak freezes, custom themes, and AI tutor boosts!
+              Spend the gems you earn by studying to protect your streak.
             </p>
           </div>
 
@@ -237,25 +163,6 @@ export default function Shop() {
             <History className="h-4 w-4" /> Transaction History
           </button>
         </div>
-
-        {activeTab === "shop" && (
-          <div className="mt-4 flex w-full gap-1.5 overflow-x-auto no-scrollbar rounded-2xl bg-slate-100 p-1 dark:bg-[#18211f]">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                  selectedCategory === cat.id
-                    ? "bg-emerald-600 text-white shadow-surface"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Notifications / Feedback Alerts */}
@@ -275,7 +182,7 @@ export default function Shop() {
       {/* Main Tab Content */}
       {activeTab === "shop" ? (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-          {filteredItems.map((item) => {
+          {shopItems.map((item) => {
             const Icon = item.icon;
             const canAfford = gemsBalance >= item.price;
             const isMaxedOut = item.actionable && item.ownedCount >= item.maxCount;

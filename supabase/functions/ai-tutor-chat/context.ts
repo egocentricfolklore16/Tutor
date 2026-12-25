@@ -23,6 +23,7 @@ async function run(label: string, query: any): Promise<any> {
   }
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const hhmm = (t: unknown) => (typeof t === "string" ? t.slice(0, 5) : null);
 const asArray = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 
@@ -31,7 +32,7 @@ export async function buildOverview(supabase: any, studentId: string, now: Local
   const twoWeeksAgo = shiftDate(today, -14);
   const weekAgo = shiftDate(today, -6);
 
-  const [upcoming, paused, deadlines, streak, tracking, history, gaps, plan, sub, blocks, rewards, attempts, quizzes] = await Promise.all([
+  const [upcoming, paused, deadlines, streak, tracking, history, gaps, plan, sub, blocks, repeating, rewards, attempts, quizzes] = await Promise.all([
     run("upcoming", supabase.from("Study").select("id, Subject, Topic, Date, Start, Duration, session_status, recurring").eq("user_id", studentId).gte("Date", today).neq("session_status", "completed").order("Date", { ascending: true }).order("Start", { ascending: true }).limit(15)),
     run("paused", supabase.from("Study").select("id, Subject, Topic, Date, time_left").eq("user_id", studentId).eq("session_status", "paused").limit(5)),
     run("deadlines", supabase.from("deadlines").select("title, subject, due_date, status").eq("user_id", studentId).gte("due_date", twoWeeksAgo).order("due_date", { ascending: true }).limit(15)),
@@ -42,6 +43,7 @@ export async function buildOverview(supabase: any, studentId: string, now: Local
     run("plan", supabase.from("study_plans").select("plan, updated_at").eq("student_id", studentId).maybeSingle()),
     run("subscription", supabase.from("subscriptions").select("plan_id, status, current_period_end").eq("user_id", studentId).maybeSingle()),
     run("blocks", supabase.from("time_blocks").select("block_date, start_time, end_time, purpose").eq("user_id", studentId).gte("block_date", today).order("block_date", { ascending: true }).limit(10)),
+    run("repeating", supabase.from("recurring_sessions").select("title, subject, start_time, duration_minutes, frequency, days_of_week, start_date, end_date").eq("user_id", studentId).eq("is_active", true).order("created_at", { ascending: false }).limit(15)),
     run("rewards", supabase.from("profiles").select("xp_points, gems").eq("user_id", studentId).maybeSingle()),
     run("attempts", supabase.from("session_quiz_attempts").select("quiz_id, score, total, created_at, session_quizzes(title)").eq("user_id", studentId).order("created_at", { ascending: false }).limit(5)),
     activeSessionId !== null
@@ -84,6 +86,16 @@ export async function buildOverview(supabase: any, studentId: string, now: Local
     open_knowledge_gaps: asArray(gaps).filter((g: any) => !/resolved|closed|done|mastered/i.test(String(g.status ?? ""))).map((g: any) => ({ concept: clean(g.concept, 100), severity: clean(g.severity, 20) })),
     study_plan: planText,
     blocked_times: asArray(blocks).map((b: any) => ({ date: b.block_date, from: hhmm(b.start_time), to: hhmm(b.end_time), purpose: clean(b.purpose, 80) })),
+    repeating_sessions: asArray(repeating).filter((r: any) => !r.end_date || r.end_date >= today).map((r: any) => ({
+      subject: clean(r.subject, 80) || null,
+      topic: clean(r.title, 120),
+      repeats: r.frequency,
+      weekdays: r.frequency === "weekly" ? asArray(r.days_of_week).map((d) => WEEKDAYS[d]).filter(Boolean) : undefined,
+      start: hhmm(r.start_time),
+      minutes: r.duration_minutes,
+      from: r.start_date,
+      until: r.end_date ?? undefined,
+    })),
     subscription: sub ? { plan: sub.plan_id, status: sub.status, renews_or_ends: sub.current_period_end } : null,
     rewards: rewards ? { xp: rewards.xp_points, gems: rewards.gems } : null,
     recent_quiz_attempts: asArray(attempts).map((a: any) => ({ quiz_id: a.quiz_id, title: clean(a.session_quizzes?.title, 100) || null, score: a.score, total: a.total, taken_at: a.created_at })),

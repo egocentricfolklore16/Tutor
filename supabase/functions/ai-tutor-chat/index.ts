@@ -3,7 +3,9 @@ import { buildSystemPrompt, describeEvent, parseClientState } from "./prompt.ts"
 import { completeWithFallback, GroqError } from "../_shared/groq.ts";
 import { eventStream, type SendEvent } from "../_shared/events.ts";
 import { buildOverview, buildQuizReview, isUuid } from "./context.ts";
-import { compactToolCall, savedActions, savedActionsReply } from "./saved.ts";
+import { compactToolCall, PROPOSAL, savedActions, savedActionsReply } from "./saved.ts";
+import { buildBlock, buildDeadline, buildMove, buildRepeat, buildSession, rulesNamed, rulesOf, type Built } from "./propose.ts";
+import { applyChange, changeTitle } from "../_shared/scheduleChange.ts";
 import {
   choosePassages,
   citationsAsText,
@@ -23,12 +25,9 @@ import {
 import { toLegacyBody } from "../ai-tutor/adapt.ts";
 import {
   clean,
-  isRealDate,
-  isValidTime,
   localNow,
   safeTimeZone,
   sanitizeHistory,
-  validateSchedule,
   MAX_STUDENT_MESSAGE_CHARS,
   DAILY_LIMIT_DEFAULT,
   RATE_LIMIT_WINDOW_MINUTES,
@@ -198,7 +197,12 @@ Deno.serve(async (req: Request) => {
     const now = localNow(tz);
     const clientState = parseClientState(client_state);
 
+    const rawState = client_state && typeof client_state === "object" ? client_state : {};
+    // Newer app versions show schedule changes as cards for the student to confirm.
+    const canConfirm = rawState.can_confirm === true;
+
     const systemPrompt = buildSystemPrompt({
+      canConfirm,
       profile,
       session: activeSession
         ? {
@@ -214,7 +218,6 @@ Deno.serve(async (req: Request) => {
     });
 
     // "Create AI notes" lets the student pick which uploads to use. null means all of them.
-    const rawState = client_state && typeof client_state === "object" ? client_state : {};
     const allowedResourceIds: Set<string> | null = rawState.use_resources === false
       ? new Set()
       : Array.isArray(rawState.resource_ids)
@@ -465,63 +468,64 @@ Deno.serve(async (req: Request) => {
       return data ?? [];
     }
 
+    /** The problem to report unless exactly one session matches. */
+    function notOne(matches: any[]) {
+      if (matches.length === 1) return null;
+      if (!matches.length) return { error: "No matching session found. Ask the student for more detail (subject, topic, or date)." };
+      return { error: "Multiple matching sessions found. Ask the student to specify the date.", matches: matches.map((m: any) => ({ id: m.id, Subject: m.Subject, Topic: m.Topic, Date: m.Date })) };
+    }
+
+    /** Shows a schedule change to the student to confirm. App versions without that card get it saved at once. */
+    async function proposeOrSave(tool: string, change: Built) {
+      if ("error" in change) return change;
+      if (canConfirm) {
+        const content = JSON.stringify([change.kind, change.target, change.values]);
+        const shown = actionsTaken.some((a) => a.tool === PROPOSAL && JSON.stringify([a.kind, a.target, a.values]) === content);
+        if (!shown) actionsTaken.push({ tool: PROPOSAL, ...change });
+        return { status: "WAITING_FOR_STUDENT", card: `${changeTitle(change)}: ${change.summary}. ${change.detail}`, note: "Nothing is saved yet. The student sees this card with a Confirm button under your reply." };
+      }
+      const result = await applyChange(supabase, studentId, change);
+      if ("problem" in result) return { error: "That session no longer exists. Nothing was changed." };
+      const saved: Record<string, unknown> = { tool, summary: `${changeTitle({ ...change, state: "confirmed" })}: ${change.summary}, ${change.detail}` };
+      if (change.kind === "session") {
+        if (activeSessionId === null) activeSessionId = result.row.id;
+        saved.session_id = result.row.id;
+      }
+      actionsTaken.push(saved as { tool: string; summary: string });
+      return { saved: true, summary: saved.summary };
+    }
+
     async function executeTool(name: string, args: any) {
       try {
         switch (name) {
-          case "create_study_session": {
-            const subject = typeof args.subject === "string" ? args.subject.trim().slice(0, 120) : "";
-            const topic = typeof args.topic === "string" ? args.topic.trim().slice(0, 200) : "";
-            if (!subject || !topic) return { error: "MISSING_SUBJECT_OR_TOPIC: ask the student which subject and topic." };
-            const invalid = validateSchedule({ date: args.date, start_time: args.start_time, duration_hours: args.duration_hours }, now, { requireAll: true });
-            if (invalid) return { error: invalid };
-            const reminder = Number.isInteger(args.reminder_minutes) && args.reminder_minutes >= 0 && args.reminder_minutes <= 1440 ? args.reminder_minutes : 15;
-            const { data, error } = await supabase.from("Study").insert({ user_id: studentId, Subject: subject, Topic: topic, Date: args.date, Start: args.start_time, Duration: args.duration_hours, Status: args.importance ?? "Medium", activity_type: args.activity_type ?? "study", reminder_minutes: reminder, recurring: "none", repeat: false, session_status: "active" }).select().single();
-            if (error) throw error;
-            if (activeSessionId === null) activeSessionId = data.id;
-            actionsTaken.push({ tool: name, summary: `Study session created: ${subject} — ${topic} on ${args.date} at ${args.start_time}`, session_id: data.id });
-            return data;
-          }
+          case "create_study_session":
+            return await proposeOrSave(name, buildSession(args, now, crypto.randomUUID()));
           case "set_session_recurring": {
-            const matches = await findStudySession(args.subject, args.topic, args.date);
-            if (matches.length === 0) return { error: "No matching session found. Ask the student for more detail (subject, topic, or date)." };
-            if (matches.length > 1) return { error: "Multiple matching sessions found. Ask the student to specify the date.", matches: matches.map((m: any) => ({ id: m.id, Subject: m.Subject, Topic: m.Topic, Date: m.Date })) };
-            const target = matches[0];
-            const { data, error } = await supabase.from("Study").update({ recurring: args.recurring, repeat: args.recurring !== "none", recurring_day: args.recurring === "weekly" ? args.recurring_day ?? null : null }).eq("id", target.id).select().single();
-            if (error) throw error;
-            actionsTaken.push({ tool: name, summary: `${target.Subject} set to recur: ${args.recurring}` });
-            return data;
+            const [matches, rulesRes] = await Promise.all([
+              findStudySession(args.subject, args.topic, args.date),
+              supabase.from("recurring_sessions").select("id, title, subject").eq("user_id", studentId).eq("is_active", true).limit(100),
+            ]);
+            if (rulesRes.error) throw rulesRes.error;
+            const rules = rulesRes.data ?? [];
+            // The first session may be finished while its repeats are still on the planner.
+            const leftOver = matches.length === 0 && args.recurring === "none" ? rulesNamed(rules, args.subject, args.topic) : [];
+            if (!leftOver.length) {
+              const problem = notOne(matches);
+              if (problem) return problem;
+            } else if (new Set(leftOver.map((r: any) => `${r.subject}|${r.title}`)).size > 1) {
+              return { error: "Several repeating sessions match. Ask the student which one.", matches: leftOver.map((r: any) => ({ subject: r.subject, topic: r.title })) };
+            }
+            const target = matches[0] ?? null;
+            return await proposeOrSave(name, buildRepeat(args, target, target ? rulesOf(target, rules) : leftOver, now, crypto.randomUUID()));
           }
           case "reschedule_study_session": {
             const matches = await findStudySession(args.subject, args.topic, args.current_date);
-            if (matches.length === 0) return { error: "No matching session found. Ask the student for more detail (subject, topic, or date)." };
-            if (matches.length > 1) return { error: "Multiple matching sessions found. Ask the student to specify the date.", matches: matches.map((m: any) => ({ id: m.id, Subject: m.Subject, Topic: m.Topic, Date: m.Date })) };
-            const target = matches[0];
-            const invalid = validateSchedule({ date: args.new_date ?? (args.new_start_time && target.Date >= now.date ? target.Date : undefined), start_time: args.new_start_time, duration_hours: args.new_duration_hours }, now, { requireAll: false });
-            if (invalid) return { error: invalid };
-            const updates: Record<string, unknown> = {};
-            if (args.new_date) updates.Date = args.new_date;
-            if (args.new_start_time) updates.Start = args.new_start_time;
-            if (args.new_duration_hours) updates.Duration = args.new_duration_hours;
-            const { data, error } = await supabase.from("Study").update(updates).eq("id", target.id).select().single();
-            if (error) throw error;
-            actionsTaken.push({ tool: name, summary: `${target.Subject} rescheduled` });
-            return data;
+            return notOne(matches) ?? await proposeOrSave(name, buildMove(args, matches[0], now, crypto.randomUUID()));
           }
-          case "add_deadline": {
-            if (!isRealDate(args.due_date)) return { error: "INVALID_DATE: due_date must be a real calendar date in YYYY-MM-DD format. Ask the student for the exact date." };
-            const { data, error } = await supabase.from("deadlines").insert({ user_id: studentId, title: args.title, subject: args.subject ?? null, due_date: args.due_date, status: args.priority ?? "medium", reminder_minutes: args.reminder_minutes ?? 0 }).select().single();
-            if (error) throw error;
-            actionsTaken.push({ tool: name, summary: `Deadline added: ${args.title} (${args.due_date})` });
-            return data;
-          }
-          case "block_time": {
-            if (!isRealDate(args.date) || !isValidTime(args.start_time) || !isValidTime(args.end_time)) return { error: "INVALID_TIME: date must be YYYY-MM-DD and times 24-hour HH:MM. Ask the student for the exact time." };
-            if (args.end_time <= args.start_time) return { error: "INVALID_TIME: end_time must be after start_time. Split a block that crosses midnight into two." };
-            const { data, error } = await supabase.from("time_blocks").insert({ user_id: studentId, block_date: args.date, start_time: args.start_time, end_time: args.end_time, purpose: args.purpose }).select().single();
-            if (error) throw error;
-            actionsTaken.push({ tool: name, summary: `Time blocked: ${args.purpose} on ${args.date}` });
-            return data;
-          }
+          case "add_deadline":
+            return await proposeOrSave(name, buildDeadline(args, now, crypto.randomUUID()));
+          case "block_time":
+            return await proposeOrSave(name, buildBlock(args, now, crypto.randomUUID()));
           case "get_app_overview": {
             return await buildOverview(supabase, studentId, now, activeSessionId);
           }

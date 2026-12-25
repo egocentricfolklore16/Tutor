@@ -1,5 +1,6 @@
 import supabase from "./supabase.js";
 import { readEvents } from "../../supabase/functions/_shared/events.ts";
+import { readChange } from "../../supabase/functions/_shared/scheduleChange.ts";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 
@@ -49,6 +50,10 @@ export function normalizeActions(actions) {
     if (action.tool === "cite_sources") {
       const sources = readSources(action.sources);
       return sources.length ? [{ type: "sources", status: "success", summary: "", data: { sources } }] : [];
+    }
+    if (action.tool === "propose_change") {
+      const change = readChange(action);
+      return change ? [{ type: "proposal", status: "success", summary: change.summary, data: { change } }] : [];
     }
     const type = ACTION_TYPES[action.tool];
     if (!type) return []; // Lookups such as a library search have nothing to show.

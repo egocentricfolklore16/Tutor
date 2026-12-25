@@ -19,7 +19,9 @@ import LumoAvatar from "../../common/LumoAvatar";
 import InlineTutorFeedback from "../../Feedback/InlineTutorFeedback";
 import TypewriterText from "./TypewriterText";
 import SourceList from "./SourceList";
+import ProposalCards from "./ProposalCards";
 import { sanitizeUrl } from "../../../lib/communityChat";
+import { messageProposals } from "../../../lib/scheduleProposals.js";
 import { citedNumber, copyableAnswer, messageSources, sourceName } from "../../../lib/aiTutor.js";
 
 // Answers already typed out once. Reopening the panel must not type them again.
@@ -193,6 +195,7 @@ function ChatMessage({
   onRetry,
   onRegenerate,
   onActionExecute,
+  onAnswerProposals,
   onPrompt,
   onTick,
   user,
@@ -241,7 +244,8 @@ function ChatMessage({
     );
   }
 
-  const actions = (message.actions || []).filter((action) => action.type !== "sources");
+  const actions = (message.actions || []).filter((action) => !["sources", "proposal"].includes(action.type));
+  const proposals = messageProposals(message);
   return (
     <div className="group flex gap-3">
       <LumoAvatar size="xs" state="replied" className="mt-1" />
@@ -264,6 +268,10 @@ function ChatMessage({
           <div className="mt-3 space-y-2">
             {actions.map((action, index) => <ActionCard key={index} action={action} onActionExecute={onActionExecute} />)}
           </div>
+        )}
+
+        {proposals.length > 0 && (
+          <ProposalCards changes={proposals} onAnswer={onAnswerProposals} onOpenPlanner={() => onActionExecute({ type: "scheduled_session" })} />
         )}
 
         {message.eventType === "quiz_finished" && isLast && (

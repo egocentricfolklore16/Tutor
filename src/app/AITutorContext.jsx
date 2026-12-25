@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from "react";
 import { useLocation } from "react-router-dom";
 import invokeAiTutor, { normalizeActions } from "../lib/aiTutor";
+import { confirmChange, saveProposalStates, withProposals } from "../lib/scheduleProposals.js";
 import { createLiveAnswer } from "../lib/liveAnswer";
 import supabase from "../lib/supabase";
 import { DEFAULT_TUTOR_MODE, getTutorMode } from "../lib/tutorModes";
@@ -80,6 +81,9 @@ export function AITutorProvider({ children, session }) {
   const eventCountRef = useRef(0);
   const conversationIdRef = useRef(null);
   const messagesRef = useRef(messages);
+  // Proposals being saved, so that a double tap saves nothing twice.
+  const savingProposalsRef = useRef(new Set());
+  const proposalQueueRef = useRef(Promise.resolve());
   const [liveAnswer] = useState(createLiveAnswer);
   // Goes up whenever the visible chat changes, so a late reply never lands in the wrong chat.
   const chatVersionRef = useRef(0);
@@ -191,7 +195,7 @@ export function AITutorProvider({ children, session }) {
   }, [strictness, userId]);
 
   const getTutorClientState = useCallback(() => {
-    const state = { screen: mapPathToScreen(location.pathname), panel: panel || "none" };
+    const state = { screen: mapPathToScreen(location.pathname), panel: panel || "none", can_confirm: true };
     // Timer details only mean something inside a course. Sending "0 minutes left" from the
     // dashboard made Lumo wrap up conversations that had only just started.
     if (activeSessionId) {
@@ -351,6 +355,36 @@ export function AITutorProvider({ children, session }) {
     await askLumo(message.retryText);
   }, [askLumo]);
 
+  /** Confirms, declines or reopens schedule changes that Lumo proposed. Only confirming changes the schedule. */
+  const answerProposals = useCallback(async (changes, state) => {
+    const { userId: uid } = latestRef.current;
+    const id = conversationIdRef.current;
+    const saving = savingProposalsRef.current;
+    const picked = changes.filter((change) => !saving.has(change.id));
+    if (!uid || !picked.length) return;
+    const show = (updates) => setMessages((previous) => withProposals(previous, updates));
+    const answered = {};
+
+    if (state === "confirmed") {
+      picked.forEach((change) => saving.add(change.id));
+      show(Object.fromEntries(picked.map((change) => [change.id, { isSaving: true, problem: null }])));
+      for (const change of picked) {
+        const problem = await confirmChange(change, uid);
+        if (!problem) answered[change.id] = state;
+        show({ [change.id]: { isSaving: false, problem, state: problem ? "waiting" : state } });
+        saving.delete(change.id);
+      }
+    } else {
+      picked.forEach((change) => { answered[change.id] = state; });
+      show(Object.fromEntries(picked.map((change) => [change.id, { state, problem: null }])));
+    }
+    // One at a time: each save rewrites the message's whole list of actions.
+    proposalQueueRef.current = proposalQueueRef.current
+      .then(() => saveProposalStates(id, answered))
+      .catch((error) => console.error("Could not save the answer in the chat:", error));
+    await proposalQueueRef.current;
+  }, []);
+
   /** Replaces the latest answer: removes the last question and answer, then asks again. */
   const regenerateLast = useCallback(async () => {
     const id = conversationIdRef.current;
@@ -479,7 +513,7 @@ export function AITutorProvider({ children, session }) {
   return (
     <AITutorContext.Provider value={{
       mode, setMode, isOpen, setIsOpen, hasUnread, handleToggle,
-      messages, currentMessage, setCurrentMessage, sendMessage, retryFailed, regenerateLast, sendTutorEvent,
+      messages, currentMessage, setCurrentMessage, sendMessage, retryFailed, answerProposals, regenerateLast, sendTutorEvent,
       askInPanel, newChat, clearAllChats, isTyping, liveAnswer,
       setActiveSessionId, setFocusMode, setPomodoroState, setMinutesRemaining, setPanel,
       setQuizInProgress, setRequestedQuizId, activeSessionId, panel, requestedQuizId,
@@ -500,7 +534,7 @@ export function useAITutor() {
   return useContext(AITutorContext) || {
     mode: "closed", setMode: noop, isOpen: false, setIsOpen: noop, hasUnread: false, handleToggle: noop,
     messages: [], currentMessage: "", setCurrentMessage: noop, sendMessage: noop,
-    retryFailed: noop, regenerateLast: noop, sendTutorEvent: noop, askInPanel: noop, newChat: noop,
+    retryFailed: noop, answerProposals: noop, regenerateLast: noop, sendTutorEvent: noop, askInPanel: noop, newChat: noop,
     clearAllChats: async () => ({ error: "unavailable" }), isTyping: false, liveAnswer: noAnswer,
     setActiveSessionId: noop, setFocusMode: noop, setPomodoroState: noop, setMinutesRemaining: noop,
     setPanel: noop, setQuizInProgress: noop, setRequestedQuizId: noop,

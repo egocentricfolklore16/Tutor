@@ -77,7 +77,7 @@ export function ActivityFeed({ onUserClick, currentUserId, myGroups = [] }) {
           reporterId={currentUserId}
           targetType="activity"
           targetId={reportItem.id}
-          targetName={reportItem.actor_profile?.full_name}
+          targetName={reportItem.actor_profile?.full_name || reportItem.actor_profile?.username}
         />
       )}
     </div>

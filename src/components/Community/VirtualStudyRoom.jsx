@@ -588,7 +588,7 @@ export default function VirtualStudyRoom() {
     const msgObj = {
       id: crypto.randomUUID(),
       user_id: currentUserId,
-      name: me?.full_name || me?.username || "Learner",
+      name: me?.username || "Learner",
       user_img: me?.user_img,
       text: chatInput.trim(),
       created_at: new Date().toISOString(),
@@ -632,7 +632,7 @@ export default function VirtualStudyRoom() {
       id: crypto.randomUUID(),
       type: "reaction",
       user_id: currentUserId,
-      name: me?.full_name || me?.username || "Learner",
+      name: me?.username || "Learner",
       emoji,
       created_at: new Date().toISOString(),
     };
@@ -653,7 +653,7 @@ export default function VirtualStudyRoom() {
       id: crypto.randomUUID(),
       type: "resource",
       user_id: currentUserId,
-      name: me?.full_name || me?.username || "Learner",
+      name: me?.username || "Learner",
       text: `Shared link: ${resourceLinkInput.trim()}`,
       link: resourceLinkInput.trim(),
       created_at: new Date().toISOString(),

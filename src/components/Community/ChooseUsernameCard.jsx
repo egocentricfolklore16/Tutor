@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Sparkles, Check, X, Loader2, AlertCircle } from "lucide-react";
 import supabase from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
+import { needsUsername, repeatsRealName } from "../../lib/usernames";
 
 export default function ChooseUsernameCard() {
   const { profile, refetchProfile } = useProfile();
@@ -10,16 +11,15 @@ export default function ChooseUsernameCard() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [dismissed, setDismissed] = useState(() => {
-    return localStorage.getItem("hyper_tutor_username_card_dismissed") === "true";
+    return localStorage.getItem("hyper_tutor_username_card_dismissed_v2") === "true";
   });
 
-  // Don't render if user already has a set username or if dismissed
-  if (!profile || profile.username || dismissed) {
+  if (!profile || !needsUsername(profile) || dismissed) {
     return null;
   }
 
   const handleDismiss = () => {
-    localStorage.setItem("hyper_tutor_username_card_dismissed", "true");
+    localStorage.setItem("hyper_tutor_username_card_dismissed_v2", "true");
     setDismissed(true);
   };
 
@@ -38,6 +38,11 @@ export default function ChooseUsernameCard() {
     const validRegex = /^[a-z0-9_]{3,20}$/;
     if (!validRegex.test(cleaned)) {
       setErrorMsg("Username must be 3-20 characters using lowercase letters, numbers, or underscores.");
+      return;
+    }
+
+    if (repeatsRealName(cleaned, profile.full_name)) {
+      setErrorMsg("That looks like your real name. Please pick something else.");
       return;
     }
 
@@ -80,20 +85,21 @@ export default function ChooseUsernameCard() {
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-sm">
           <Sparkles className="h-5 w-5 shrink-0" />
-          <span>Choose Your Unique Handle</span>
+          <span>Choose a username</span>
         </div>
         <button
           type="button"
           onClick={handleDismiss}
           className="rounded-full p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800"
           title="Dismiss"
+          aria-label="Dismiss"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-        Personalize your profile on the community leaderboards and chats by setting a username.
+        Only your friends see your full name. Other learners see your username, so don't use your real name.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -101,6 +107,7 @@ export default function ChooseUsernameCard() {
           <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">@</span>
           <input
             type="text"
+            aria-label="Username"
             value={usernameInput}
             onChange={(e) => setUsernameInput(e.target.value.toLowerCase())}
             placeholder="username_123"

@@ -236,9 +236,9 @@ export default function UserProfilePage() {
 
             <div>
               <h1 className="text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-                {userProfile.full_name || "Learner"}
+                {userProfile.full_name || userProfile.username || "Learner"}
               </h1>
-              {userProfile.username && (
+              {userProfile.full_name && userProfile.username && (
                 <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
                   @{userProfile.username}
                 </p>
@@ -414,7 +414,7 @@ export default function UserProfilePage() {
           >
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Request Help from {userProfile.full_name}
+                Request Help from {userProfile.full_name || userProfile.username}
               </h3>
               <button
                 type="button"

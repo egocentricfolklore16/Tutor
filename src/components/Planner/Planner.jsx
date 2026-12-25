@@ -13,6 +13,7 @@ import {
 import Calendar from "./Calendar";
 import PlannerActivityModal from "./PlannerActivityModal";
 import DeadlineManager from "./DeadlineManager";
+import RevisionPlanDialog from "./RevisionPlanDialog";
 import PlannerStatsBar from "./PlannerStatsBar";
 import RecurringSetup from "./RecurringSetup";
 import TimeBlocking from "./TimeBlocking";
@@ -42,6 +43,7 @@ const PlannerPage = () => {
   const [selectedSession, setSelectedSession] = useState(null);
   const [activityMode, setActivityMode] = useState(null);
   const [editingActivity, setEditingActivity] = useState(null);
+  const [examToPlan, setExamToPlan] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
   const [customSubjects, setCustomSubjects] = useState([]);
 
@@ -167,7 +169,7 @@ const PlannerPage = () => {
         showToast("Activity updated in your planner");
       } else {
         await createActivity(formData);
-        showToast("Session added to your planner");
+        showToast(formData.type === "deadline" ? "Date added to your planner" : "Session added to your planner");
         dispatchOwlHappy();
       }
       setActivityMode(null);
@@ -420,6 +422,7 @@ const PlannerPage = () => {
               onAddActivity={() => handleAddActivity(selectedDate, "deadline")}
               onEditActivity={handleEditActivity}
               onDeleteActivity={(id) => handleConfirmedDelete(id, "deadline")}
+              onPlanExam={setExamToPlan}
             />
             <RecurringSetup
               sessions={visibleActivities}
@@ -435,6 +438,18 @@ const PlannerPage = () => {
           </div>
           <ExternalCalendarSync sessions={visibleActivities} />
         </>
+      )}
+
+      {examToPlan && (
+        <RevisionPlanDialog
+          exam={examToPlan}
+          onClose={() => setExamToPlan(null)}
+          onSaved={(count) => {
+            setExamToPlan(null);
+            showToast(`${count} revision session${count === 1 ? "" : "s"} added to your planner`);
+            refetch();
+          }}
+        />
       )}
 
       <PlannerActivityModal

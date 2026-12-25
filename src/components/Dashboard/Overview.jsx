@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ContinueCard from "./ContinueCard";
 import DueCardsCard from "./DueCardsCard";
+import ExamCard from "./ExamCard";
 import KeepsSlipping from "./KeepsSlipping";
 import DashboardStatsBar from "./DashboardStatsBar";
 import { MessageSquare, Sun } from "lucide-react";
@@ -120,6 +121,7 @@ function Overview() {
       </div>
 
       <ContinueCard />
+      <ExamCard />
       <DueCardsCard />
       <QuestList />
       <div className="empty:hidden"><KeepsSlipping /></div>

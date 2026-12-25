@@ -21,10 +21,15 @@ import {
   generateRecurrencePreview,
   suggestNextFreeSlot, getDefaultSlot } from "../../lib/plannerUtils";
 import { usePlannerConflicts } from "../../hooks/usePlanner";
+import { EXAM_STATUS, isExam } from "../../lib/examPlan.js";
 import Modal from "../common/ResponsiveSheet";
 
 const fieldClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-900 text-base outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-blue-900/30";
+
+/** An exam the tutor added is known only by its title, so tick the exam box for it too. */
+const initialPriority = (mode, item, defaults) =>
+  mode === "deadline" && isExam({ status: item.priority, title: item.title }) ? EXAM_STATUS : item.priority || defaults.priority;
 
 const PRESET_DURATIONS = [15, 25, 30, 45, 60, 90, 120];
 
@@ -86,7 +91,7 @@ function PlannerActivityModal({
         date: initDate,
         startTime: initialData.startTime || initialData.start_time || timeStr,
         duration: initialData.duration || defaults.duration,
-        priority: initialData.priority || defaults.priority,
+        priority: initialPriority(modeProp, initialData, defaults),
         color: initialData.color || defaults.color,
         reminder: initialData.reminder ?? defaults.reminder,
         notes: initialData.notes || "",
@@ -145,7 +150,7 @@ function PlannerActivityModal({
         date: initDate,
         startTime: initialData.startTime || initialData.start_time || timeStr,
         duration: initialData.duration || defaults.duration,
-        priority: initialData.priority || defaults.priority,
+        priority: initialPriority(modeProp, initialData, defaults),
         color: initialData.color || defaults.color,
         reminder: initialData.reminder ?? defaults.reminder,
         notes: initialData.notes || "",
@@ -546,6 +551,17 @@ function PlannerActivityModal({
 
             {/* Priority for Deadline */}
             {isDeadline && (
+              <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <input
+                  type="checkbox"
+                  checked={form.priority === EXAM_STATUS}
+                  onChange={(e) => update("priority", e.target.checked ? EXAM_STATUS : "medium")}
+                  className="h-5 w-5 accent-emerald-600"
+                />
+                This is an exam
+              </label>
+            )}
+            {isDeadline && form.priority !== EXAM_STATUS && (
               <div className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="mb-1.5 block">Priority</span>
                 <select

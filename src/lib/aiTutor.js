@@ -1,4 +1,5 @@
 import supabase from "./supabase.js";
+import { readEvents } from "../../supabase/functions/_shared/events.ts";
 
 export const MAX_MESSAGE_LENGTH = 4000;
 
@@ -68,6 +69,7 @@ export function createTutorRequest({
   sessionId = null,
   clientState = {},
   saveToChat = true,
+  stream = false,
 }) {
   let numericSessionId = null;
   if (sessionId != null) {
@@ -81,6 +83,7 @@ export function createTutorRequest({
     student_message: String(studentMessage || "").slice(0, MAX_MESSAGE_LENGTH),
     current_study_session_id: numericSessionId,
     client_state: clientState,
+    ...(stream ? { stream } : {}),
   };
   return saveToChat
     ? { functionName: "ai-chat", body: { ...body, conversation_id: conversationId } }
@@ -115,19 +118,45 @@ export async function describeTutorError(error) {
       // The body was not JSON; the general message below covers it.
     }
   }
-  return { status, message: serverMessage || STATUS_MESSAGES[status] || "Lumo couldn't answer right now. Please try again." };
+  return { status, message: messageForStatus(status, serverMessage) };
 }
 
-export async function invokeAiTutor(options) {
+const messageForStatus = (status, serverMessage) => serverMessage || STATUS_MESSAGES[status] || "Lumo couldn't answer right now. Please try again.";
+
+/** Reads an answer while it is written. Resolves to the finished answer, or { error }. */
+export async function readTutorStream(body, onProgress) {
+  let text = "";
+  try {
+    for await (const event of readEvents(body)) {
+      if (event.type === "done") return event;
+      if (event.type === "error") {
+        const serverMessage = event.status === 400 || event.status === 429 ? event.error : "";
+        return { error: { status: event.status, message: messageForStatus(event.status, serverMessage) } };
+      }
+      if (event.type === "step") onProgress({ step: event.tool });
+      if (event.type === "text") onProgress({ text: (text += event.text) });
+      if (event.type === "reset") onProgress({ text: (text = "") });
+    }
+  } catch (error) {
+    console.error("The answer was cut off:", error);
+  }
+  return { error: { status: null, message: "The connection dropped before Lumo finished. Please try again." } };
+}
+
+/** With `onProgress`, reports { text } and { step } while the answer is written. Older servers ignore it and answer at once. */
+export async function invokeAiTutor({ onProgress, ...options }) {
   let request;
   try {
-    request = createTutorRequest(options);
+    request = createTutorRequest({ ...options, stream: Boolean(onProgress) });
   } catch (requestError) {
     return { error: { status: 400, message: requestError.message } };
   }
 
-  const { data, error } = await supabase.functions.invoke(request.functionName, { body: request.body });
+  const { data: response, error } = await supabase.functions.invoke(request.functionName, { body: request.body });
   if (error) return { error: await describeTutorError(error) };
+  // supabase-js hands over the untouched Response when the server sends a stream.
+  const data = response instanceof Response ? await readTutorStream(response.body, onProgress) : response;
+  if (data?.error) return { error: data.error };
 
   const reply = typeof data?.reply === "string" ? data.reply.trim() : "";
   if (!reply) {

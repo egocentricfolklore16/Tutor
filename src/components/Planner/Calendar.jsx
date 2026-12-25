@@ -108,7 +108,7 @@ const Calendar = ({
           }}
           className={`w-full h-full cursor-pointer rounded-xl p-2 text-left text-xs text-white transition hover:brightness-95 shadow-sm overflow-hidden flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
             deadline
-              ? "bg-rose-500"
+              ? "bg-rose-700"
               : timeBlock
               ? "bg-slate-700 border border-slate-500 text-slate-100"
               : session.color || "bg-blue-600"
@@ -134,7 +134,7 @@ const Calendar = ({
               </span>
             )}
           </div>
-          <div className="mt-0.5 flex items-center justify-between text-[10px] opacity-90 truncate">
+          <div className="mt-0.5 flex items-center justify-between text-[10px] truncate">
             <span className="truncate">{subject}</span>
             <span className="shrink-0 ml-1 font-medium">{timeLabel}</span>
           </div>

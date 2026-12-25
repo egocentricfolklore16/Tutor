@@ -1,7 +1,10 @@
+import { ArrowRight } from "lucide-react";
+import { Link } from "react-router-dom";
+import Card from "../common/Card";
 import { useEffect, useState } from "react";
 import supabase from "../../lib/supabase";
 
-function DashboardStatsBar({ toPractise = 0 }) {
+function DashboardStatsBar({ toPractise = 0, streakDays = null }) {
   const [stats, setStats] = useState({ sessions: 0, hours: 0 });
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -43,16 +46,17 @@ function DashboardStatsBar({ toPractise = 0 }) {
     { value: stats.sessions, label: "sessions" },
     { value: `${stats.hours.toFixed(1)}h`, label: "planned" },
     { value: toPractise, label: "to practise" },
+    { value: streakDays ?? "–", label: "day streak" },
   ];
 
   return (
-    <section
-      className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/80"
+    <Card
+      as="section"
       aria-label="Study statistics"
       aria-busy={loading}
     >
       {loading ? (
-        <div className="grid grid-cols-3 gap-2" aria-label="Loading study statistics">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Loading study statistics">
           {items.map(({ label }) => (
             <div key={label} className="flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/80">
               <span className="h-6 w-12 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-700" />
@@ -73,7 +77,7 @@ function DashboardStatsBar({ toPractise = 0 }) {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {items.map(({ value, label }) => (
               <div
                 key={label}
@@ -88,6 +92,9 @@ function DashboardStatsBar({ toPractise = 0 }) {
               </div>
             ))}
           </div>
+          <Link to="/Progress" className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-300">
+            See your progress <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
           {stats.sessions === 0 && stats.hours === 0 && toPractise === 0 && (
             <p className="mt-3 text-center text-sm leading-6 text-slate-600 dark:text-slate-300">
               Your study statistics will appear here as you learn.
@@ -95,7 +102,7 @@ function DashboardStatsBar({ toPractise = 0 }) {
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }
 

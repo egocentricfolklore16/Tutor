@@ -1,3 +1,4 @@
+import PageHeader from "../common/PageHeader";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useParams, Routes, Route } from "react-router-dom";
@@ -402,18 +403,7 @@ const Community = () => {
               {/* Chat needs the height, so there only the tabs are shown. */}
               <div className={activeTab === "chat" ? "sr-only" : "mb-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"}>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-                      Community
-                    </p>
-                  </div>
-                  <h1 className="mt-2 text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
-                    Community
-                  </h1>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                    Connect with study partners, join virtual rooms, ask help questions, and compete on leaderboards.
-                  </p>
+                  <PageHeader className="" title="Community" description="Study with friends, join rooms and ask for help." />
                 </div>
 
                 {collaborationInfo && (

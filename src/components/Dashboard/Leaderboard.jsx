@@ -132,7 +132,7 @@ export default function Leaderboard() {
             <button
               type="button"
               onClick={() => navigate("/courses")}
-              className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition"
+              className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-[#0b1a15] hover:bg-emerald-400 transition"
             >
               Start Studying
             </button>

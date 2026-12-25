@@ -1,3 +1,4 @@
+import Card from "../common/Card";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAITutor } from "../../app/AITutorContext";
@@ -44,7 +45,7 @@ function SkillMap() {
   const shown = showAll ? skills : skills?.slice(0, FIRST_SHOWN);
 
   return (
-    <section aria-labelledby="skill-map-title" className="mb-6 rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]">
+    <Card as="section" aria-labelledby="skill-map-title" className="mb-6">
       <h2 id="skill-map-title" className="font-semibold text-slate-900 dark:text-white">What you know</h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Based on your quiz answers, card reviews and tutor chats.</p>
 
@@ -86,7 +87,7 @@ function SkillMap() {
       {!failed && skills?.length > FIRST_SHOWN && (
         <button type="button" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)} className={`${button} mt-2 text-emerald-700 dark:text-emerald-300`}>{showAll ? "Show fewer" : `Show all ${skills.length} topics`}</button>
       )}
-    </section>
+    </Card>
   );
 }
 

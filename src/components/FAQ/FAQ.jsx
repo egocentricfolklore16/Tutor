@@ -1,5 +1,6 @@
+import PageHeader from "../common/PageHeader";
 import { useMemo, useState } from "react";
-import { ChevronDown, HelpCircle, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import PageContainer from "../common/PageContainer";
 import { useGuide } from "../../features/guide/useGuide";
 
@@ -50,16 +51,7 @@ function FAQ() {
 
   return (
     <PageContainer maxWidth="max-w-4xl">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-emerald-100 dark:bg-emerald-950/60 p-3 text-emerald-700 dark:text-emerald-400">
-            <HelpCircle size={25} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">Support center</p>
-            <h1 className="text-3xl font-bold">Frequently Asked Questions</h1>
-          </div>
-        </div>
-        <p className="mt-4 max-w-2xl text-slate-600 dark:text-slate-400">Find clear answers about your account, study routine, AI tutor, progress, and privacy.</p>
+        <PageHeader className="" title="Help" description="Answers about your account, study routine, AI tutor, progress and privacy." />
         <button type="button" onClick={() => guide.setOpenMenu(true)} className="mt-4 min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white">Tour and tips</button>
 
         <label className="relative mt-8 block">

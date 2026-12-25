@@ -26,10 +26,10 @@ function AISuggestions() {
   return (
     <div className="rounded-2xl bg-gradient-to-br from-sky-100 to-sky-200 p-6 shadow-overlay transition-colors dark:from-slate-900 dark:to-slate-800">
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-slate-100">
           <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
           Study suggestions
-        </h1>
+        </h2>
         <span className="rounded-full bg-emerald-700/15 px-3 py-1 text-xs font-semibold text-emerald-950 dark:bg-emerald-500/20 dark:text-emerald-300">
           {learnerTypeInfo.badge}
         </span>

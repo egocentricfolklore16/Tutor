@@ -1,16 +1,8 @@
 import React, { useEffect, useState } from "react";
-import Leaderboard from "./Leaderboard";
-import PerformanceDashboard from "./AnalyticsDashboard";
-import StudyStreak from "./StudyStreak";
-import AISuggestions from "./AISuggestions";
 import ContinueCard from "./ContinueCard";
 import DueCardsCard from "./DueCardsCard";
 import KeepsSlipping from "./KeepsSlipping";
-import StudyCompanion from "../Study/studyEnviron/StudyCompanion";
 import DashboardStatsBar from "./DashboardStatsBar";
-import QuickShortcuts from "./QuickShortcuts";
-import CommunitySpotlight from "./CommunitySpotlight";
-import AchievementsCard from "./AchievementsCard";
 import { MessageSquare, Sun } from "lucide-react";
 import { useProfile } from "../../app/ProfileContext";
 import { useGamification, QuestList } from "../../features/gamification";
@@ -65,7 +57,6 @@ const TypingText = ({ text, typingSpeed = 75, showCursor = true }) => {
 function Overview() {
   const { profile, isLoading: isProfileLoading } = useProfile();
   const { streak } = useGamification();
-  const { currentStreak, longestStreak, todayCompleted, freezeTokens, weekDays, loading: streakLoading, error: streakError, refreshStreak } = streak;
   const [userName, setUserName] = useState("");
   const [user, setUser] = useState(null);
   const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
@@ -132,34 +123,7 @@ function Overview() {
       <DueCardsCard />
       <QuestList />
       <div className="empty:hidden"><KeepsSlipping /></div>
-      <DashboardStatsBar toPractise={toPractise} />
-      <QuickShortcuts />
-      <PerformanceDashboard />
-
-      <StudyStreak
-        currentStreak={currentStreak}
-        longestStreak={longestStreak}
-        todayCompleted={todayCompleted}
-        freezeTokens={freezeTokens}
-        weekDays={weekDays}
-        activeFriendStreaks={profile?.active_friend_streaks ?? 0}
-        loading={streakLoading}
-        error={streakError}
-        onRetry={refreshStreak}
-      />
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <div className="min-w-0 space-y-5">
-          <AchievementsCard />
-          <CommunitySpotlight />
-          <StudyCompanion topic={profile?.current_topic || "your studies"} />
-        </div>
-        <div className="min-w-0">
-          <Leaderboard />
-        </div>
-      </div>
-
-      <AISuggestions />
+      <DashboardStatsBar toPractise={toPractise} streakDays={streak.error ? null : streak.currentStreak} />
 
       <div className="flex justify-center">
         <button

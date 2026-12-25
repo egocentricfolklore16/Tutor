@@ -1,3 +1,4 @@
+import PageHeader from "../common/PageHeader";
 import { confirmAction, notify } from "../common/dialogs.js";
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -745,12 +746,8 @@ function StudyHome() {
 
   return (
     <PageContainer maxWidth="max-w-7xl">
-      <div className="min-w-0 px-3 py-5 sm:px-5 lg:px-7">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Your learning plan</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Courses</h1>
-          </div>
+      <div className="min-w-0">
+        <PageHeader title="Courses" description="Your study sessions, ready to start or pick up again.">
           <button
             type="button"
             onClick={openCreate}
@@ -759,7 +756,7 @@ function StudyHome() {
             <Plus className="h-4 w-4" />
             New Course
           </button>
-        </header>
+        </PageHeader>
 
         {error && (
           <div

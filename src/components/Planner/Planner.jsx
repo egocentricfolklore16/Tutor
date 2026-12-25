@@ -1,3 +1,4 @@
+import PageHeader from "../common/PageHeader";
 import { confirmAction } from "../common/dialogs.js";
 import React, { useState, useMemo } from "react";
 import {
@@ -285,16 +286,7 @@ const PlannerPage = () => {
       )}
 
       {/* Header */}
-      <div className="mb-6 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 truncate text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
-            <CalendarDays className="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            Study Planner
-          </h1>
-          <p className="mt-1 truncate text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Plan your week and track progress
-          </p>
-        </div>
+      <PageHeader title="Planner" description="Plan your week and keep track of deadlines.">
         <button
           onClick={() => handleAddActivity(selectedDate)}
           data-guide="planner-create-new"
@@ -304,7 +296,7 @@ const PlannerPage = () => {
           <Plus className="w-4 h-4" />
           <span>Create new</span>
         </button>
-      </div>
+      </PageHeader>
 
       <button
         type="button"

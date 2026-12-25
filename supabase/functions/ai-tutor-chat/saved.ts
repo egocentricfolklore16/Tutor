@@ -11,12 +11,19 @@ const NOT_CONFIRMED = new Set(["search_ai_library", "log_knowledge_gap"]);
 
 export const savedActions = (actions: ActionTaken[]) => actions.filter((a) => !NOT_CONFIRMED.has(a.tool));
 
-/** The reply when work was saved but the model could not write its closing message. Null when nothing was saved. */
+/** A schedule change that waits for the student to confirm it. */
+export const PROPOSAL = "propose_change";
+
+/** The reply when work was saved or proposed but the model could not write its closing message. Null when there is neither. */
 export function savedActionsReply(actions: ActionTaken[]): string | null {
-  const saved = savedActions(actions);
-  if (!saved.length) return null;
-  if (saved.length === 1) return `All done. ${saved[0].summary}.`;
-  return `All done. Here's what I saved:\n\n${saved.map((a) => `- ${a.summary}`).join("\n")}`;
+  const done = savedActions(actions);
+  const saved = done.filter((a) => a.tool !== PROPOSAL);
+  const proposed = done.length - saved.length;
+  const parts: string[] = [];
+  if (saved.length === 1) parts.push(`All done. ${saved[0].summary}.`);
+  if (saved.length > 1) parts.push(`All done. Here's what I saved:\n\n${saved.map((a) => `- ${a.summary}`).join("\n")}`);
+  if (proposed) parts.push(`Please check the ${proposed === 1 ? "change" : `${proposed} changes`} below. Nothing goes on your schedule until you tap Confirm.`);
+  return parts.join("\n\n") || null;
 }
 
 /**

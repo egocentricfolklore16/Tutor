@@ -27,6 +27,7 @@ import {
   hasPlaceholder,
 } from "../../../lib/lumoPrompts";
 import ChatMessage, { LiveAnswer } from "./ChatMessage";
+import { messageProposals } from "../../../lib/scheduleProposals.js";
 import "katex/dist/katex.min.css";
 
 const ChatHistoryDrawer = lazy(() => import("./ChatHistoryDrawer"));
@@ -121,6 +122,7 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
     selectConversation,
     newChat,
     retryFailed,
+    answerProposals,
     regenerateLast,
     loadEarlierMessages,
     hasEarlierMessages,
@@ -151,7 +153,9 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
   const isHistoryVisible = hasSidebar ? !sidebarCollapsed : isHistoryOpen;
   const lastMessage = messages[messages.length - 1];
   const canRegenerate = !isTyping && !offline && lastMessage?.sender === "ai" && !lastMessage.isError && !lastMessage.isEvent
-    && messages[messages.length - 2]?.sender === "user";
+    && messages[messages.length - 2]?.sender === "user"
+    // A new answer would propose the same change again, although it is already on the schedule.
+    && !messageProposals(lastMessage).some((change) => change.isSaving || change.state === "confirmed");
   const isEmpty = messages.length === 0 && !isTyping && !isLoadingConversation;
   const canSend = Boolean(currentMessage.trim()) && !isTyping && !offline && !isLoadingConversation;
 
@@ -397,6 +401,7 @@ const AITutorChat = ({ mode = "popout", setMode, onClose, onActionExecute, user,
                     onRetry={retryFailed}
                     onRegenerate={regenerateLast}
                     onActionExecute={onActionExecute}
+                    onAnswerProposals={answerProposals}
                     onPrompt={selectPrompt}
                     onTick={followScroll}
                     user={user}

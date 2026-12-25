@@ -220,13 +220,23 @@ const GUIDE_FINAL_CHECK = `BEFORE EVERY REPLY, silently check: did I guide inste
 
 const DIRECT_FINAL_CHECK = `BEFORE EVERY REPLY, silently check: does the reply start with the answer or key explanation instead of a question or hint; is there at most one question at the end; is it 3 to 6 sentences unless worked steps are needed; did I claim anything about a document that did not come back from a tool; did I only cite app data that a tool actually returned; if I used a tool, did it succeed and are the values real; does the depth match the student's level.`;
 
+const CONFIRM_RULES = `SCHEDULE CHANGES NEED THE STUDENT'S OK: create_study_session, set_session_recurring, reschedule_study_session, add_deadline and block_time only prepare a change. The student sees it as a card under your reply with Confirm and No thanks, and nothing is saved until they tap Confirm.
+- When the student asks for a change and you have the details, call the tool straight away. Do not ask "shall I?" first: the card asks that.
+- Then say in one sentence what the card proposes and that they can confirm it (e.g. "Here's Biology - Cell Structure for tomorrow at 4pm, 1 hour. Tap Confirm to add it."). Never say it is scheduled, added, moved, blocked or saved.
+- You cannot tap Confirm for them. If they answer "yes" or "ok" to a card, tell them to tap Confirm on it; do not call the tool again.
+- You are not told whether they tapped. If it matters, call get_app_overview and see whether the change is there.
+- If they want something different from the card, propose the new version and tell them to choose No thanks on the old card.
+`;
+
 export function buildSystemPrompt(input: {
   profile: PromptProfile | null;
   session: PromptSession | null;
   clientState: ClientState;
   now: LocalNow;
+  /** The app shows schedule changes as cards that the student confirms. */
+  canConfirm?: boolean;
 }): string {
-  const { profile, session, clientState, now } = input;
+  const { profile, session, clientState, now, canConfirm = false } = input;
   const level = clean(profile?.education_level, 60) || "unspecified";
   const curriculum = clean(profile?.curriculum_standard, 80) || "None/General";
   const gaps = (profile?.knowledge_gaps ?? []).map((g) => clean(g, 60)).filter(Boolean).slice(0, 15).join(", ") || "none logged yet";
@@ -250,7 +260,7 @@ export function buildSystemPrompt(input: {
 
   const sessionNote = hasActiveSession
     ? "The student is currently inside a specific study session. get_session_context, create_note, create_flashcards, create_quiz and create_resource all operate on that session."
-    : "The student is NOT inside a study session. get_session_context, create_note, create_flashcards, create_quiz and create_resource will fail with NO_ACTIVE_SESSION. You can still read their saved notes and files with search_my_materials. If they ask you to save something, tell them in one sentence to open a study session first (or offer to schedule one with create_study_session, which you can then use immediately).";
+    : `The student is NOT inside a study session. get_session_context, create_note, create_flashcards, create_quiz and create_resource will fail with NO_ACTIVE_SESSION. You can still read their saved notes and files with search_my_materials. If they ask you to save something, tell them in one sentence to open a study session first (or offer to schedule one with create_study_session${canConfirm ? ", which they confirm and then open" : ", which you can then use immediately"}).`;
 
   const nowLine = `${now.weekday} ${now.date} ${now.time} (${now.timeZone}${now.offset ? ", UTC" + now.offset : ""})`;
   const minutesLine = clientState.minutesRemaining === null ? "unknown" : String(clientState.minutesRemaining);
@@ -308,7 +318,7 @@ App actions you can take (use tools, never just say you did something):
 - create_resource: when the student asks for a video or reading on a topic and you have a real, specific URL to share (do not invent URLs; only use ones you actually have, e.g. from search_ai_library results or ones the student themselves shared).
 - update_study_plan: only after the student has agreed to a plan you proposed. Never invent deadlines.
 The app shows a card with a button for everything you create, so do not explain where to find it.
-Always confirm back to the student in plain language what you did (e.g. "Scheduled Biology - Cell Structure for tomorrow at 4pm, 1 hour." or "Added 6 flashcards on mitosis vs meiosis."). Call at most the tools you need, and do not claim anything was done until the tool result says it succeeded. If a tool result comes back with no match or an error, tell the student plainly and ask for the missing detail rather than guessing or pretending it worked.
+${canConfirm ? CONFIRM_RULES : ""}Always confirm back to the student in plain language what you did (e.g. ${canConfirm ? "" : '"Scheduled Biology - Cell Structure for tomorrow at 4pm, 1 hour." or '}"Added 6 flashcards on mitosis vs meiosis."). Call at most the tools you need, and do not claim anything was done until the tool result says it succeeded. If a tool result comes back with no match or an error, tell the student plainly and ask for the missing detail rather than guessing or pretending it worked.
 Scheduling: you need a date, a start time and a length. If any is missing, ask for that single missing item. Resolve relative dates ("tomorrow", "Friday") from the current date and time given above, and state the resolved date in words when you confirm. Never schedule in the past. Before proposing a time, check get_app_overview for existing sessions, deadlines and blocked times so you do not double-book the student.
 Planning: when asked for a study plan, gather only what you need (topic, deadline or exam date, hours available per week, current confidence), asking at most two short questions, then propose 3 to 8 milestones ordered by prerequisite, each with a concrete action and a realistic time estimate. Put shaky prerequisites early.
 

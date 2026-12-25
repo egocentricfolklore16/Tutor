@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { buildSystemPrompt, describeEvent, parseClientState } from "./prompt.ts";
 import { completeWithFallback, GroqError } from "../_shared/groq.ts";
 import { eventStream, type SendEvent } from "../_shared/events.ts";
+import { calculate, isDisproved } from "./calculate.ts";
 import { buildOverview, buildQuizReview, isUuid } from "./context.ts";
 import { compactToolCall, PROPOSAL, savedActions, savedActionsReply } from "./saved.ts";
 import { buildBlock, buildDeadline, buildMove, buildRepeat, buildSession, rulesNamed, rulesOf, type Built } from "./propose.ts";
@@ -60,7 +61,7 @@ const MAX_READS_PER_CALL = 6;
 // A search reads the text of this many files at most, which keeps it within the function's processing limit.
 const MAX_SEARCHED_FILES = 8;
 const MAX_READS_PER_SEARCH = 3;
-const MAX_ROUNDS = 5;
+const MAX_ROUNDS = 6;
 
 const KICKOFF_MESSAGE = "(The student just opened the tutor panel. Greet them briefly.)";
 
@@ -76,8 +77,9 @@ const ALL_TOOLS = [
   { type: "function", function: { name: "search_my_materials", description: "Search ALL the student's own notes and uploaded files in their Library, including those from finished sessions and other subjects. Works without an open session. Returns matching passages with source labels to cite. Use it when they ask about their own material and there is no open session, when the open session doesn't have it, or when they name a file or note that isn't in the open session.", parameters: { type: "object", properties: { query: { type: "string", description: "Key words to look for. Leave out only for a summary of one named item." }, title: { type: "string", description: "Name of one file or note, to look only in that one" } } } } },
   { type: "function", function: { name: "create_note", description: "Save a study note into the current study session.", parameters: { type: "object", properties: { title: { type: "string" }, content: { type: "string", description: "The note body. Markdown allowed." } }, required: ["title", "content"] } } },
   { type: "function", function: { name: "create_flashcards", description: "Create one or more flashcards in the current study session. Pass all cards in a single call.", parameters: { type: "object", properties: { cards: { type: "array", maxItems: 30, items: { type: "object", properties: { question: { type: "string" }, answer: { type: "string" } }, required: ["question", "answer"] } } }, required: ["cards"] } } },
-  { type: "function", function: { name: "create_quiz", description: "Create a complete multiple-choice quiz in the current study session in ONE call. The student takes it in the app's Quiz tab. Never reveal the correct answers in your chat reply.", parameters: { type: "object", properties: { title: { type: "string", description: "Short quiz title, e.g. 'Integrals - Session Quiz'" }, questions: { type: "array", maxItems: 20, items: { type: "object", properties: { question: { type: "string" }, options: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 6, description: "Usually 4 plausible options" }, correct_index: { type: "integer", description: "0-based index of the correct option" }, explanation: { type: "string", description: "One or two sentences on why the answer is correct" } }, required: ["question", "options", "correct_index", "explanation"] } } }, required: ["title", "questions"] } } },
+  { type: "function", function: { name: "create_quiz", description: "Create a complete multiple-choice quiz in the current study session in ONE call. The student takes it in the app's Quiz tab. Never reveal the correct answers in your chat reply.", parameters: { type: "object", properties: { title: { type: "string", description: "Short quiz title, e.g. 'Integrals - Session Quiz'" }, questions: { type: "array", maxItems: 20, items: { type: "object", properties: { question: { type: "string" }, options: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 6, description: "Usually 4 plausible options" }, correct_index: { type: "integer", description: "0-based index of the correct option" }, explanation: { type: "string", description: "One or two sentences on why the answer is correct" }, check: { type: "string", description: "Only for a question with a numeric answer: a comparison for the calculator that is true if the marked option is right, e.g. '15% * 80 = 12' or '3*5 + 5 = 20'. Numbers only, no letters." } }, required: ["question", "options", "correct_index", "explanation"] } } }, required: ["title", "questions"] } } },
   { type: "function", function: { name: "create_resource", description: "Attach a link (YouTube video or online document/article) to the current study session.", parameters: { type: "object", properties: { title: { type: "string" }, url: { type: "string" }, resource_type: { type: "string", enum: ["youtube", "document", "link"] } }, required: ["title", "url", "resource_type"] } } },
+  { type: "function", function: { name: "calculate", description: "Work out or check maths exactly. Use it before you state, mark or save any numeric result. Put everything you need in ONE call.", parameters: { type: "object", properties: { expressions: { type: "array", maxItems: 12, items: { type: "string" }, description: "e.g. '17.5% * 240', 'sqrt(5^2 + 12^2)', '3*x + 5 = 20' (a comparison is answered TRUE or FALSE). Signs: + - * / ^ ! % ( ). Functions: sqrt cbrt abs exp ln log(x, base) sin cos tan asin acos atan round(x, places) floor ceil mod gcd lcm nCr nPr min max sum mean median stdev stdevp variance variancep. Constants: pi e. Angles: sin(30deg) or sin(pi/6); asin(0.5)/deg gives degrees. No units, no thousands commas." }, variables: { type: "object", description: "Values for letters, e.g. { \"x\": 5 }. Put a solution in here to check it in the original equation." } }, required: ["expressions"] } } },
   { type: "function", function: { name: "search_ai_library", description: "Search the library of learning resources for relevant material.", parameters: { type: "object", properties: { query: { type: "string" }, curriculum_standard: { type: "string" }, topic: { type: "string" } }, required: ["query"] } } },
   { type: "function", function: { name: "log_knowledge_gap", description: "Record a concept the student is struggling with.", parameters: { type: "object", properties: { concept: { type: "string" }, curriculum_standard: { type: "string" }, severity: { type: "string", enum: ["minor", "major"] }, evidence: { type: "string" } }, required: ["concept", "evidence"] } } },
   { type: "function", function: { name: "update_study_plan", description: "Update the student's study plan.", parameters: { type: "object", properties: { plan_changes: { type: "object", description: "Structured plan changes to merge into the existing plan." } }, required: ["plan_changes"] } } },
@@ -526,6 +528,8 @@ Deno.serve(async (req: Request) => {
             return await proposeOrSave(name, buildDeadline(args, now, crypto.randomUUID()));
           case "block_time":
             return await proposeOrSave(name, buildBlock(args, now, crypto.randomUUID()));
+          case "calculate":
+            return calculate(args);
           case "get_app_overview": {
             return await buildOverview(supabase, studentId, now, activeSessionId);
           }
@@ -560,16 +564,20 @@ Deno.serve(async (req: Request) => {
             if (activeSessionId === null) return NO_SESSION;
             const valid = (Array.isArray(args.questions) ? args.questions : []).filter((q: any) => q && typeof q.question === "string" && q.question.trim() && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 6 && q.options.every((o: any) => typeof o === "string" && o.trim()) && Number.isInteger(q.correct_index) && q.correct_index >= 0 && q.correct_index < q.options.length).slice(0, 20);
             if (valid.length === 0) return { error: "No valid questions. Each needs question, 2-6 string options, and a valid 0-based correct_index." };
+            // A question whose own calculation doesn't add up would teach the student a wrong answer.
+            const questions = valid.filter((q: any) => !isDisproved(q.check));
+            const wrong = valid.length - questions.length;
+            if (questions.length === 0) return { error: "WRONG_ANSWERS: the calculator shows that every marked answer is wrong, so nothing was saved. Work the answers out with calculate and try again." };
             const title = typeof args.title === "string" && args.title.trim() ? args.title.trim() : "Quiz";
             const { data: quiz, error: quizErr } = await supabase.from("session_quizzes").insert({ user_id: studentId, session_id: activeSessionId, title, source: "ai" }).select("id").single();
             if (quizErr) throw quizErr;
-            const { error: qErr } = await supabase.from("session_quiz_questions").insert(valid.map((q: any, i: number) => ({ quiz_id: quiz.id, user_id: studentId, position: i, question: withoutCitations(q.question, seenPassages), options: q.options.map((o: string) => withoutCitations(o, seenPassages)), correct_index: q.correct_index, explanation: typeof q.explanation === "string" ? citationsAsText(q.explanation, seenPassages) : null })));
+            const { error: qErr } = await supabase.from("session_quiz_questions").insert(questions.map((q: any, i: number) => ({ quiz_id: quiz.id, user_id: studentId, position: i, question: withoutCitations(q.question, seenPassages), options: q.options.map((o: string) => withoutCitations(o, seenPassages)), correct_index: q.correct_index, explanation: typeof q.explanation === "string" ? citationsAsText(q.explanation, seenPassages) : null })));
             if (qErr) {
               await supabase.from("session_quizzes").delete().eq("id", quiz.id);
               throw qErr;
             }
-            actionsTaken.push({ tool: name, summary: `Quiz created: ${title} (${valid.length} questions)`, quiz_id: quiz.id, session_id: activeSessionId });
-            return { quiz_id: quiz.id, title, question_count: valid.length, note: "Quiz saved. Do not reveal answers. Tell the student it is ready in the session's Quiz tab." };
+            actionsTaken.push({ tool: name, summary: `Quiz created: ${title} (${questions.length} question${questions.length === 1 ? "" : "s"})`, quiz_id: quiz.id, session_id: activeSessionId });
+            return { quiz_id: quiz.id, title, question_count: questions.length, note: `Quiz saved. Do not reveal answers. Tell the student it is ready in the session's Quiz tab.${wrong ? ` ${wrong} question${wrong === 1 ? " was" : "s were"} left out because the calculator showed that the marked answer was wrong; tell the student how many questions there are.` : ""}` };
           }
           case "create_resource": {
             if (activeSessionId === null) return NO_SESSION;

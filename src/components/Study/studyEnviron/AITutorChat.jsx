@@ -63,6 +63,7 @@ const STEPS = {
   search_my_materials: "Searching your materials",
   get_app_overview: "Checking your schedule and progress",
   get_quiz_review: "Looking at your quiz answers",
+  calculate: "Checking the maths",
   create_note: "Saving your note",
   create_flashcards: "Saving your flashcards",
   create_quiz: "Saving your quiz",

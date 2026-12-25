@@ -52,7 +52,9 @@ export default function LumoGuide() {
 
     let elapsed = 0;
     const findTarget = () => {
-      let targets = Array.from(document.querySelectorAll<HTMLElement>(`[data-guide="${step.anchor}"]`));
+      // A menu item that sits under a closed "More" menu points at "More" instead.
+      const find = (anchor: string) => Array.from(document.querySelectorAll<HTMLElement>(`[data-guide="${anchor}"]`));
+      const targets = [...find(step.anchor), ...(step.anchor.startsWith("sidebar-") ? find("nav-more") : [])];
       let target = targets.find((item) => {
         const rect = item.getBoundingClientRect();
         return rect.width > 0 && rect.height > 0;

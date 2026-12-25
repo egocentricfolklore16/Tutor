@@ -23,7 +23,7 @@ export const grandTour: GuideFlow = {
   title: "Take a quick tour",
   description: "A 60-second tour of Hyper Tutor",
   steps: [
-    { id: "tour-sidebar", anchor: "sidebar-home", route: "/Dashboard", type: "info", title: "Move around", text: "Use Home, Explore, Planner, Focus, Library, Community, Help, and Settings to move through Hyper Tutor.", pose: "pointing", fallbackText: "Open the sidebar to explore the app." },
+    { id: "tour-sidebar", anchor: "sidebar-home", route: "/Dashboard", type: "info", title: "Move around", text: "Use Dashboard, Courses, Planner, Library and Progress to move around. Review, Community, Help and Settings are under More.", pose: "pointing", fallbackText: "Open the sidebar to explore the app." },
     { id: "tour-search", anchor: "topbar-search", type: "info", title: "Find saved study content", text: "Search notes, flashcards, and resources instantly. Press Cmd+K or Ctrl+K anytime.", pose: "pointing" },
     { id: "tour-rewards", anchor: "topbar-xp", type: "info", title: "Track your rewards", text: "Your XP shows progress and level growth. Gems can be spent in the Gem Shop.", pose: "thinking" },
     { id: "tour-notifications", anchor: "topbar-notifications", type: "info", title: "Stay up to date", text: "Check study reminders and account updates here.", pose: "pointing" },

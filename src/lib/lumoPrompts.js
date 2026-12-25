@@ -1,3 +1,4 @@
+import { getPrimarySubject } from "./userSubjects.js";
 /**
  * Lumo Ready-Made Prompts Configuration
  *
@@ -203,10 +204,7 @@ export const FOLLOW_UP_PROMPTS = [
  */
 export function getLumoGreeting(profile) {
   const firstName = profile?.full_name ? String(profile.full_name).trim().split(' ')[0] : null;
-  const primarySubject =
-    (profile?.settings_subject && String(profile.settings_subject).trim()) ||
-    (Array.isArray(profile?.subjects) && profile.subjects[0] && String(profile.subjects[0]).trim()) ||
-    null;
+  const primarySubject = getPrimarySubject(profile);
 
   if (firstName && primarySubject) {
     return `Hi ${firstName}, I'm Lumo. Ready to work on ${primarySubject}?`;
@@ -229,10 +227,7 @@ export function formatPromptForProfile(promptText, profile) {
   if (!profile || typeof profile !== 'object') return promptText;
 
   const currentTopic = profile.current_topic ? String(profile.current_topic).trim() : null;
-  const primarySubject =
-    (profile.settings_subject && String(profile.settings_subject).trim()) ||
-    (Array.isArray(profile.subjects) && profile.subjects[0] && String(profile.subjects[0]).trim()) ||
-    null;
+  const primarySubject = getPrimarySubject(profile);
 
   let formatted = promptText;
 

@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { getSubjectChoices } from "../../lib/userSubjects.js";
 import supabase from "../../lib/supabase";
 import { toDate, toTime } from "../../lib/dates";
 import { useProfile } from "../../app/ProfileContext";
@@ -155,14 +156,7 @@ function StudyHome() {
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(HISTORY_PAGE_SIZE);
   const [clockNow, setClockNow] = useState(Date.now());
   const { createActivity, isSaving: isCreatingPlannerActivity } = useCreateActivity();
-  const plannerSubjects = useMemo(
-    () => Array.from(new Set([
-      ...(profile?.subjects?.length
-        ? profile.subjects
-        : ["Mathematics", "Chemistry", "Physics", "Biology", "English", "History", "Computer Science"]),
-    ])),
-    [profile?.subjects]
-  );
+  const plannerSubjects = useMemo(() => getSubjectChoices(profile), [profile]);
 
   const loadData = useCallback(async () => {
     setHistoryLoading(true);

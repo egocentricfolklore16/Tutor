@@ -1,25 +1,52 @@
 import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { CircleHelp, Layers3, LogOut, Settings as SettingsIcon } from "lucide-react";
+import { ChevronDown, CircleHelp, LogOut, MoreHorizontal } from "lucide-react";
 import supabase from "../../lib/supabase";
+import { isActiveItem, MAIN_NAV, MORE_NAV } from "../../lib/navigation.js";
 import { signOutUser } from "../../lib/signOut.js";
 import { useProfile } from "../../app/ProfileContext";
 import Avatar from "../common/Avatar";
 import FeedbackDialog from "../common/FeedbackDialog";
 
+const itemClass = (isOpen, active) =>
+  `flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-semibold no-underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/70 ${
+    isOpen ? "px-3" : "justify-center"
+  } ${
+    active
+      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
+      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
+  }`;
+
+function NavItem({ item, isOpen, pathname }) {
+  const active = isActiveItem(item, pathname);
+  const Icon = item.icon;
+  return (
+    <li>
+      <Link
+        to={item.path}
+        data-guide={item.guide}
+        aria-current={active ? "page" : undefined}
+        aria-label={isOpen ? undefined : item.name}
+        title={isOpen ? undefined : item.name}
+        className={itemClass(isOpen, active)}
+      >
+        <Icon size={18} aria-hidden="true" />
+        {isOpen && <span>{item.name}</span>}
+      </Link>
+    </li>
+  );
+}
+
 function Sidebar({ isOpen, toggleSidebar, user }) {
   const { profile } = useProfile();
   const location = useLocation();
 
-  const getActiveFromPath = (pathname) => {
-    const path = pathname.toLowerCase();
-    const match = ["Courses", "Review", "Planner", "Progress", "Library", "Community", "FAQ", "Settings"]
-      .find((name) => path.startsWith(`/${name.toLowerCase()}`));
-    if (match) return match;
-    return path === "/" || path.startsWith("/dashboard") ? "Dashboard" : null;
-  };
+  const moreIsActive = MORE_NAV.some((item) => isActiveItem(item, location.pathname));
+  const [moreOpen, setMoreOpen] = useState(moreIsActive);
+  useEffect(() => {
+    if (moreIsActive) setMoreOpen(true);
+  }, [moreIsActive]);
 
-  const activeItem = getActiveFromPath(location.pathname);
   const [username, setUsername] = useState(() => {
     if (user)
       return (
@@ -32,138 +59,6 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
   });
   const [isLoading, setIsLoading] = useState(!user);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-
-  const menuItems = [
-    {
-      name: "Dashboard",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 1024 1024"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M946.5 505L534.6 93.4a31.93 31.93 0 0 0-45.2 0L77.5 505c-12 12-18.8 28.3-18.8 45.3 0 35.3 28.7 64 64 64h43.4V908c0 17.7 14.3 32 32 32H448V716h112v224h265.9c17.7 0 32-14.3 32-32V614.3h43.4c17 0 33.3-6.7 45.3-18.8 24.9-25 24.9-65.5-.1-90.5z"></path>
-        </svg>
-      ),
-    },
-    {
-      name: "Courses",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 512 512"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M256.016 17.824C153.28 17.824 68 123.394 68 255.984c0 55.725 15.08 106.68 40.17 147.034 42.033 17.992 95.622 27.594 149.34 27.644 51.828.046 103.59-8.786 145.04-25.588C428.41 364.4 444 312.66 444 255.982c0-132.59-85.25-238.156-187.982-238.158h-.002zm1.746 18.7c80.525 0 145.63 65.072 145.63 145.6 0 80.526-65.105 145.63-145.63 145.63-80.53 0-145.6-65.104-145.6-145.63 0-80.53 65.07-145.6 145.6-145.6zm-27.69 40.02c-2.586 5.774-5.09 11.292-7.52 16.843-.543 1.243-1.193 1.538-2.622 1.636-5.436.377-10.875.927-16.25 1.8-1.77.29-2.69.21-3.723-1.294-3.335-4.866-6.823-9.626-10.352-14.565L167.268 97.3c3.778 5.304 7.298 10.362 10.962 15.315.976 1.318.846 2.18.102 3.567-1.747 3.258-3.268 6.647-4.7 10.058-.835 1.984-.724 4.898-2.126 5.967-1.56 1.19-4.355.774-6.615 1.035-4.747.548-9.5 1.08-14.443 1.64l2.727 27.526c6.937-.78 13.47-1.57 20.017-2.195 1.164-.11 2.92.056 3.503.8 3.262 4.16 6.248 8.535 9.602 13.22l-9.477 21.26 25.057 11.216c3.057-6.812 6.036-13.325 8.89-19.894.658-1.518 1.386-2.035 3.143-2.064 4.032-.066 8.11-.283 12.063-1.02 2.293-.426 3.46-.018 4.757 1.844 3.998 5.74 8.2 11.337 12.386 17.076l16.084-11.722 5.537 9.588-19.986 20.01-24.428-14.034-13.035 23.715c8.287 4.824 16.284 9.48 23.567 13.722-2.152 9.085-4.15 17.682-6.29 26.244-.156.616-1.35 1.37-2.072 1.383-6.587.105-13.18.063-19.77.063h-6.585v26.434c.67.318 1.345.628 2.02.935h26.087c.75 3.174 1.477 6.206 2.182 9.203C235.314 310.028 244.536 311 254 311c15.906 0 31.138-2.728 45.236-7.723-8.264-13.37-6.265-30.49 3.118-41.173 13.284-15.13 36.56-16.175 50.794-2.032 1.167 1.16 2.232 2.366 3.21 3.61C374.897 241.53 386 213.237 386 182.412c0-6.172-.454-12.24-1.314-18.18-.236-.12-.427-.22-.686-.35-.132-.068-.31-.047-.664-.09-4.587 7.96-9.21 15.986-13.56 23.54l-27.532-7.566v-27.21h-27.32v27.24c-9.023 2.44-17.696 4.787-26.645 7.206-4.342-7.55-8.898-15.472-13.47-23.426l-18.232 10.235c-1.31-1.825-2.425-3.512-3.685-5.087-.825-1.03-.648-1.725-.028-2.86 2.178-3.98 4.357-7.992 6.06-12.185.805-1.988 1.693-2.632 3.73-2.81 6.453-.557 12.885-1.36 19.616-2.102-.92-9.32-1.82-18.397-2.72-27.522-6.795.652-13.1 1.22-19.396 1.89-1.49.157-2.1-.388-2.888-1.66-2.787-4.495-5.686-8.944-8.89-13.144-1.16-1.518-1.426-2.46-.63-4.148 2.537-5.387 4.9-10.854 7.393-16.438-8.45-3.774-16.663-7.445-25.068-11.2zm-13.455 42.845c12.335.102 22.195 10.073 22.092 22.337-.105 12.433-10.133 22.24-22.595 22.093-12.426-.145-22.047-10.12-21.908-22.72.134-12.086 10.174-21.814 22.41-21.71zm-45.183 214.63c18.315 0 33.066 14.8 33.066 33.41 0 18.608-14.75 33.437-33.064 33.437-18.315 0-33.036-14.83-33.036-33.437 0-18.61 14.72-33.41 33.034-33.41zm165.334.732a33 33 0 0 1 33 33 33 33 0 0 1-33 33 33 33 0 0 1-33-33 33 33 0 0 1 33-33zm-208.372 96.002v.006c.003 0 .005 0 .008.002l-.008-.008zm.008.008c11.484 13.443 24.29 25.074 38.108 34.586l-7.076-26.303c-10.648-2.343-21.013-5.113-31.032-8.283zm253.89 1.52c-8.87 2.67-17.994 5.016-27.33 7.046l-6.42 23.903c12.14-8.723 23.46-19.12 33.75-30.943v-.004zM179.82 443V443l9.565 35.686c11.31 5.452 23.12 9.55 35.31 12.156l-5.048-43.006c-13.472-1.002-26.797-2.645-39.828-4.838zm154.793.252c-10.124 1.667-20.447 2.983-30.85 3.96l-4.802 40.702c9.11-2.72 17.96-6.292 26.522-10.63l9.133-34.028v-.002l-.002-.002zm-49.77 5.297l-.005.03h.006l-.002-.03zm-.005.03c-9.08.502-18.206.753-27.324.753-6.344-.005-12.686-.126-19.012-.377l5.297 44.72c4.04.377 8.112.503 12.216.503 8.003 0 15.89-.626 23.652-1.905l5.17-43.692z"></path>
-        </svg>
-      ),
-    },
-    {
-      name: "Review",
-      icon: <Layers3 size={18} />,
-    },
-    {
-      name: "Planner",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 512 512"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M139.61 35.5a12 12 0 0 0-17 0L58.93 98.81l-22.7-22.12a12 12 0 0 0-17 0L3.53 92.41a12 12 0 0 0 0 17l47.59 47.4a12.78 12.78 0 0 0 17.61 0l15.59-15.62L156.52 69a12.09 12.09 0 0 0 .09-17zm0 159.19a12 12 0 0 0-17 0l-63.68 63.72-22.7-22.1a12 12 0 0 0-17 0L3.53 252a12 12 0 0 0 0 17L51 316.5a12.77 12.77 0 0 0 17.6 0l15.7-15.69 72.2-72.22a12 12 0 0 0 .09-16.9zM64 368c-26.49 0-48.59 21.5-48.59 48S37.53 464 64 464a48 48 0 0 0 0-96zm432 16H208a16 16 0 0 0-16 16v32a16 16 0 0 0 16 16h288a16 16 0 0 0 16-16v-32a16 16 0 0 0-16-16zm0-320H208a16 16 0 0 0-16 16v32a16 16 0 0 0 16 16h288a16 16 0 0 0 16-16V80a16 16 0 0 0-16-16zm0 160H208a16 16 0 0 0-16 16v32a16 16 0 0 0 16 16h288a16 16 0 0 0 16-16v-32a16 16 0 0 0-16-16z"></path>
-        </svg>
-      ),
-    },
-    {
-      name: "Progress",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 24 24"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <g>
-            <path fill="none" d="M0 0h24v24H0z"></path>
-            <path
-              fillRule="nonzero"
-              d="M13 1l.001 3.062A8.004 8.004 0 0 1 19.938 11H23v2l-3.062.001a8.004 8.004 0 0 1-6.937 6.937L13 23h-2v-3.062a8.004 8.004 0 0 1-6.938-6.937L1 13v-2h3.062A8.004 8.004 0 0 1 11 4.062V1h2zm-1 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"
-            ></path>
-          </g>
-        </svg>
-      ),
-    },
-    {
-      name: "Library",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 576 512"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M542.22 32.05c-54.8 3.11-163.72 14.43-230.96 55.59-4.64 2.84-7.27 7.89-7.27 13.17v363.87c0 11.55 12.63 18.85 23.28 13.49 69.18-34.82 169.23-44.32 218.7-46.92 16.89-.89 30.02-14.43 30.02-30.66V62.75c.01-17.71-15.35-31.74-33.77-30.7zM264.73 87.64C197.5 46.48 88.58 35.17 33.78 32.05 15.36 31.01 0 45.04 0 62.75V400.6c0 16.24 13.13 29.78 30.02 30.66 49.49 2.6 149.59 12.11 218.77 46.95 10.62 5.35 23.21-1.94 23.21-13.46V100.63c0-5.29-2.62-10.14-7.27-12.99z"></path>
-        </svg>
-      ),
-    },
-    {
-      name: "Community",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 24 24"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <g>
-            <path fill="none" d="M0 0h24v24H0z"></path>
-            <path d="M2 22a8 8 0 1 1 16 0H2zm8-9c-3.315 0-6-2.685-6-6s2.685-6 6-6 6 2.685 6 6-2.685 6-6 6zm7.363 2.233A7.505 7.505 0 0 1 22.983 22H20c0-2.61-1-4.986-2.637-6.767zm-2.023-2.276A7.98 7.98 0 0 0 18 7a7.964 7.964 0 0 0-1.015-3.903A5 5 0 0 1 21 8a4.999 4.999 0 0 1-5.66 4.957z"></path>
-          </g>
-        </svg>
-      ),
-    },
-    {
-      name: "FAQ",
-      icon: (
-        <svg
-          stroke="currentColor"
-          fill="currentColor"
-          strokeWidth="0"
-          viewBox="0 0 384 512"
-          height="1em"
-          width="1em"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M202.021 0C122.202 0 70.503 32.703 29.914 91.026c-7.363 10.58-5.093 25.086 5.178 32.874l43.138 32.709c10.373 7.865 25.132 6.026 33.253-4.148 25.049-31.381 43.63-49.449 82.757-49.449 30.764 0 68.816 19.799 68.816 49.631 0 22.552-18.617 34.134-48.993 51.164-35.423 19.86-82.299 44.576-82.299 106.405V320c0 13.255 10.745 24 24 24h72.471c13.255 0 24-10.745 24-24v-5.773c0-42.86 125.268-44.645 125.268-160.627C377.504 66.256 286.902 0 202.021 0zM192 373.459c-38.196 0-69.271 31.075-69.271 69.271 0 38.195 31.075 69.27 69.271 69.27s69.271-31.075 69.271-69.271-31.075-69.27-69.271-69.27z"></path>
-        </svg>
-      ),
-    },
-    {
-      name: "Settings",
-      icon: <SettingsIcon size={18} />,
-    },
-  ];
 
   const toggleSidebar2 = () => {
     toggleSidebar();
@@ -263,36 +158,25 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
         </div>
 
         {/* Menu Items */}
-        <nav className="flex-1 px-2">
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-2">
           <ul className="space-y-1">
-            {menuItems.map((item) => {
-              const active = activeItem === item.name;
-              return (
-                <li key={item.name}>
-                  <Link
-                    to={"/" + item.name}
-                    data-guide={
-                      item.name === "Dashboard" ? "sidebar-home" :
-                      item.name === "FAQ" ? "sidebar-help" :
-                      `sidebar-${item.name.toLowerCase()}`
-                    }
-                    aria-current={active ? "page" : undefined}
-                    aria-label={isOpen ? undefined : item.name}
-                    title={isOpen ? undefined : item.name}
-                    className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-xl text-sm font-semibold no-underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 ${
-                      isOpen ? "px-3" : "justify-center"
-                    } ${
-                      active
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white"
-                    }`}
-                  >
-                    <span className="text-lg" aria-hidden="true">{item.icon}</span>
-                    {isOpen && <span>{item.name}</span>}
-                  </Link>
-                </li>
-              );
-            })}
+            {MAIN_NAV.map((item) => <NavItem key={item.name} item={item} isOpen={isOpen} pathname={location.pathname} />)}
+            <li>
+              <button
+                type="button"
+                data-guide="nav-more"
+                aria-expanded={moreOpen}
+                aria-label={isOpen ? undefined : "More"}
+                title={isOpen ? undefined : "More"}
+                onClick={() => setMoreOpen((open) => !open)}
+                className={`${itemClass(isOpen, false)} w-full`}
+              >
+                <MoreHorizontal size={18} aria-hidden="true" />
+                {isOpen && <span className="flex-1 text-left">More</span>}
+                {isOpen && <ChevronDown size={16} aria-hidden="true" className={`transition-transform motion-reduce:transition-none ${moreOpen ? "rotate-180" : ""}`} />}
+              </button>
+            </li>
+            {moreOpen && MORE_NAV.map((item) => <NavItem key={item.name} item={item} isOpen={isOpen} pathname={location.pathname} />)}
           </ul>
         </nav>
 

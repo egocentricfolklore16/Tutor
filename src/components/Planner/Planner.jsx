@@ -30,6 +30,7 @@ import {
   useDeleteActivity,
 } from "../../hooks/usePlanner";
 import { useCombinedSessions } from "../../hooks/useCombinedSessions";
+import { getSubjectChoices } from "../../lib/userSubjects.js";
 import { getLocalDateKey } from "../../lib/plannerUtils.js";
 
 const PlannerPage = () => {
@@ -110,18 +111,7 @@ const PlannerPage = () => {
 
   const isSavingSession = isCreating || isUpdating;
 
-  const defaultSubjects = [
-    "Mathematics",
-    "Chemistry",
-    "Physics",
-    "Biology",
-    "English",
-    "History",
-    "Computer Science",
-  ];
-  const allSubjects = Array.from(
-    new Set([...(profile?.subjects?.length ? profile.subjects : defaultSubjects), ...customSubjects])
-  );
+  const allSubjects = Array.from(new Set([...getSubjectChoices(profile), ...customSubjects]));
 
   const showToast = (msg) => {
     setToastMessage(msg);

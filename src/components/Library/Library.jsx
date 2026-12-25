@@ -1,5 +1,7 @@
 import { resourceStatus } from "../../lib/resourceStatus.js";
 import PageHeader from "../common/PageHeader";
+import LumoAvatar from "../common/LumoAvatar";
+import { useAITutor } from "../../app/AITutorContext";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -60,6 +62,22 @@ const getResourceDomain = (url) => {
     return "";
   }
 };
+
+/** Opens Lumo with one file or note, including those left over from a finished session. */
+function AskLumoButton({ kind, title, onAsk }) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onAsk(`Help me study my ${kind} "${String(title).slice(0, 150)}". Start with a short summary.`);
+      }}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-emerald-300 dark:hover:bg-emerald-950/50 motion-reduce:transition-none"
+    >
+      <span aria-hidden="true"><LumoAvatar size="xs" /></span> Ask Lumo<span className="sr-only"> about {title}</span>
+    </button>
+  );
+}
 
 function LibraryItem({
   variant,
@@ -139,6 +157,7 @@ function LibraryItem({
 
 function Library({ session }) {
   const navigate = useNavigate();
+  const { askInPanel } = useAITutor();
   const [activeTab, setActiveTab] = useState("all");
   const [libraryView, setLibraryView] = useState(() => {
     try {
@@ -1009,16 +1028,19 @@ function Library({ session }) {
                       preview={note.content?.replace(/^\s*#{1,6}\s+/gm, "").replace(/\*\*|__|`/g, "")}
                       onPreview={() => navigate(`/courses/${note.session_id || "library"}/notes/${note.id}`, { state: { returnTo: "/Library" } })}
                       actions={(
-                        <button
-                          type="button"
-                          onClick={(event) => { event.stopPropagation(); handleDeleteNote(note.id); }}
-                          disabled={deletingId === note.id}
-                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 motion-reduce:transition-none"
-                          title="Delete note"
-                          aria-label="Delete note"
-                        >
-                          {deletingId === note.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                        </button>
+                        <>
+                          <AskLumoButton kind="note" title={note.title} onAsk={askInPanel} />
+                          <button
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); handleDeleteNote(note.id); }}
+                            disabled={deletingId === note.id}
+                            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 transition hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 motion-reduce:transition-none"
+                            title="Delete note"
+                            aria-label="Delete note"
+                          >
+                            {deletingId === note.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                          </button>
+                        </>
                       )}
                     />
                   ))}
@@ -1144,6 +1166,7 @@ function Library({ session }) {
                       onPreview={() => setPreviewResource(res)}
                       actions={(
                         <>
+                          {res.kind === "file" && res.extraction_status !== "unsupported" && <AskLumoButton kind="file" title={res.title} onAsk={askInPanel} />}
                           <button
                             type="button"
                             onClick={(event) => {

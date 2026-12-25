@@ -96,8 +96,8 @@ function spread(passages: Passage[], budget: number): Passage[] {
   return picked;
 }
 
-/** The passages that best match the question, in reading order. Without a match, a spread of everything. */
-export function choosePassages(passages: Passage[], question: string, budget: number): Passage[] {
+/** The passages that best match the question, in reading order. Without a match, a spread of everything or nothing. */
+export function choosePassages(passages: Passage[], question: string, budget: number, spreadIfNone = true): Passage[] {
   const terms = [...new Set(words(question))];
   const docs = passages.map((p) => words(`${p.title} ${p.text}`));
   const average = docs.reduce((sum, doc) => sum + doc.length, 0) / (docs.length || 1);
@@ -112,6 +112,7 @@ export function choosePassages(passages: Passage[], question: string, budget: nu
   }
   const best = Math.max(0, ...scores);
   if (!best) {
+    if (!spreadIfNone) return [];
     const chosen = new Set(spread(passages, budget));
     return passages.filter((p) => chosen.has(p));
   }
@@ -122,6 +123,20 @@ export function choosePassages(passages: Passage[], question: string, budget: nu
     chosen.add(passage);
   }
   return passages.filter((p) => chosen.has(p));
+}
+
+/** Items whose title shares the most words with the question first, then the newest. `items` arrive newest first. */
+export function rankByTitle<T extends { title?: string | null }>(items: T[], question: string): T[] {
+  const terms = new Set(words(question));
+  const score = (item: T) => new Set(words(item.title ?? "").filter((word) => terms.has(word))).size;
+  return items.map((item) => ({ item, score: score(item) })).sort((a, b) => b.score - a.score).map((row) => row.item);
+}
+
+/** Items with this name. An exact name wins, so that "Cells" doesn't also open "Cells test". */
+export function byName<T extends { title?: string | null }>(items: T[], name: string): T[] {
+  const plain = (text: unknown) => String(text ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  const exact = items.filter((item) => plain(item.title) === plain(name));
+  return exact.length ? exact : items.filter((item) => plain(item.title).includes(plain(name)));
 }
 
 /** Gives each passage the model sees a label such as S3. The same passage keeps its label if it is read twice. */

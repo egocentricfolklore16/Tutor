@@ -12,6 +12,7 @@ import { clearPasswordRecovery, isPasswordRecoveryPending, markPasswordRecovery 
 const Community = lazy(() => import("./components/Community/community.jsx"));
 const Layout = lazy(() => import("./app/Layout.jsx"));
 const NotFound = lazy(() => import("./components/common/NotFound.jsx"));
+const TryLesson = lazy(() => import("./components/Welcome/TryLesson.jsx"));
 const SignupPage = lazy(() => import("./components/Auth/SignupForm.jsx"));
 const Overview = lazy(() => import("./components/Dashboard/Overview.jsx"));
 const Study = lazy(() => import("./components/Study/StudyHome.jsx"));
@@ -300,14 +301,7 @@ function App() {
               <Route path="/auth/confirm" element={<AuthConfirm />} />
               <Route path="/auth/confirmed" element={<AuthConfirmed />} />
               <Route path="/onboarding" element={<Onboarding />} />
-              <Route
-                path="/"
-                element={
-                  <AuthLayout>
-                    <SignupPage />
-                  </AuthLayout>
-                }
-              />
+              <Route path="/" element={<TryLesson />} />
               <Route
                 path="/signup"
                 element={

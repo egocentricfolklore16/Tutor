@@ -6,13 +6,13 @@ import { useGuide } from "../../features/guide/useGuide";
 
 const faqs = [
   ["Getting started", "What is Hyper Tutor?", "Hyper Tutor is a learning companion that combines planning, AI tutoring, active recall, progress tracking, and study resources in one workspace."],
-  ["Getting started", "How do I complete onboarding?", "Answer each onboarding step, then select Start learning. Your answers are saved to your private learning profile and used to personalize the app."],
+  ["Getting started", "How do I complete onboarding?", "Answer three short questions: what you want to learn, your goal and your level. You can change your answers in Settings."],
   ["Getting started", "Can I change my onboarding answers?", "Yes. Open Settings to update your profile preferences. Your planner and recommendations will use the updated information."],
   ["Getting started", "What happens after I confirm my email?", "You are sent to the onboarding flow. Once it is complete, Hyper Tutor takes you to your dashboard."],
-  ["Getting started", "Can I use Hyper Tutor as a working professional?", "Yes. Choose Lifelong learner or Working professional during onboarding so your goals and flexible routine can guide recommendations."],
+  ["Getting started", "Can I use Hyper Tutor as a working professional?", "Yes. In Settings, set your student level to Working professional so explanations suit you."],
   ["Account", "How do I change my profile picture?", "Open Settings, choose an image, and select Save picture. Your new picture then appears everywhere your profile is shown."],
   ["Account", "What image types are supported?", "Most browser-supported image formats are accepted. Images must be smaller than 5 MB."],
-  ["Account", "Who can see my full name?", "Only you and the friends you have accepted. Other learners see your username, or a label like learner_4f2a if you haven't chosen one. You can choose one in Community."],
+  ["Account", "Who can see my full name?", "Only you and the friends you have accepted. Other learners see your username, or a label like learner_4f2a if you haven't chosen one. You can set your username in Settings."],
   ["Account", "Who can see my profile picture?", "Signed-in Hyper Tutor learners can see it next to your name in places like Community, chats and leaderboards. It is not visible to people who are signed out."],
   ["Account", "How do I sign out?", "Select Log out beneath New Course in the sidebar."],
   ["Account", "What if I forget my password?", "Select Forgot password on the login page, enter your email, and follow the reset link."],
@@ -20,7 +20,7 @@ const faqs = [
   ["Study planning", "How does Hyper Tutor choose my planner subjects?", "The planner uses the subjects selected during onboarding. You can still choose from the available subject list when creating a session."],
   ["Study planning", "Does my preferred study time affect sessions?", "Yes. Your preferred time supplies a useful starting time for new planner sessions."],
   ["Study planning", "How should I choose weekly study hours?", "Choose the time you can consistently protect. A realistic routine is more useful than an ambitious plan you cannot maintain."],
-  ["Study planning", "Can I study on multiple days?", "Yes. Select every day that works for you during onboarding, then use recurring sessions or time blocks in Planner."],
+  ["Study planning", "Can I study on multiple days?", "Yes. Select every day that works for you in Settings, then use recurring sessions or time blocks in Planner."],
   ["Courses", "How do I create a course?", "Select New Course in the sidebar or open Courses and choose the create-course action."],
   ["Courses", "What can I track in a course?", "You can track the subject, topic, status, date, start time, duration, notes, flashcards, resources, and course activity."],
   ["Courses", "What is the Pomodoro timer?", "It breaks focused work into timed intervals with short breaks, helping you sustain attention without losing track of time."],
@@ -34,8 +34,8 @@ const faqs = [
   ["Progress", "How is plan completion calculated?", "Hyper Tutor compares recorded study time with the total duration of your planned sessions."],
   ["Progress", "Why is my dashboard empty?", "Create a course or resource first. New accounts start with an empty activity history so your progress reflects your own work."],
   ["Privacy and access", "Who can access my study data?", "Your account is scoped to your own profile, sessions, notes, flashcards, and resources through Supabase access policies."],
-  ["Privacy and access", "What accessibility preferences can I select?", "You can select screen reader support, text-to-speech, high contrast, larger text, or None during onboarding."],
-  ["Privacy and access", "Can I use Hyper Tutor with a screen reader?", "The app includes accessibility preferences and semantic controls. Select Screen reader in onboarding and report any issue through support."],
+  ["Privacy and access", "What accessibility preferences can I select?", "You can select screen reader support, text-to-speech, high contrast, larger text, or None in Settings."],
+  ["Privacy and access", "Can I use Hyper Tutor with a screen reader?", "The app includes accessibility preferences and semantic controls. Select Screen reader in Settings and report any issue through support."],
 ];
 
 function FAQ() {

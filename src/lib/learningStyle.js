@@ -1,6 +1,6 @@
 /**
  * Resolves learning style strategy guidance based on onboarding learning style preference.
- * Settings saves one of "Visual", "Practice first", "Step-by-step" or "Conversation". Onboarding saves
+ * Settings saves one of "Visual", "Practice first", "Step-by-step" or "Conversation". Onboarding used to save
  * one or more of "Explanations", "Practice questions", "Examples", "Quizzes", "Step-by-step",
  * joined with commas; the first one decides.
  *

@@ -3,12 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import supabase from "../../lib/supabase.js";
 import {
-  validateDisplayName,
   QUESTION_STEPS,
   INITIAL_FORM,
-  mapDailyTimeToWeeklyHours,
+  firstUnansweredStep,
   validateStepAnswer,
 } from "../../lib/onboarding.js";
+import { takeSampleSubject } from "../../lib/sampleLessons.js";
 
 export default function Onboarding({ session: _session }) {
   const navigate = useNavigate();
@@ -18,10 +18,10 @@ export default function Onboarding({ session: _session }) {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [inlineNotice, setInlineNotice] = useState("");
+  const [firstName, setFirstName] = useState("there");
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [, startTransition] = useTransition();
 
-  const textInputRef = useRef(null);
   const otherInputRef = useRef(null);
 
   // Check prefers-reduced-motion
@@ -66,7 +66,7 @@ export default function Onboarding({ session: _session }) {
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select(
-            "username, full_name, primary_goal, education_level, subjects, learning_style, weekly_hours, onboarding_step, onboarding_completed"
+            "full_name, primary_goal, education_level, subjects, onboarding_completed"
           )
           .eq("user_id", user.id)
           .maybeSingle();
@@ -89,23 +89,13 @@ export default function Onboarding({ session: _session }) {
         }
 
         const updatedForm = { ...INITIAL_FORM };
-        updatedForm.display_name =
-          profile?.full_name || derivedFirstName;
+        setFirstName((profile.full_name || derivedFirstName).trim().split(" ")[0] || "there");
 
         if (profile?.primary_goal) updatedForm.primary_goal = profile.primary_goal;
         if (profile?.education_level) updatedForm.education_level = profile.education_level;
         if (Array.isArray(profile?.subjects) && profile.subjects.length > 0) {
           updatedForm.subjects = profile.subjects;
         }
-        if (Array.isArray(profile.learning_style) && profile.learning_style.length > 0) {
-          updatedForm.learning_style = profile.learning_style;
-        } else if (typeof profile.learning_style === "string" && profile.learning_style.trim()) {
-          updatedForm.learning_style = profile.learning_style
-            .split(",")
-            .map((style) => style.trim())
-            .filter(Boolean);
-        }
-
         if (Array.isArray(profile.subjects)) {
           const knownOptions = [
             "Math",
@@ -123,29 +113,12 @@ export default function Onboarding({ session: _session }) {
             profile.subjects.find((subject) => !knownOptions.includes(subject)) || "";
         }
 
-        if (profile.weekly_hours != null) {
-          const weeklyHours = Number(profile.weekly_hours);
-          updatedForm.daily_time =
-            weeklyHours <= 2
-              ? "15 minutes / day"
-              : weeklyHours <= 4
-                ? "30 minutes / day"
-                : weeklyHours <= 7
-                  ? "1 hour / day"
-                  : "2+ hours / day";
-        }
-
+        // A new student who tried a sample lesson starts with that subject already picked.
+        const sampleSubject = takeSampleSubject();
+        const startAt = firstUnansweredStep(updatedForm);
+        if (sampleSubject && startAt === 0) updatedForm.subjects = [sampleSubject];
         setForm(updatedForm);
-
-        const savedStepIndex =
-          typeof profile?.onboarding_step === "number"
-            ? profile.onboarding_step
-            : 0;
-        const clampedStep = Math.min(
-          Math.max(0, savedStepIndex),
-          QUESTION_STEPS.length - 2 // Don't land directly on completion
-        );
-        setCurrentStepIndex(clampedStep);
+        setCurrentStepIndex(startAt);
       } catch (err) {
         console.error("onboarding state load failed:", err);
         if (mounted) {
@@ -165,24 +138,11 @@ export default function Onboarding({ session: _session }) {
     };
   }, [navigate]);
 
-  // Focus input automatically on step change
-  useEffect(() => {
-    if (loading) return;
-    setInlineNotice("");
-    const timer = setTimeout(() => {
-      if (textInputRef.current) {
-        textInputRef.current.focus();
-      }
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [currentStepIndex, loading]);
+  useEffect(() => setInlineNotice(""), [currentStepIndex]);
 
   const currentStep = QUESTION_STEPS[currentStepIndex];
   const isLastQuestion = currentStepIndex === QUESTION_STEPS.length - 2;
   const isCompletionScreen = currentStep.type === "completion";
-
-  const firstName =
-    form.display_name.trim().split(" ")[0] || "there";
 
   const updateField = (key, value) => {
     setInlineNotice("");
@@ -252,14 +212,6 @@ export default function Onboarding({ session: _session }) {
   const handleNextStep = useCallback(async () => {
     if (saving) return;
 
-    if (currentStep.id === "name") {
-      const err = validateDisplayName(form.display_name);
-      if (err) {
-        setInlineNotice(err);
-        return;
-      }
-    }
-
     if (!canContinue) {
       setInlineNotice("Please answer to continue.");
       return;
@@ -272,13 +224,6 @@ export default function Onboarding({ session: _session }) {
       let profileUpdates = {};
 
       switch (currentStep.id) {
-        case "name": {
-          const nameTrimmed = form.display_name.trim();
-          profileUpdates = {
-            full_name: nameTrimmed,
-          };
-          break;
-        }
         case "subjects": {
           const allSubjects = [...form.subjects];
           if (form.otherSubject && form.otherSubject.trim()) {
@@ -296,16 +241,6 @@ export default function Onboarding({ session: _session }) {
         case "education_level":
           profileUpdates = { education_level: form.education_level };
           break;
-        case "learning_style":
-          profileUpdates = { learning_style: form.learning_style.join(", ") };
-          break;
-        case "daily_time": {
-          const weeklyHrs = Number(
-            Math.round(mapDailyTimeToWeeklyHours(form.daily_time))
-          );
-          profileUpdates = { weekly_hours: weeklyHrs };
-          break;
-        }
         default:
           break;
       }
@@ -370,16 +305,6 @@ export default function Onboarding({ session: _session }) {
     }
   };
 
-  const handleSkip = () => {
-    if (saving) return;
-    if (isLastQuestion) {
-      handleNextStep();
-      return;
-    }
-    setInlineNotice("");
-    setCurrentStepIndex((prev) => prev + 1);
-  };
-
   // Keyboard navigation handler
   useEffect(() => {
     if (loading || isCompletionScreen) return;
@@ -400,7 +325,7 @@ export default function Onboarding({ session: _session }) {
       }
 
       // Number key selection for option steps when not typing in text field
-      if (!isTargetInput && ["single", "multiple", "multi-subject"].includes(currentStep.type)) {
+      if (!isTargetInput && ["single", "multi-subject"].includes(currentStep.type)) {
         const num = parseInt(e.key, 10);
         if (!isNaN(num) && num >= 1 && num <= (currentStep.options?.length || 0)) {
           e.preventDefault();
@@ -408,7 +333,7 @@ export default function Onboarding({ session: _session }) {
           if (currentStep.type === "single") {
             toggleSingleSelect(currentStep.id, option);
           } else {
-            toggleMultiSelect(currentStep.id, option);
+            toggleMultiSelect("subjects", option);
           }
         }
       }
@@ -468,6 +393,7 @@ export default function Onboarding({ session: _session }) {
           className="h-full bg-emerald-400 transition-all duration-300 ease-out"
           style={{ width: `${progressPercent}%` }}
           role="progressbar"
+          aria-label="Setup progress"
           aria-valuenow={progressPercent}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -493,15 +419,6 @@ export default function Onboarding({ session: _session }) {
 
         {/* Tiny Owl Logomark in Top Right Corner */}
         <div className="flex items-center gap-3">
-          {!currentStep.required && !isCompletionScreen && (
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="text-xs font-medium text-neutral-400 hover:text-neutral-200 transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-400/50 rounded-md px-1.5 py-0.5"
-            >
-              Skip
-            </button>
-          )}
           <div className="w-6 h-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center overflow-hidden">
             <img
               src="/logo3.png"
@@ -522,13 +439,6 @@ export default function Onboarding({ session: _session }) {
               : "motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2"
           }`}
         >
-          {/* Personalized Greeting Badge on Steps after Name */}
-          {currentStepIndex > 0 && !isCompletionScreen && (
-            <p className="text-xs font-medium text-emerald-400/90 mb-3 tracking-wide">
-              Nice to meet you, {firstName}.
-            </p>
-          )}
-
           {/* Question Title */}
           <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-neutral-100 tracking-tight leading-tight sm:leading-tight mb-3">
             {currentStep.question}
@@ -540,23 +450,6 @@ export default function Onboarding({ session: _session }) {
           </p>
 
           {/* Input Types */}
-          {currentStep.type === "text" && (
-            <div className="space-y-4">
-              <div className="relative">
-                <input
-                  ref={textInputRef}
-                  type="text"
-                  value={form.display_name}
-                  onChange={(e) => updateField("display_name", e.target.value)}
-                  placeholder="Your preferred name"
-                  maxLength={24}
-                  className="w-full bg-transparent py-3 text-xl sm:text-2xl font-semibold text-neutral-100 placeholder-neutral-600 border-b-2 border-neutral-800 focus:border-emerald-400 focus:outline-none transition-colors"
-                  aria-label={currentStep.question}
-                />
-              </div>
-            </div>
-          )}
-
           {currentStep.type === "single" && (
             <div className="space-y-3" role="radiogroup" aria-label={currentStep.question}>
               {currentStep.options.map((option, idx) => {
@@ -584,45 +477,6 @@ export default function Onboarding({ session: _session }) {
                     </div>
                     <div
                       className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
-                        selected
-                          ? "border-emerald-400 bg-emerald-400 text-neutral-950 scale-100 opacity-100"
-                          : "border-neutral-700 bg-transparent opacity-0 scale-75"
-                      }`}
-                    >
-                      {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {currentStep.type === "multiple" && (
-            <div className="space-y-3" role="group" aria-label={currentStep.question}>
-              {currentStep.options.map((option, idx) => {
-                const selected = (form[currentStep.id] || []).includes(option);
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => toggleMultiSelect(currentStep.id, option)}
-                    className={`w-full text-left px-5 py-4 rounded-2xl border transition-all duration-200 flex items-center justify-between group ${
-                      selected
-                        ? "border-emerald-500/60 bg-emerald-500/10 text-neutral-100 scale-[1.01]"
-                        : "border-neutral-800/80 bg-neutral-900/40 text-neutral-300 hover:border-neutral-700 hover:bg-neutral-900/80"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-neutral-500 group-hover:text-neutral-400 transition-colors">
-                        {idx + 1}
-                      </span>
-                      <span className="text-base sm:text-lg font-medium">
-                        {option}
-                      </span>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
                         selected
                           ? "border-emerald-400 bg-emerald-400 text-neutral-950 scale-100 opacity-100"
                           : "border-neutral-700 bg-transparent opacity-0 scale-75"
@@ -707,7 +561,7 @@ export default function Onboarding({ session: _session }) {
             <span>{saving ? "Saving..." : "Continue"}</span>
             <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all" />
           </button>
-          <span className="text-[11px] text-neutral-500 mt-2">
+          <span className="mt-2 hidden text-xs text-neutral-400 sm:block">
             Press Enter ↵
           </span>
         </footer>

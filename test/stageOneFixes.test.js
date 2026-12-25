@@ -82,7 +82,8 @@ test("names in any alphabet are accepted, and symbols still are not", () => {
 
 test("every onboarding answer means something in the rest of the app", () => {
   const options = (id) => QUESTION_STEPS.find((step) => step.id === id).options;
-  for (const style of options("learning_style")) assert.notEqual(getLearningStyleSuggestion(style).label, "Adaptable Learner", style);
+  // Onboarding no longer asks this, but earlier students have these answers saved.
+  for (const style of ["Explanations", "Practice questions", "Examples", "Quizzes", "Step-by-step"]) assert.notEqual(getLearningStyleSuggestion(style).label, "Adaptable Learner", style);
   assert.equal(getLearningStyleSuggestion("Quizzes, Examples").label, "Practice-First Learner");
   for (const goal of options("primary_goal").filter((goal) => goal !== "Just curious")) assert.ok(PRIMARY_GOAL_NOTES[goal], goal);
   assert.equal(canonicalGoal("Pass an exam"), "Prepare for an exam");

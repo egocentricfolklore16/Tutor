@@ -6,6 +6,7 @@ import LoadingCompanion from "../common/LoadingCompanion";
 import PageContainer from "../common/PageContainer";
 import AchievementsCard from "../Dashboard/AchievementsCard";
 import Leaderboard from "../Dashboard/Leaderboard";
+import SkillMap from "./SkillMap";
 import StudyTrendChart from "./StudyTrendChart";
 import { useNavigate } from "react-router-dom";
 import { useGamification, LevelRoadmap, LEVEL_MILESTONES } from "../../features/gamification";
@@ -133,6 +134,8 @@ function Progress() {
           <h1 className="text-3xl font-bold text-slate-900 md:text-4xl dark:text-white">Progress</h1>
           <p className="mt-2 text-slate-500">See how consistently you study and how your plan is moving forward.</p>
         </header>
+
+        <SkillMap />
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map(([Icon, value, label, color]) => <div key={label} className="rounded-xl bg-white p-5 shadow-surface dark:bg-[#14171c]"><Icon className={`mb-4 h-5 w-5 ${color}`} /><p className="text-2xl font-bold text-slate-900 dark:text-white">{value}</p><p className="mt-1 text-sm text-slate-500">{label}</p></div>)}

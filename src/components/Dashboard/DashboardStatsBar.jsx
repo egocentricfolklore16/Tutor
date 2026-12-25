@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import supabase from "../../lib/supabase";
 
-function DashboardStatsBar() {
-  const [stats, setStats] = useState({ sessions: 0, hours: 0, gaps: 0 });
+function DashboardStatsBar({ toPractise = 0 }) {
+  const [stats, setStats] = useState({ sessions: 0, hours: 0 });
   const [loading, setLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -16,20 +16,15 @@ function DashboardStatsBar() {
         const { data: { user }, error: authError } = await supabase.auth.getUser();
         if (authError) throw authError;
         if (!user) {
-          if (active) setStats({ sessions: 0, hours: 0, gaps: 0 });
+          if (active) setStats({ sessions: 0, hours: 0 });
           return;
         }
-        const [sessionsResult, profileResult] = await Promise.all([
-          supabase.from("Study").select("Duration").eq("user_id", user.id).neq("session_status", "completed"),
-          supabase.from("profiles").select("knowledge_gaps").eq("user_id", user.id).maybeSingle(),
-        ]);
-        if (sessionsResult.error || profileResult.error) throw sessionsResult.error || profileResult.error;
+        const { data: sessions, error: sessionsError } = await supabase.from("Study").select("Duration").eq("user_id", user.id).neq("session_status", "completed");
+        if (sessionsError) throw sessionsError;
         if (active) {
-          const sessions = sessionsResult.data;
           setStats({
             sessions: sessions?.length || 0,
             hours: (sessions || []).reduce((total, session) => total + (Number.parseFloat(session.Duration) || 0), 0),
-            gaps: Array.isArray(profileResult.data?.knowledge_gaps) ? profileResult.data.knowledge_gaps.length : 0,
           });
         }
       } catch {
@@ -47,7 +42,7 @@ function DashboardStatsBar() {
   const items = [
     { value: stats.sessions, label: "sessions" },
     { value: `${stats.hours.toFixed(1)}h`, label: "planned" },
-    { value: stats.gaps, label: "gaps" },
+    { value: toPractise, label: "to practise" },
   ];
 
   return (
@@ -93,7 +88,7 @@ function DashboardStatsBar() {
               </div>
             ))}
           </div>
-          {stats.sessions === 0 && stats.hours === 0 && stats.gaps === 0 && (
+          {stats.sessions === 0 && stats.hours === 0 && toPractise === 0 && (
             <p className="mt-3 text-center text-sm leading-6 text-slate-600 dark:text-slate-300">
               Your study statistics will appear here as you learn.
             </p>

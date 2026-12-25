@@ -15,6 +15,8 @@ import { MessageSquare, Sun } from "lucide-react";
 import { useProfile } from "../../app/ProfileContext";
 import { useGamification, QuestList } from "../../features/gamification";
 import PageContainer from "../common/PageContainer";
+import { useSkillMap } from "../../hooks/useSkillMap";
+import { countToPractise } from "../../lib/skillMap.js";
 import supabase from "../../lib/supabase";
 import FeedbackDialog from "../common/FeedbackDialog";
 
@@ -68,7 +70,8 @@ function Overview() {
   const [user, setUser] = useState(null);
   const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const knowledgeGaps = Array.isArray(profile?.knowledge_gaps) ? profile.knowledge_gaps : [];
+  const { skills } = useSkillMap();
+  const toPractise = countToPractise(skills || []);
   const hour = new Date().getHours();
   const timeOfDay = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
 
@@ -91,12 +94,12 @@ function Overview() {
 
       setGreeting({
         heading: `${timeOfDay}, ${user}`,
-        paragraph: knowledgeGaps.length
-          ? `You have ${knowledgeGaps.length} concept${knowledgeGaps.length === 1 ? "" : "s"} to revisit before your next session.`
+        paragraph: toPractise
+          ? `You have ${toPractise} topic${toPractise === 1 ? "" : "s"} to practise.`
           : "One small step today is enough.",
       });
     }
-  }, [isProfileLoading, userName, knowledgeGaps.length]);
+  }, [isProfileLoading, userName, toPractise]);
 
   useEffect(() => {
     if (!isProfileLoading && profile) {
@@ -129,7 +132,7 @@ function Overview() {
       <DueCardsCard />
       <QuestList />
       <div className="empty:hidden"><KeepsSlipping /></div>
-      <DashboardStatsBar />
+      <DashboardStatsBar toPractise={toPractise} />
       <QuickShortcuts />
       <PerformanceDashboard />
 

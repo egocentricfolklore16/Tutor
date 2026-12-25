@@ -69,3 +69,17 @@ export function getUserSubjectsFormatted(profile) {
 
   return cleanList.join(", ");
 }
+
+const DEFAULT_SUBJECT_CHOICES = ["Mathematics", "Chemistry", "Physics", "Biology", "English", "History", "Computer Science"];
+
+/** The subject to start with: the one chosen in Settings, or else the first from onboarding. "" when there is none. */
+export function getPrimarySubject(profile) {
+  const chosen = typeof profile?.settings_subject === "string" ? profile.settings_subject.trim() : "";
+  return chosen || getUserSubjectsList(profile)[0] || "";
+}
+
+/** The subjects to offer in a form: the student's own, or a general list for someone who has none yet. */
+export function getSubjectChoices(profile) {
+  const own = getUserSubjectsList(profile);
+  return Array.from(new Set(own.length ? own : DEFAULT_SUBJECT_CHOICES));
+}

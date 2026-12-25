@@ -1,4 +1,5 @@
 import { toDate, toTime } from './dates.js';
+import { getPrimarySubject } from './userSubjects.js';
 
 const LOCAL_STORAGE_KEY = 'hyper_tutor_planner_defaults';
 
@@ -269,10 +270,7 @@ export function getPlannerDefaults(preferredTime = null) {
  * Derives default study session form values (subject, time, date) from student profile
  */
 export function getStudySessionDefaults(profile = null) {
-  const defaultSubject =
-    profile?.settings_subject ||
-    (Array.isArray(profile?.subjects) && profile.subjects.find((s) => typeof s === 'string' && s.trim().length > 0)) ||
-    '';
+  const defaultSubject = getPrimarySubject(profile);
 
   const defaultTime = getPlannerDefaults(profile?.preferred_time)?.startTime || '';
 

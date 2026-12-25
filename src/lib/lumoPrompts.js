@@ -176,9 +176,25 @@ export const FEATURED_PROMPTS = [
   LUMO_PROMPTS.find((p) => p.id === 'exp-1'),
   LUMO_PROMPTS.find((p) => p.id === 'prac-1'),
   LUMO_PROMPTS.find((p) => p.id === 'plan-1'),
-  LUMO_PROMPTS.find((p) => p.id === 'sum-1'),
+  LUMO_PROMPTS.find((p) => p.id === 'sum-3'),
   LUMO_PROMPTS.find((p) => p.id === 'exam-1'),
 ].filter(Boolean);
+
+/** Starters inside a course, where Lumo can read and save materials. */
+export const SESSION_PROMPTS = [
+  { id: 'session-quiz', label: 'Quiz me', text: 'Make a 5-question quiz from my materials in this course.' },
+  { id: 'session-flashcards', label: 'Make flashcards', text: 'Turn my materials in this course into 10 flashcards.' },
+  { id: 'session-summary', label: 'Summarize my materials', text: 'Summarize the key points from my notes and files in this course.' },
+  { id: 'session-start', label: 'Help me get started', text: 'What should I learn first in this topic?' },
+];
+
+/** One-tap replies shown under the latest answer. */
+export const FOLLOW_UP_PROMPTS = [
+  { id: 'follow-simpler', label: 'Explain it more simply', text: 'Can you explain that more simply?' },
+  { id: 'follow-example', label: 'Give me an example', text: 'Can you give me an example?' },
+  { id: 'follow-check', label: 'Check my understanding', text: 'Ask me one question to check I understood that.' },
+  { id: 'follow-next', label: "What's next?", text: 'What should I learn next?' },
+];
 
 /**
  * Generates a personalized empty-state greeting for Lumo using student profile data.

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
@@ -7,6 +8,10 @@ import {
   normalizeMathDelimiters,
   sanitizePartialMarkdown,
 } from "../../../lib/sanitizePartialMarkdown.js";
+
+const FRAME_MS = 18;
+// Long answers type faster, so no reply takes longer than this to appear.
+const MAX_TYPING_MS = 2500;
 
 const TypewriterText = ({
   text = "",
@@ -65,6 +70,7 @@ const TypewriterText = ({
     }
 
     let currentLen = 0;
+    const charsPerFrame = Math.max(3, Math.ceil(fullText.length / (MAX_TYPING_MS / FRAME_MS)));
     setDisplayedLength(0);
     setIsTyping(true);
 
@@ -72,10 +78,9 @@ const TypewriterText = ({
       if (!lastTimeRef.current) lastTimeRef.current = timestamp;
       const elapsed = timestamp - lastTimeRef.current;
 
-      // Every ~18ms advance by 3 characters
-      if (elapsed >= 18) {
+      if (elapsed >= FRAME_MS) {
         lastTimeRef.current = timestamp;
-        currentLen = Math.min(currentLen + 3, fullText.length);
+        currentLen = Math.min(currentLen + charsPerFrame, fullText.length);
         setDisplayedLength(currentLen);
 
         if (onTickRef.current) {
@@ -115,10 +120,10 @@ const TypewriterText = ({
     <div
       onClick={isTyping ? finishImmediately : undefined}
       className={`relative ${isTyping ? "cursor-pointer group/typewriter" : ""}`}
-      title={isTyping ? "Click to finish typing" : undefined}
+      title={isTyping ? "Click to show the full answer" : undefined}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkMath]}
+        remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
         components={components}
       >
@@ -127,22 +132,9 @@ const TypewriterText = ({
 
       {isTyping && (
         <span
-          className="inline-block w-[2px] h-[1.1em] bg-violet-600 dark:bg-violet-400 align-middle animate-pulse ml-0.5"
+          className="inline-block w-[2px] h-[1.1em] bg-emerald-600 dark:bg-emerald-400 align-middle animate-pulse ml-0.5"
           aria-hidden="true"
         />
-      )}
-
-      {isTyping && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            finishImmediately();
-          }}
-          className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 opacity-75 transition hover:bg-slate-200 hover:opacity-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-        >
-          Skip
-        </button>
       )}
     </div>
   );

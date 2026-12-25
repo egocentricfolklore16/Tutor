@@ -23,6 +23,7 @@
     "react-router-dom": "^7.18.8",
     "recharts": "^3.11.3",
     "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "styled-components": "^6.1.19",
     "tailwindcss-animate": "^1.0.7",

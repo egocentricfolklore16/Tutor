@@ -368,7 +368,7 @@ function QuizModal({
 }
 
 function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, requestedQuizId, onQuizOpened }) {
-  const { setQuizInProgress, sendTutorEvent, handleToggle, isOpen, setCurrentMessage } = useAITutor();
+  const { setQuizInProgress, sendTutorEvent, askInPanel } = useAITutor();
   const [quizzes, setQuizzes] = useState([]);
   const [quizAttemptsMap, setQuizAttemptsMap] = useState({});
   const [reviewingQuizMap, setReviewingQuizMap] = useState({});
@@ -587,8 +587,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
   };
 
   const askTutorToCreateQuiz = () => {
-    setCurrentMessage(`Make me a ${topic ? `quiz on ${topic}` : "quiz"} using my study materials. Start with 5 questions at the session difficulty.`);
-    if (!isOpen) handleToggle();
+    askInPanel(`Make me a 5-question ${topic ? `quiz on ${topic}` : "quiz"} using my study materials.`);
   };
 
   const attemptsCount = Object.values(quizAttemptsMap).reduce((count, attempts) => count + attempts.length, 0);

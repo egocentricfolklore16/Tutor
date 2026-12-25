@@ -161,23 +161,36 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
     setError("");
 
     try {
+      const selectedTitles = resources
+        .filter((resource) => selectedResourceIds.includes(String(resource.id)))
+        .map((resource) => resource.title || "Untitled resource");
       const result = await invokeAiTutor({
-        studentMessage: "Create beautifully organized study notes for this session using the session topic and any available notes or readable resources.",
+        studentMessage: [
+          "Create one complete, well-organized study note for this session and save it.",
+          "Use Markdown: a short overview, descriptive headings, key points, definitions, an example and a recap.",
+          useResources && selectedTitles.length
+            ? `Base it on my existing notes and only these uploaded resources: ${selectedTitles.join("; ")}.`
+            : "Base it on the session topic and my existing notes. Do not use my uploaded resources.",
+        ].join(" "),
         sessionId: studyId,
+        saveToChat: false,
         clientState: {
-          intent: "generate_notes",
           use_resources: useResources,
           resource_ids: useResources ? selectedResourceIds : [],
         },
       });
 
       if (result.error) throw new Error(result.error.message || "Unable to generate AI notes.");
-      const content = result.reply?.trim();
-      if (!content) throw new Error("The AI returned an empty note. Please try again.");
-
-      const title = `${topic || "Course"} — Study Notes`;
-      await persistNote({ title, content, source: "ai" });
-      setError("");
+      if (result.actions.some((action) => action.type === "note")) {
+        // Lumo saved the note itself.
+        await fetchNotes();
+        syncAndCheckAchievements({ quiet: false });
+      } else if (result.reply.length >= 400) {
+        // Lumo wrote the note in its reply instead of saving it.
+        await persistNote({ title: `${topic || "Course"} study notes`, content: result.reply, source: "ai" });
+      } else {
+        throw new Error("Lumo couldn't write notes this time. Please try again.");
+      }
     } catch (generationError) {
       setError(generationError.message || "Unable to generate AI notes.");
     } finally {

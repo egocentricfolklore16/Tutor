@@ -37,7 +37,7 @@ function GlobalStudyCompanion() {
   return <StudyCompanion topic={profile?.current_topic || "your studies"} />;
 }
 
-function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
+function FloatingControls({ isStudyRoomOpen, isCoursesHome, user }) {
   const navigate = useNavigate();
   const { isOpen } = useAITutor();
 
@@ -48,7 +48,7 @@ function FloatingControls({ session, isStudyRoomOpen, isCoursesHome, user }) {
         isStudyRoomOpen ? "z-[1100]" : "z-[40]"
       } ${isOpen ? "hidden" : "flex"} flex-col items-end gap-3 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] motion-reduce:transition-none md:bottom-6 md:left-auto md:right-6 md:w-[380px] md:px-0`}
     >
-      <GlobalAITutorFab session={session} isStudyRoomOpen={isStudyRoomOpen} />
+      <GlobalAITutorFab isStudyRoomOpen={isStudyRoomOpen} />
       {!isCoursesHome && (
         <button
           type="button"
@@ -186,7 +186,6 @@ function Layout({ session, needsOnboarding }) {
         {isStudyRoomOpen
           ? createPortal(
               <FloatingControls
-                session={session}
                 isStudyRoomOpen={isStudyRoomOpen}
                 isCoursesHome={isCoursesHome}
                 user={user}
@@ -195,7 +194,6 @@ function Layout({ session, needsOnboarding }) {
             )
           : (
               <FloatingControls
-                session={session}
                 isStudyRoomOpen={isStudyRoomOpen}
                 isCoursesHome={isCoursesHome}
                 user={user}

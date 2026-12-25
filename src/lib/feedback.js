@@ -490,19 +490,23 @@ export async function logPromptEvent({ userId, promptId, action, feedbackId = nu
  * Submit inline tutor answer feedback.
  */
 export async function submitTutorResponseFeedback({ userId, messageId, rating, message = "", context = {} }) {
-  return submitFeedback(
-    {
-      user_id: userId,
-      type: FEEDBACK_TYPES.TUTOR_RESPONSE,
-      rating: rating,
-      message: message,
-      context: {
-        tutor_message_id: messageId,
-        ...context,
-      },
-    },
-    { tutor_message_id: messageId }
-  );
+  // Saved directly: rating answers must not use up the hourly limit for written feedback,
+  // earn feedback rewards, or replace a feedback draft.
+  const auto = getAutoContext({ tutor_message_id: messageId, ...context });
+  const { error } = await supabase.from("feedback").insert({
+    user_id: userId,
+    type: FEEDBACK_TYPES.TUTOR_RESPONSE,
+    rating,
+    message: message || null,
+    screen: auto.screen,
+    page_url: auto.page_url,
+    context: auto.context,
+    status: FEEDBACK_STATUSES.NEW,
+    device: auto.device,
+    app_version: auto.app_version,
+  });
+  if (error) console.error("Error saving answer rating:", error);
+  return { success: !error };
 }
 
 /**

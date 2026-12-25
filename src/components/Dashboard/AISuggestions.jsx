@@ -1,7 +1,8 @@
 import React, { memo } from 'react';
-import { CalendarDays, Plus, Sparkles } from "lucide-react";
+import { CalendarDays, MessageCircle, Plus, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
+import { useAITutor } from "../../app/AITutorContext";
 import { getLearnerTypeSuggestion } from "../../lib/learnerType.js";
 import { getPreferredTimeNote } from "../../lib/preferredTime.js";
 import { getWeeklyHours } from "../../lib/weeklyHours.js";
@@ -13,6 +14,7 @@ import { getPrimaryGoalNote } from "../../lib/primaryGoal.js";
 function AISuggestions() {
   const navigate = useNavigate();
   const { profile } = useProfile();
+  const { askInPanel } = useAITutor();
   const subjects = getUserSubjectsFormatted(profile);
   const weeklyHours = getWeeklyHours(profile);
   const styleInfo = getLearningStyleSuggestion(profile?.learning_style);
@@ -26,7 +28,7 @@ function AISuggestions() {
       <div className="mb-4 flex items-center justify-between">
         <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-slate-100">
           <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-          AI Suggestions
+          Study suggestions
         </h1>
         <span className="rounded-full bg-emerald-700/15 px-3 py-1 text-xs font-semibold text-emerald-950 dark:bg-emerald-500/20 dark:text-emerald-300">
           {learnerTypeInfo.badge}
@@ -43,6 +45,14 @@ function AISuggestions() {
           </span>
         </p>
         <div className="mt-6 space-y-3">
+          <button
+            type="button"
+            onClick={() => askInPanel("Look at my sessions, deadlines and progress. What should I study next, and why?")}
+            className="flex w-full cursor-pointer items-center gap-3 rounded-xl bg-white px-4 py-3 text-left text-sm font-bold text-slate-800 shadow-surface transition hover:shadow-surface-hover hover:bg-emerald-50 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-700/90"
+          >
+            <MessageCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            Ask Lumo what to study next
+          </button>
           <button
             type="button"
             onClick={() => navigate("/Planner")}

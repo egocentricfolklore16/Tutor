@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Clock3, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Archive, ArchiveRestore, Clock3, MoreVertical, Pencil, Trash2, Loader2 } from "lucide-react";
 import ResponsiveSheet from "../../common/ResponsiveSheet";
 import supabase from "../../../lib/supabase";
 import Avatar from "../../common/Avatar";
 import { useProfile } from "../../../app/ProfileContext";
+import { useAITutor } from "../../../app/AITutorContext";
 import { buildConversationTitle } from "../../../lib/aiConversationTitle";
 
 function relativeTime(value) {
@@ -37,13 +38,14 @@ export default function ChatHistoryDrawer({
   userId,
   activeConversationId,
   onSelect,
-  onArchive,
   refreshVersion,
   onNewChat,
   isInline = false,
   isOverlay = false,
 }) {
   const { profile } = useProfile();
+  const { setConversationTitle } = useAITutor();
+  const [showArchived, setShowArchived] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -66,9 +68,12 @@ export default function ChatHistoryDrawer({
       .from("ai_conversations")
       .select("*, ai_messages!inner(id, content, role, created_at)")
       .eq("user_id", userId)
-      .eq("archived", false)
+      .eq("archived", showArchived)
       .eq("ai_messages.role", "user")
       .order("last_message_at", { ascending: false })
+      // Only the first question is needed, to title older untitled chats.
+      .order("created_at", { referencedTable: "ai_messages", ascending: true })
+      .limit(1, { referencedTable: "ai_messages" })
       .range(append ? offset : 0, (append ? offset : 0) + 29);
     if (search.trim()) query = query.ilike("title", `%${search.trim()}%`);
     const { data, error: queryError } = await query;
@@ -118,7 +123,7 @@ export default function ChatHistoryDrawer({
       });
       setSubjects((previous) => ({ ...previous, ...lookup }));
     }
-  }, [userId, search, offset]);
+  }, [userId, search, offset, showArchived]);
   loadRef.current = load;
 
   useEffect(() => {
@@ -128,7 +133,13 @@ export default function ChatHistoryDrawer({
       loadRef.current(false);
     }, search ? 250 : 0);
     return () => clearTimeout(timer);
-  }, [isOpen, search, refreshVersion]);
+  }, [isOpen, search, refreshVersion, showArchived]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(""), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const grouped = useMemo(() => {
     const result = {};
@@ -153,6 +164,8 @@ export default function ChatHistoryDrawer({
     if (updateError) {
       setConversations(previous);
       setToast("Couldn't rename this chat.");
+    } else if (activeConversationId === conversation.id) {
+      setConversationTitle(title);
     }
   };
 
@@ -161,13 +174,13 @@ export default function ChatHistoryDrawer({
     const previous = conversations;
     setConversations((items) => items.filter((item) => item.id !== conversation.id));
     const { error: archiveError } = await supabase
-      .from("ai_conversations").update({ archived: true }).eq("id", conversation.id);
+      .from("ai_conversations").update({ archived: !showArchived }).eq("id", conversation.id);
     if (archiveError) {
       setConversations(previous);
-      setToast("Couldn't archive this chat.");
+      setToast(showArchived ? "Couldn't restore this chat." : "Couldn't archive this chat.");
     } else {
-      if (activeConversationId === conversation.id) onNewChat?.();
-      onArchive?.(conversation.id);
+      if (!showArchived && activeConversationId === conversation.id) onNewChat?.();
+      setToast(showArchived ? "Chat restored" : "Chat archived");
     }
   };
 
@@ -230,7 +243,11 @@ export default function ChatHistoryDrawer({
           )}
           {!loading && conversations.length === 0 && (
             <div className="px-2 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              No chats yet. Ask Lumo anything and it will show up here.
+              {search.trim()
+                ? "No chats match your search."
+                : showArchived
+                  ? "No archived chats."
+                  : "No chats yet. Ask Lumo anything and it will show up here."}
             </div>
           )}
           {["Today", "Yesterday", "Previous 7 days", "Older"].map((name) => grouped[name]?.length ? (
@@ -282,11 +299,14 @@ export default function ChatHistoryDrawer({
                       <MoreVertical className="h-4 w-4" />
                     </button>
                     {menuId === conversation.id && (
+                      <>
+                      <div className="fixed inset-0 z-[9]" aria-hidden="true" onClick={() => setMenuId(null)} />
                       <div role="menu" className="absolute right-2 top-10 z-10 w-36 rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                         <button type="button" role="menuitem" onClick={() => { setEditingId(conversation.id); setEditTitle(conversation.title); setMenuId(null); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" />Rename</button>
-                        <button type="button" role="menuitem" onClick={() => archive(conversation)} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"><Archive className="h-4 w-4" />Archive</button>
+                        <button type="button" role="menuitem" onClick={() => archive(conversation)} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm hover:bg-slate-100 dark:hover:bg-slate-800">{showArchived ? <><ArchiveRestore className="h-4 w-4" />Restore</> : <><Archive className="h-4 w-4" />Archive</>}</button>
                         <button type="button" role="menuitem" onClick={() => { setDeleteId(conversation.id); setMenuId(null); }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"><Trash2 className="h-4 w-4" />Delete</button>
                       </div>
+                      </>
                     )}
                   </div>
                 ))}
@@ -300,6 +320,15 @@ export default function ChatHistoryDrawer({
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Load more
           </button>
         )}
+        <button
+          type="button"
+          aria-pressed={showArchived}
+          onClick={() => { setConversations([]); setMenuId(null); setShowArchived((value) => !value); }}
+          className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-300 dark:hover:bg-slate-800"
+        >
+          <Archive className="h-4 w-4" aria-hidden="true" />
+          {showArchived ? "Back to chats" : "Archived chats"}
+        </button>
         <div className="mt-auto flex items-center gap-2 border-t border-slate-100 px-1 pt-3 dark:border-slate-800">
           <Avatar src={profile?.avatar_url || profile?.user_img} name={profile?.full_name || profile?.username} size="sm" />
           <div className="min-w-0 flex-1">

@@ -30,6 +30,9 @@ import PracticeQuestions from "./PracticeQuestions";
 import ResourceAttachments from "./ResourceAttachments";
 import LoadingCompanion from "../../common/LoadingCompanion";
 
+// Lumo's panel names mapped to the tools on this page.
+const PANEL_TOOLS = { quizzes: "quizzicle", flashcards: "flashcards", notes: "notes", resources: "resources" };
+
 const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => {
   const {
     isOpen: _isAIOpen,
@@ -42,6 +45,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     panel,
     requestedQuizId,
     setRequestedQuizId,
+    setQuizInProgress,
   } = useAITutor();
 
   const { streak } = useGamification();
@@ -161,18 +165,34 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     if (session?.id) setActiveSessionId(session.id);
   }, [session?.id, setActiveSessionId]);
 
+  // Leaving the course: Lumo must stop treating it as the current one.
+  useEffect(() => () => {
+    setActiveSessionId(null);
+    setPomodoroState("idle");
+    setQuizInProgress(null);
+    setPanel("none");
+  }, [setActiveSessionId, setPomodoroState, setQuizInProgress, setPanel]);
+
   useEffect(() => {
     const mappedPanel = activeTool === "quizzicle" ? "quizzes" : activeTool;
     setPanel(mappedPanel);
   }, [activeTool, setPanel]);
 
   useEffect(() => {
-    if (panel === "quizzes") setActiveTool("quizzicle");
+    if (PANEL_TOOLS[panel]) setActiveTool(PANEL_TOOLS[panel]);
   }, [panel]);
 
   useEffect(() => {
-    if (searchParams.get("quizId")) setActiveTool("quizzicle");
-  }, [searchParams]);
+    const requestedTool = searchParams.get("tool");
+    if (searchParams.get("quizId")) {
+      setActiveTool("quizzicle");
+    } else if (PANEL_TOOLS[requestedTool]) {
+      setActiveTool(PANEL_TOOLS[requestedTool]);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("tool");
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const requestedQuizIdFromRoute = searchParams.get("quizId");
   const handleQuizOpened = useCallback(() => {

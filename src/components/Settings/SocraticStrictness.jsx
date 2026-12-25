@@ -1,78 +1,49 @@
-import { Check, AlertCircle } from "lucide-react";
+import { AlertCircle, Check } from "lucide-react";
 import { useAITutor } from "../../app/AITutorContext";
-
-const STRICTNESS_OPTIONS = [
-  {
-    label: "Always Guide First",
-    value: "always_guide",
-    description: "The tutor asks questions and gives you steps to try. It won't hand over the answer.",
-  },
-  {
-    label: "Hints Then Answer",
-    value: "hints_then_answer",
-    description: "You get hints first, and the full answer if you're still stuck.",
-  },
-  {
-    label: "Direct Help",
-    value: "direct_help",
-    description: "You get the answer and explanation right away.",
-  },
-];
+import { TUTOR_MODES } from "../../lib/tutorModes";
 
 export default function SocraticStrictness() {
-  const {
-    strictness = "hints_then_answer",
-    updateStrictness,
-    strictnessSaveStatus,
-    strictnessError,
-  } = useAITutor();
-
-  const activeOption =
-    STRICTNESS_OPTIONS.find((opt) => opt.value === strictness) || STRICTNESS_OPTIONS[1];
+  const { strictness, updateStrictness, strictnessSaveStatus, strictnessError } = useAITutor();
 
   return (
-    <div className="rounded-2xl bg-zinc-900 border border-zinc-800 p-6 shadow-sm text-white">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-xl font-bold text-white">Socratic Strictness</h3>
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">How Lumo helps you</h3>
         {strictnessSaveStatus === "saved" && (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 rounded-full px-2.5 py-1">
-            <Check size={13} />
+          <span role="status" className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
             Saved
           </span>
         )}
       </div>
 
-      {/* Segmented pill control */}
-      <div className="inline-flex w-full sm:w-auto items-center p-1 bg-zinc-900 rounded-full border border-zinc-800 gap-1">
-        {STRICTNESS_OPTIONS.map((option) => {
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+        {TUTOR_MODES.map((option) => {
           const isSelected = strictness === option.value;
           return (
             <button
               key={option.value}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => updateStrictness(option.value)}
-              className={`flex-1 sm:flex-initial rounded-full px-4 py-2.5 text-sm font-semibold transition-colors duration-150 active:scale-95 ${
+              className={`rounded-xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${
                 isSelected
-                  ? "bg-green-900/40 text-green-400 border border-green-700/50"
-                  : "text-zinc-300 hover:text-white bg-transparent"
+                  ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50"
+                  : "border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
               }`}
             >
-              {option.label}
+              <span className="block text-sm font-bold text-slate-900 dark:text-slate-100">{option.label}</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-400">{option.description}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Helper text describing the active mode in one sentence */}
-      <p className="mt-3 text-xs text-zinc-400 min-h-[20px]">
-        {activeOption.description}
-      </p>
-
       {strictnessSaveStatus === "error" && (
-        <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-rose-400 bg-rose-950/60 border border-rose-800/60 rounded-lg px-3 py-1.5">
-          <AlertCircle size={14} />
-          <span>{strictnessError || "Failed to save preference. Please try again."}</span>
-        </div>
+        <p role="alert" className="mt-3 flex items-center gap-1.5 text-xs text-rose-700 dark:text-rose-400">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          {strictnessError}
+        </p>
       )}
     </div>
   );

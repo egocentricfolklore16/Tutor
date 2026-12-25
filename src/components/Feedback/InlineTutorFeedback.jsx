@@ -1,111 +1,60 @@
 import React, { useState } from "react";
-import { ThumbsUp, ThumbsDown, Check, Send } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Check } from "lucide-react";
 import { submitTutorResponseFeedback } from "../../lib/feedback";
 
-export default function InlineTutorFeedback({ messageId, userId, context = {} }) {
-  const [voted, setVoted] = useState(null); // 'up' or 'down'
-  const [showNoteInput, setShowNoteInput] = useState(false);
+export default function InlineTutorFeedback({ messageId, userId, context = {}, buttonClassName = "" }) {
+  const [stage, setStage] = useState("idle"); // idle, note, saving, saved, error
   const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
 
-  const handleVote = async (type) => {
-    setVoted(type);
-    const rating = type === "up" ? 5 : 1;
-
-    setSubmitting(true);
-    await submitTutorResponseFeedback({
-      userId,
-      messageId,
-      rating,
-      message: note,
-      context,
-    });
-    setSubmitting(false);
-
-    if (type === "down") {
-      setShowNoteInput(true);
-    } else {
-      setSubmitted(true);
-    }
+  const submit = async (rating, message = "") => {
+    setStage("saving");
+    const result = await submitTutorResponseFeedback({ userId, messageId, rating, message, context });
+    setStage(result?.success ? "saved" : "error");
   };
 
-  const handleNoteSubmit = async (e) => {
-    e.preventDefault();
-    if (!note.trim()) return;
-
-    setSubmitting(true);
-    await submitTutorResponseFeedback({
-      userId,
-      messageId,
-      rating: voted === "up" ? 5 : 1,
-      message: note,
-      context,
-    });
-    setSubmitting(false);
-    setShowNoteInput(false);
-    setSubmitted(true);
-  };
-
-  if (submitted) {
+  if (stage === "saved") {
     return (
-      <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 mt-1.5">
-        <Check className="w-3.5 h-3.5" />
-        <span>Feedback saved</span>
-      </div>
+      <span role="status" className="inline-flex items-center gap-1.5 px-2 text-xs text-emerald-700 dark:text-emerald-400">
+        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        Thanks for the feedback
+      </span>
+    );
+  }
+
+  if (stage === "note") {
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit(1, note.trim());
+        }}
+        className="flex w-full items-center gap-2 pl-2 pt-1"
+      >
+        <input
+          autoFocus
+          value={note}
+          maxLength={500}
+          onChange={(event) => setNote(event.target.value)}
+          aria-label="What went wrong? (optional)"
+          placeholder="What went wrong? (optional)"
+          className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        />
+        <button type="submit" className="min-h-10 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70">
+          Send
+        </button>
+      </form>
     );
   }
 
   return (
-    <div className="mt-2 space-y-1.5">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Helpful?</span>
-        <button
-          type="button"
-          onClick={() => handleVote("up")}
-          disabled={submitting}
-          className={`p-1 rounded-md text-xs transition-colors ${
-            voted === "up"
-              ? "bg-emerald-500/20 text-emerald-400"
-              : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-          }`}
-          title="Thumbs up"
-        >
-          <ThumbsUp className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleVote("down")}
-          disabled={submitting}
-          className={`p-1 rounded-md text-xs transition-colors ${
-            voted === "down"
-              ? "bg-rose-500/20 text-rose-400"
-              : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-          }`}
-          title="Thumbs down"
-        >
-          <ThumbsDown className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {showNoteInput && (
-        <form onSubmit={handleNoteSubmit} className="flex gap-1.5 items-center pt-1">
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What could be improved?"
-            className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-slate-900 border border-slate-800 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-          />
-          <button
-            type="submit"
-            disabled={submitting || !note.trim()}
-            className="p-1 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium disabled:opacity-50 flex items-center gap-1"
-          >
-            <Send className="w-3 h-3" />
-          </button>
-        </form>
-      )}
-    </div>
+    <>
+      <button type="button" aria-label="Good answer" title="Good answer" disabled={stage === "saving"} onClick={() => submit(5)} className={buttonClassName}>
+        <ThumbsUp className="h-4 w-4" />
+      </button>
+      <button type="button" aria-label="Bad answer" title="Bad answer" disabled={stage === "saving"} onClick={() => setStage("note")} className={buttonClassName}>
+        <ThumbsDown className="h-4 w-4" />
+      </button>
+      {stage === "error" && <span role="alert" className="px-2 text-xs text-rose-600 dark:text-rose-400">Couldn&apos;t save. Please try again.</span>}
+    </>
   );
 }

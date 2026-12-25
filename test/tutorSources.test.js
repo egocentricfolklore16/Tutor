@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { choosePassages, citationsAsText, finishCitations, joinPages, label, plainText, toPassages, withoutSourceLinks, wordText } from "../supabase/functions/ai-tutor-chat/sources.ts";
+import { byName, rankByTitle, choosePassages, citationsAsText, finishCitations, joinPages, label, plainText, toPassages, withoutSourceLinks, wordText } from "../supabase/functions/ai-tutor-chat/sources.ts";
 import { sanitizeHistory } from "../supabase/functions/ai-tutor-chat/limits.ts";
 import { citedNumber, copyableAnswer, messageSources, normalizeActions } from "../src/lib/aiTutor.js";
 import { isOldWordFile, resourceStatus } from "../src/lib/resourceStatus.js";
@@ -61,6 +61,22 @@ test("the same passage keeps its label, and a file can't fake one", () => {
   assert.equal(label(seen, passages)[0].source, "S1");
   assert.equal(seen.length, 1);
   assert.doesNotMatch(label(seen, passages)[0].text, /[[【]S\d/);
+});
+
+test("a named file is found exactly, or by part of its name", () => {
+  const items = [{ title: "Cells test.pdf" }, { title: "Cells" }, { title: null }];
+  assert.deepEqual(byName(items, " cells "), [items[1]]);
+  assert.deepEqual(byName(items, "cells t"), [items[0]]);
+  assert.deepEqual(byName(items, "maths"), []);
+});
+
+test("files whose title fits the question are searched first, then the newest", () => {
+  const items = ["Newest", "Osmosis notes", "Old"].map((title) => ({ title }));
+  assert.deepEqual(rankByTitle(items, "explain osmosis").map((i) => i.title), ["Osmosis notes", "Newest", "Old"]);
+});
+
+test("a search with no match returns nothing instead of unrelated text", () => {
+  assert.deepEqual(choosePassages(file("Alpha beta."), "photosynthesis", 5000, false), []);
 });
 
 test("saved notes name the source in words", () => {

@@ -135,7 +135,8 @@ export default function Billing({ user }) {
           const isCurrent = currentPlanId === plan.id;
           const isFreePlan = plan.id === "free";
           const isPaidPlan = !isFreePlan;
-          const features = Array.isArray(plan.features) ? plan.features : [];
+          // Paid plans unlock nothing yet, so don't list features for them until they do.
+          const features = isFreePlan && Array.isArray(plan.features) ? plan.features : [];
 
           return (
             <div
@@ -168,6 +169,7 @@ export default function Billing({ user }) {
                 </div>
 
                 <div className="mb-6 space-y-3">
+                  {isPaidPlan && <p className="text-sm text-slate-700">What this plan includes is still being decided.</p>}
                   {features.map((feature, idx) => (
                     <div key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
                       <Check className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
@@ -238,7 +240,7 @@ export default function Billing({ user }) {
 
         <div className="grid gap-6 md:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Active Tier
             </span>
             <p className="mt-1 text-lg font-bold text-slate-900">
@@ -247,7 +249,7 @@ export default function Billing({ user }) {
           </div>
 
           <div className="rounded-xl bg-slate-50 p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Status
             </span>
             <div className="mt-1 flex items-center gap-2">
@@ -259,7 +261,7 @@ export default function Billing({ user }) {
           </div>
 
           <div className="rounded-xl bg-slate-50 p-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
               {currentPlanId === "free" ? "Billing Cycle" : "Next Renewal / Expiry"}
             </span>
             <div className="mt-1 flex items-center gap-2 text-slate-900">

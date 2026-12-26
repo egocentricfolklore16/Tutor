@@ -193,3 +193,17 @@ test("a saved quiz is not sent back to the model in full", () => {
   const other = { id: "2", function: { name: "add_deadline", arguments: "{}" } };
   assert.equal(compactToolCall(other), other);
 });
+
+test("everything that changes between messages comes after the fixed instructions, so Groq can charge half for them", () => {
+  const prompt = (time, screen, session) => buildSystemPrompt({
+    profile: { education_level: screen, language: "French" }, session, clientState: parseClientState({ screen }),
+    now: { weekday: "Monday", date: "2026-12-28", time, timeZone: "Africa/Lagos", offset: "+01:00" }, canConfirm: true,
+  });
+  const first = prompt("09:00", "Planner", null);
+  const second = prompt("18:30", "Library", { subject: "Biology", topic: "Cells" });
+  let same = 0;
+  while (first[same] === second[same]) same += 1;
+  assert.ok(same / first.length > 0.85, `only ${Math.round((same / first.length) * 100)}% is shared`);
+  assert.ok(first.slice(same - 200).includes("STUDENT AND SESSION (data supplied"));
+  assert.doesNotMatch(first, /given above|fields above|\(see above\)/);
+});

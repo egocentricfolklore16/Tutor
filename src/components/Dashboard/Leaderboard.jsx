@@ -71,7 +71,7 @@ export default function Leaderboard() {
           <button
             type="button"
             onClick={handleViewFullLeaderboard}
-            className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 backdrop-blur-sm transition hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 backdrop-blur-sm transition hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             aria-label="View full leaderboard"
           >
             <span>Full Board</span>
@@ -88,8 +88,9 @@ export default function Leaderboard() {
           />
           <button
             type="button"
+            aria-pressed={period === "weekly"}
             onClick={() => setPeriod("weekly")}
-            className={`relative z-10 flex-1 py-1.5 text-center text-xs font-bold transition duration-200 ${
+            className={`relative z-10 min-h-11 flex-1 rounded-xl py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-center text-xs font-bold transition duration-200 ${
               period === "weekly" ? "text-emerald-300" : "text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -97,8 +98,9 @@ export default function Leaderboard() {
           </button>
           <button
             type="button"
+            aria-pressed={period === "all_time"}
             onClick={() => setPeriod("all_time")}
-            className={`relative z-10 flex-1 py-1.5 text-center text-xs font-bold transition duration-200 ${
+            className={`relative z-10 min-h-11 flex-1 rounded-xl py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 text-center text-xs font-bold transition duration-200 ${
               period === "all_time" ? "text-emerald-300" : "text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -241,11 +243,10 @@ function PodiumItem({
   const displayName = item.full_name || item.username || "Learner";
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      className="group flex flex-col items-center justify-end gap-1.5 cursor-pointer transition transform hover:-translate-y-0.5 motion-reduce:transform-none"
-      role="button"
-      tabIndex={0}
+      className="group flex min-w-0 flex-col items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 justify-end gap-1.5 cursor-pointer transition transform hover:-translate-y-0.5 motion-reduce:transform-none"
       aria-label={`Rank ${rank}, ${displayName}, ${formatXpDisplay(item.value || item.xp_points)} XP`}
     >
       <div className="relative flex flex-col items-center">
@@ -283,7 +284,7 @@ function PodiumItem({
           {rank}
         </span>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -295,12 +296,11 @@ function LeaderboardRow({ item, isPinned = false, onClick }) {
   const isMe = Boolean(item.is_me);
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
-      role="button"
-      tabIndex={0}
       aria-label={`Rank ${item.rank}, ${displayName}, ${formatXpDisplay(xpVal)} XP`}
-      className={`group flex items-center gap-3 min-h-[44px] rounded-xl border px-3 py-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+      className={`group flex w-full items-center text-left gap-3 min-h-[44px] rounded-xl border px-3 py-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
         isMe
           ? "border-emerald-400/60 bg-emerald-400/10 shadow-[0_0_12px_rgba(52,211,153,0.15)]"
           : isPinned
@@ -344,7 +344,7 @@ function LeaderboardRow({ item, isPinned = false, onClick }) {
           {formatXpDisplay(xpVal)} XP
         </p>
       </div>
-    </div>
+    </button>
   );
 }
 

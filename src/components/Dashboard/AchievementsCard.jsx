@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { ArrowRight, Award, Star } from "lucide-react";
+import { ArrowRight, Award } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { getSignedInUser } from "../../lib/supabase";
 import { gamificationService, BadgeGrid } from "../../features/gamification";
 import { useRealtimeTables } from "../../lib/realtime";
+import Card from "../common/Card";
 
 function AchievementsCard() {
   const navigate = useNavigate();
@@ -13,7 +14,6 @@ function AchievementsCard() {
   const [userId, setUserId] = useState(null);
 
   const fetchAchievements = useCallback(async () => {
-    setLoading(true);
     setErrorMsg(null);
     try {
       const {
@@ -63,20 +63,15 @@ function AchievementsCard() {
     onRecover: fetchAchievements,
   });
 
-  const hasEarned = achievements.some((a) => a.earned);
-  const headingText = hasEarned ? "Your wins are adding up" : "Start earning achievements";
+  const earnedCount = achievements.filter((a) => a.earned).length;
+  const headingText = earnedCount ? `${earnedCount} of ${achievements.length} earned` : "Finish sessions, quizzes and reviews to earn your first.";
 
   return (
-    <section className="accent-card-achievements rounded-lg border border-current/10 p-5 shadow-sm">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-2">
-          <Award className="h-5 w-5" />
-          <p className="text-xs font-bold uppercase tracking-[0.18em]">Achievements</p>
-        </div>
-        <Star className="h-5 w-5 fill-current" />
-      </div>
-
-      <h2 className="mt-3 text-xl font-bold text-gray-900">{headingText}</h2>
+    <Card as="section" aria-labelledby="achievements-title" className="flex flex-col text-slate-700 dark:text-slate-200">
+      <h2 id="achievements-title" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+        <Award className="h-5 w-5 text-amber-600 dark:text-amber-300" aria-hidden="true" /> Achievements
+      </h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{headingText}</p>
 
       <div className="mt-4">
         <BadgeGrid
@@ -84,7 +79,7 @@ function AchievementsCard() {
           loading={loading}
           error={errorMsg}
           compact={true}
-          limit={3}
+          limit={6}
           onBadgeClick={() => navigate("/achievements")}
           onRetry={fetchAchievements}
         />
@@ -93,11 +88,11 @@ function AchievementsCard() {
       <button
         type="button"
         onClick={() => navigate("/achievements")}
-        className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded-md"
+        className="mt-auto inline-flex min-h-11 items-center gap-2 self-start rounded-xl pt-3 text-sm font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-300"
       >
         View achievements <ArrowRight className="h-4 w-4" />
       </button>
-    </section>
+    </Card>
   );
 }
 

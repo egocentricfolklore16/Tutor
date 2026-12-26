@@ -1,21 +1,12 @@
+import { localDateKey } from "../../lib/dates.js";
+
 // Reusable Intl.DateTimeFormat instances to avoid repeated locale format allocations in loops
 const shortDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const fullDateFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/**
- * Formats a Date object or ISO date string into a local YYYY-MM-DD key.
- * @param {Date|string|number} value
- * @returns {string} YYYY-MM-DD or "" if invalid
- */
-export const getLocalDateKey = (value) => {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
+const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
+
+export const getLocalDateKey = localDateKey;
 
 /**
  * Builds calendar daily points for the given range in the user's local timezone.
@@ -185,22 +176,58 @@ export const computeTrendStats = (points = [], prevPoints = []) => {
 };
 
 /**
- * Computes Y-axis max domain and tick values ensuring a minimum height of 4h.
+ * Four even steps for the y axis, just tall enough for the highest value.
  *
  * @param {number} maxHours
  * @returns {{ niceMax: number, ticks: number[] }}
  */
 export const formatYAxisTicks = (maxHours = 0) => {
-  const minMax = 4;
-  let niceMax = Math.max(minMax, Math.ceil(maxHours));
+  const niceMax = maxHours <= 1 ? 1 : maxHours <= 2 ? 2 : Math.ceil(maxHours / 4) * 4;
+  return { niceMax, ticks: [0, 1, 2, 3, 4].map((step) => (niceMax / 4) * step) };
+};
 
-  // Round up niceMax to an even number or multiple of 4 if needed
-  if (niceMax % 2 !== 0) {
-    niceMax += 1;
+const DAY_MS = 86400000;
+
+/**
+ * The bars for a period, and the statistics below them. Bars are days for up to a month, weeks for up to
+ * about four months, and calendar months beyond that, so they stay wide enough to read and tap.
+ *
+ * @param {Array} sessions - Finished sessions only
+ * @param {{ days: number|null, now?: Date }} options - `days: null` starts at the first session
+ */
+export const buildStudyBars = (sessions, { days, now = new Date() }) => {
+  let length = days;
+  if (!length) {
+    const first = sessions.map(({ Date: value }) => localDateKey(value)).filter(Boolean).sort()[0];
+    const noon = (key) => new Date(`${key}T12:00:00`).getTime();
+    length = first ? Math.max(7, Math.round((noon(localDateKey(now)) - noon(first)) / DAY_MS) + 1) : 7;
+  }
+  // Six extra days, so the first average on the chart covers a whole week too.
+  const points = computeMovingAverage(buildDailyPoints(sessions, length + 6, now), 7).slice(6);
+  const stats = computeTrendStats(points);
+
+  if (length <= 31) {
+    return { unit: "day", stats, bars: points.map(({ key, day, fullDate, hours, avg7 }) => ({ key, label: day, title: fullDate, hours, avg7 })) };
   }
 
-  const step = niceMax / 4;
-  const ticks = [0, step, step * 2, step * 3, niceMax].map((t) => Math.round(t * 10) / 10);
-
-  return { niceMax, ticks };
+  const unit = length <= 120 ? "week" : "month";
+  const groups = new Map();
+  points.forEach((point, index) => {
+    // Weeks are counted back from today, so the last bar is always a whole week.
+    const group = unit === "month" ? point.key.slice(0, 7) : Math.floor((length - 1 - index) / 7);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(point);
+  });
+  const bars = [...groups.values()].map((group) => {
+    const first = group[0];
+    const last = group[group.length - 1];
+    const month = monthFormatter.format(first.dateObj);
+    return {
+      key: first.key,
+      label: unit === "month" ? month : first.day,
+      title: unit === "month" ? month : `${first.day} – ${last.day}`,
+      hours: Math.round(group.reduce((sum, point) => sum + point.hours, 0) * 100) / 100,
+    };
+  });
+  return { unit, stats, bars };
 };

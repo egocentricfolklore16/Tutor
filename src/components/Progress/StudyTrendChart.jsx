@@ -612,25 +612,28 @@ export function StudyTrendChart({
       </div>
 
       {/* ACCESSIBLE VISUALLY HIDDEN DATA TABLE FALLBACK */}
-      <table className="sr-only" aria-label="Daily study trend data table">
-        <caption>Daily planned study hours for the past {rangeDays} days</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Planned Hours</th>
-            <th scope="col">7-Day Average</th>
-          </tr>
-        </thead>
-        <tbody>
-          {chartData.map((row) => (
-            <tr key={row.key}>
-              <td>{row.fullDate}</td>
-              <td>{row.hours}h</td>
-              <td>{row.avg7}h</td>
+      {/* A table ignores the tiny width that hides it, and would make a narrow page scroll sideways. */}
+      <div className="sr-only">
+        <table aria-label="Daily study trend data table">
+          <caption>Daily planned study hours for the past {rangeDays} days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Planned Hours</th>
+              <th scope="col">7-Day Average</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {chartData.map((row) => (
+              <tr key={row.key}>
+                <td>{row.fullDate}</td>
+                <td>{row.hours}h</td>
+                <td>{row.avg7}h</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

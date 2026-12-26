@@ -9,35 +9,40 @@ import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import DialogHost from "./components/common/DialogHost.jsx";
 import { syncAndCheckAchievements } from "./lib/achievementSync.js";
 import ScrollToTop from "./components/common/ScrollToTop.jsx";
+import PageTitle from "./components/common/PageTitle.jsx";
+import { pages, preloadCurrentPage } from "./app/pages.js";
 import { clearPasswordRecovery, isPasswordRecoveryPending, markPasswordRecovery } from "./lib/passwordRecovery.js";
 
-const Community = lazy(() => import("./components/Community/community.jsx"));
-const Layout = lazy(() => import("./app/Layout.jsx"));
-const NotFound = lazy(() => import("./components/common/NotFound.jsx"));
-const TryLesson = lazy(() => import("./components/Welcome/TryLesson.jsx"));
-const SignupPage = lazy(() => import("./components/Auth/SignupForm.jsx"));
-const Overview = lazy(() => import("./components/Dashboard/Overview.jsx"));
-const Study = lazy(() => import("./components/Study/StudyHome.jsx"));
-const LoginPage = lazy(() => import("./components/Auth/LoginForm.jsx"));
-const PlannerPage = lazy(() => import("./components/Planner/Planner.jsx"));
-const StudyEnvironment = lazy(() => import("./components/Study/studyEnviron/StudyEnvironment.jsx"));
-const Library = lazy(() => import("./components/Library/Library.jsx"));
-const ReviewPage = lazy(() => import("./components/Review/ReviewPage.jsx"));
-const Progress = lazy(() => import("./components/Progress/Progress.jsx"));
-const NoteDetail = lazy(() => import("./components/Study/NoteDetail.jsx"));
-const Onboarding = lazy(() => import("./components/Auth/Onboarding.jsx"));
-const AuthCallback = lazy(() => import("./components/Auth/callback/page.jsx"));
-const AuthConfirm = lazy(() => import("./components/Auth/AuthConfirm.jsx"));
-const AuthConfirmed = lazy(() => import("./components/Auth/AuthConfirmed.jsx"));
-const ResetPassword = lazy(() => import("./components/Auth/ResetPassword.jsx"));
-const Settings = lazy(() => import("./components/Settings/Settings.jsx"));
-const FAQ = lazy(() => import("./components/FAQ/FAQ.jsx"));
-const StudyHistoryDetail = lazy(() => import("./components/Study/StudyHistoryDetail.jsx"));
-const NotificationsPage = lazy(() => import("./components/Notifications/NotificationsPage.jsx"));
-const AchievementsPage = lazy(() => import("./components/Community/AchievementsPage.jsx"));
-const Shop = lazy(() => import("./components/Shop/Shop.jsx"));
-const TermsOfService = lazy(() => import("./components/Legal/TermsOfService.jsx"));
-const PrivacyPolicy = lazy(() => import("./components/Legal/PrivacyPolicy.jsx"));
+const Community = lazy(pages.Community);
+const Layout = lazy(pages.Layout);
+const NotFound = lazy(pages.NotFound);
+const TryLesson = lazy(pages.TryLesson);
+const SignupPage = lazy(pages.SignupPage);
+const Overview = lazy(pages.Overview);
+const Study = lazy(pages.Study);
+const LoginPage = lazy(pages.LoginPage);
+const PlannerPage = lazy(pages.PlannerPage);
+const StudyEnvironment = lazy(pages.StudyEnvironment);
+const Library = lazy(pages.Library);
+const ReviewPage = lazy(pages.ReviewPage);
+const Progress = lazy(pages.Progress);
+const NoteDetail = lazy(pages.NoteDetail);
+const Onboarding = lazy(pages.Onboarding);
+const AuthCallback = lazy(pages.AuthCallback);
+const AuthConfirm = lazy(pages.AuthConfirm);
+const AuthConfirmed = lazy(pages.AuthConfirmed);
+const ResetPassword = lazy(pages.ResetPassword);
+const Settings = lazy(pages.Settings);
+const FAQ = lazy(pages.FAQ);
+const StudyHistoryDetail = lazy(pages.StudyHistoryDetail);
+const NotificationsPage = lazy(pages.NotificationsPage);
+const AchievementsPage = lazy(pages.AchievementsPage);
+const Shop = lazy(pages.Shop);
+const TermsOfService = lazy(pages.TermsOfService);
+const PrivacyPolicy = lazy(pages.PrivacyPolicy);
+
+// A signed-in student's page downloads while the sign-in is being checked, not after it.
+if (storedSession()) preloadCurrentPage();
 
 function LegacyStudyRouteRedirect() {
   const location = useLocation();
@@ -54,8 +59,8 @@ async function checkOnboardingCompletion(userId) {
   } catch (storageError) {
     console.warn("Unable to read cached onboarding status:", storageError);
   }
-  // Onboarding is never undone, so a student without a connection doesn't have to wait for the check.
-  if (cached === "true" && navigator.onLine === false) return true;
+  // Onboarding is never undone, so a student who has finished it doesn't have to wait for the check.
+  if (cached === "true") return true;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -78,12 +83,10 @@ async function checkOnboardingCompletion(userId) {
       return completed;
     } catch (error) {
       lastError = error;
-      if (cached === "true") break;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
     }
   }
 
-  if (cached === "true") return true;
   if (cached === "false") return false;
 
   throw lastError || new Error("Unable to determine onboarding status.");
@@ -278,6 +281,7 @@ function App() {
       ) : (
         <BrowserRouter>
           <ScrollToTop />
+          <PageTitle signedIn={Boolean(session)} />
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-slate-950 p-6"><LoadingCompanion message="Loading page..." /></div>}>
             {session ? (
               <Routes>

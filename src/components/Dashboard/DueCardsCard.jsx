@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
 import { isReviewSetupMissing, loadReviewQueue } from "../../lib/reviewService.js";
 
-function DueCardsCard() {
+function DueCardsCard({ onReady }) {
   const { userId } = useProfile();
   const [review, setReview] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -18,7 +18,8 @@ function DueCardsCard() {
       console.error("Unable to load cards due today:", error);
       setFailed(!isReviewSetupMissing(error));
     }
-  }, [userId]);
+    onReady?.("cards");
+  }, [userId, onReady]);
 
   useEffect(() => {
     load();

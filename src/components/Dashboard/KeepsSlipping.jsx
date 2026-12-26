@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Play, Calendar, Trash2, Clock, AlertTriangle, RefreshCw, Check } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import useSlippingSessions from "../../hooks/useSlippingSessions";
 import { getOverdueDuration, getSessionStartDate, formatTimeSlot } from "../../lib/plannerUtils";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { toDate } from "../../lib/dates";
 import ResponsiveSheet from "../common/ResponsiveSheet";
 
@@ -36,7 +36,7 @@ function formatOriginalScheduledTime(session) {
 const pad = (val) => String(val).padStart(2, "0");
 const localDateStr = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-function KeepsSlipping() {
+function KeepsSlipping({ onReady }) {
   const navigate = useNavigate();
   const { slipping, loading, error, refetch } = useSlippingSessions();
 
@@ -51,8 +51,12 @@ function KeepsSlipping() {
   const [deleteSessionTarget, setDeleteSessionTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Render nothing when no slipping sessions (and not loading/error)
-  if (!loading && !error && slipping.length === 0) {
+  useEffect(() => {
+    if (!loading) onReady?.("slipping");
+  }, [loading, onReady]);
+
+  // Most students have none, so nothing is shown while checking.
+  if (!error && slipping.length === 0) {
     return null;
   }
 
@@ -93,7 +97,7 @@ function KeepsSlipping() {
     setRescheduleError("");
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error("User not authenticated");
 
       const updatePayload = {
@@ -125,7 +129,7 @@ function KeepsSlipping() {
     setDeleting(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error("User not authenticated");
 
       const { error: delErr } = await supabase
@@ -157,7 +161,7 @@ function KeepsSlipping() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img
-            src="/logo4-removebg-preview.png"
+            src="/owl/lumo-sad-small.webp"
             alt="Lumo mascot looking sad"
             className="h-12 w-12 shrink-0 object-contain"
           />
@@ -166,7 +170,7 @@ function KeepsSlipping() {
               <h2 id="keeps-slipping-title" className="text-lg font-bold text-slate-900 dark:text-white">
                 Keeps slipping
               </h2>
-              {!loading && !error && (
+              {!error && (
                 <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {slipping.length}
                 </span>
@@ -190,20 +194,8 @@ function KeepsSlipping() {
         )}
       </div>
 
-      {/* Loading Skeleton */}
-      {loading && (
-        <div className="space-y-3" aria-busy="true" aria-label="Loading slipping sessions">
-          {Array.from({ length: 2 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="h-20 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60"
-            />
-          ))}
-        </div>
-      )}
-
       {/* Error state */}
-      {!loading && error && (
+      {error && (
         <div className="flex items-center justify-between rounded-xl bg-rose-50 p-4 text-xs font-medium text-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
           <span>Unable to check slipping sessions.</span>
           <button
@@ -217,7 +209,7 @@ function KeepsSlipping() {
       )}
 
       {/* Slipping session cards */}
-      {!loading && !error && slipping.length > 0 && (
+      {!error && slipping.length > 0 && (
         <div className="space-y-3">
           {slipping.map((session) => {
             const title = session.title || session.Topic || session.Subject || "Study Session";

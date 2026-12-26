@@ -145,6 +145,16 @@ function Layout({ session, needsOnboarding }) {
       <AITutorProvider session={session}>
         <GuideProvider>
         <div className="mainapp">
+        <a
+          href="#content"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("content")?.focus();
+          }}
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[1300] focus:rounded-xl focus:bg-emerald-700 focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white"
+        >
+          Skip to content
+        </a>
         {isDesktop && <Sidebar isOpen={isSidebarExpanded} toggleSidebar={toggleSidebar} user={user} />}
 
         <div
@@ -165,7 +175,7 @@ function Layout({ session, needsOnboarding }) {
             </div>
           )}
 
-          <div key={location.pathname} className="page-enter">
+          <div key={location.pathname} id="content" tabIndex={-1} className="page-enter min-h-[calc(100dvh-5rem)]">
             {isFullWidthPage ? (
               <ErrorBoundary inline><Outlet /></ErrorBoundary>
             ) : (
@@ -173,9 +183,9 @@ function Layout({ session, needsOnboarding }) {
                 <div className="min-w-0 flex-1">
                   <ErrorBoundary inline><Outlet /></ErrorBoundary>
                 </div>
-                <section className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[312px] xl:shrink-0 xl:pl-0 xl:pr-8">
+                <aside aria-label="Motivation and brain teaser" className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[312px] xl:shrink-0 xl:pl-0 xl:pr-8">
                   <GlobalStudyCompanion />
-                </section>
+                </aside>
               </div>
             )}
           </div>

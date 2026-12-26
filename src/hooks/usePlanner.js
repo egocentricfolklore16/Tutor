@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import supabase from '../lib/supabase.js';
+import supabase, { getSignedInUser } from '../lib/supabase.js';
 import {
   addMinutesToTime,
   calculateMinutesBetween,
@@ -129,7 +129,7 @@ export function usePlannerActivities(dateRange = {}) {
       setIsLoading(true);
       setError(null);
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) {
         setActivities([]);
         setRecurringRules([]);
@@ -393,7 +393,7 @@ export function useCreateActivity() {
     setError(null);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error('User not authenticated');
 
       const targetType = payload.type;
@@ -507,7 +507,7 @@ export function useCreateActivity() {
     setIsSaving(true);
     setError(null);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error('User not authenticated');
       const { error: err } = await supabase.from('Study').insert(payloads.map((payload) => toStudyRow(payload, user.id)));
       if (err) throw err;
@@ -532,7 +532,7 @@ export function useUpdateActivity() {
     setError(null);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error('User not authenticated');
 
       const { id, type: targetType } = resolvePlannerTarget(idInput, payload.type);
@@ -659,7 +659,7 @@ export function useDeleteActivity() {
     setError(null);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error('User not authenticated');
 
       const { id, table } = resolvePlannerTarget(activityIdInput, activityType);

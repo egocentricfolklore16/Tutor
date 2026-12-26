@@ -25,7 +25,7 @@ import {
   Edit2,
   Sparkles,
 } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import Avatar from "../common/Avatar";
 import FriendPicker from "./FriendPicker";
 import { sanitizeUrl } from "../../lib/communityChat";
@@ -239,7 +239,7 @@ export default function VirtualStudyRoom() {
       try {
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await getSignedInUser();
         if (!user) throw new Error("Unauthenticated");
         if (isMounted) setCurrentUserId(user.id);
 

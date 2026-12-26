@@ -208,7 +208,7 @@ export function ProfileProvider({ user, children }) {
     if (error) console.error("Unable to save dark mode preference:", error);
   };
 
-  return <ProfileContext.Provider value={{ userId: user?.id, profile, isLoading, refreshProfile: loadProfile, darkMode, toggleDarkMode }}>{children}</ProfileContext.Provider>;
+  return <ProfileContext.Provider value={{ user, userId: user?.id, profile, isLoading, refreshProfile: loadProfile, darkMode, toggleDarkMode }}>{children}</ProfileContext.Provider>;
 }
 
 export function useProfile() {

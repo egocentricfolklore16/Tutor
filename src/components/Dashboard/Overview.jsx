@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ContinueCard from "./ContinueCard";
 import DueCardsCard from "./DueCardsCard";
 import ExamCard from "./ExamCard";
@@ -10,94 +10,42 @@ import { useGamification, QuestList } from "../../features/gamification";
 import PageContainer from "../common/PageContainer";
 import { useSkillMap } from "../../hooks/useSkillMap";
 import { countToPractise } from "../../lib/skillMap.js";
-import supabase from "../../lib/supabase";
+import { hasConnection } from "../../lib/connection.js";
 import FeedbackDialog from "../common/FeedbackDialog";
 
-// Typing Animation Component
-const TypingText = ({ text, typingSpeed = 75, showCursor = true }) => {
-  const [displayText, setDisplayText] = useState("");
-  const [isTyping, setIsTyping] = useState(true);
+// These cards appear or not depending on what the student has. They are shown together, so that nothing jumps.
+const CARDS = ["exam", "cards", "challenges", "slipping"];
+const CARDS_WAIT_MS = 2500;
+const OFFLINE_WAIT_MS = 200;
 
+function useCardsReady() {
+  const [ready, setReady] = useState(false);
+  const waiting = useRef(new Set(CARDS));
+  const onReady = useCallback((card) => {
+    waiting.current.delete(card);
+    if (!waiting.current.size) setReady(true);
+  }, []);
+
+  // One slow answer must not hide the others. Without a connection, only what is on this device can answer.
   useEffect(() => {
-    if (!text) return;
+    const timer = setTimeout(() => setReady(true), hasConnection() ? CARDS_WAIT_MS : OFFLINE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) {
-      setDisplayText(text);
-      setIsTyping(false);
-      return;
-    }
-
-    let index = 0;
-    setDisplayText("");
-    setIsTyping(true);
-
-    const typingInterval = setInterval(() => {
-      if (index < text.length) {
-        setDisplayText(text.slice(0, index + 1));
-        index++;
-      } else {
-        setIsTyping(false);
-        clearInterval(typingInterval);
-      }
-    }, typingSpeed);
-
-    return () => clearInterval(typingInterval);
-  }, [text, typingSpeed]);
-
-  return (
-    <span>
-      {displayText}
-      {showCursor && isTyping && (
-        <span className="ml-1 inline-block h-6 w-0.5 bg-emerald-600 motion-safe:animate-pulse" />
-      )}
-    </span>
-  );
-};
+  return [ready, onReady];
+}
 
 function Overview() {
-  const { profile, isLoading: isProfileLoading } = useProfile();
+  const { user, profile, isLoading: isProfileLoading } = useProfile();
   const { streak } = useGamification();
-  const [userName, setUserName] = useState("");
-  const [user, setUser] = useState(null);
-  const [greeting, setGreeting] = useState({ heading: "", paragraph: "" });
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { skills } = useSkillMap();
   const toPractise = countToPractise(skills || []);
   const hour = new Date().getHours();
   const timeOfDay = hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening";
 
-  useEffect(() => {
-    const getUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setUser(user);
-      }
-    };
-    getUser();
-  }, []);
-
-  useEffect(() => {
-    if (!isProfileLoading && userName) {
-      const rawUser = userName || "Guest";
-      const user = rawUser.split("?")[0];
-      const hour = new Date().getHours();
-      const timeOfDay = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-
-      setGreeting({
-        heading: `${timeOfDay}, ${user}`,
-        paragraph: toPractise
-          ? `You have ${toPractise} topic${toPractise === 1 ? "" : "s"} to practise.`
-          : "One small step today is enough.",
-      });
-    }
-  }, [isProfileLoading, userName, toPractise]);
-
-  useEffect(() => {
-    if (!isProfileLoading && profile) {
-      setUserName(profile.full_name || "Learner");
-    }
-  }, [isProfileLoading, profile]);
+  const name = (profile?.full_name || user?.user_metadata?.full_name || "").split("?")[0].trim() || (isProfileLoading ? "" : "Learner");
+  const [cardsReady, onReady] = useCardsReady();
 
   return (
     <PageContainer maxWidth="max-w-7xl" className="space-y-5">
@@ -108,24 +56,33 @@ function Overview() {
           </div>
 
           <div className="mt-3 flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/50"><img src="/owl/logo3.webp" alt="Lumo mascot" className="h-9 w-9 object-contain" /></div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/50"><img src="/owl/lumo-pointing-small.webp" alt="Lumo mascot" className="h-9 w-9 object-contain" /></div>
             <h1 id="dashboard-greeting-title" className="min-w-0 text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
-              <TypingText text={greeting.heading} typingSpeed={75} showCursor={true} />
+              Good {timeOfDay.toLowerCase()}{name && `, ${name}`}
             </h1>
           </div>
 
-          <p className="mt-2 pl-14 text-sm text-slate-600 dark:text-slate-400">{greeting.paragraph}</p>
-          {profile?.primary_goal && <p className="mt-1 pl-14 text-xs text-slate-500 dark:text-slate-400">Focus: <span className="font-semibold text-slate-700 dark:text-slate-300">{profile.primary_goal}</span></p>}
+          <p className="mt-2 pl-14 text-sm text-slate-600 dark:text-slate-400">{toPractise ? `You have ${toPractise} topic${toPractise === 1 ? "" : "s"} to practise.` : "One small step today is enough."}</p>
+          {(isProfileLoading || profile?.primary_goal) && <p className="mt-1 min-h-4 pl-14 text-xs text-slate-500 dark:text-slate-400">{profile?.primary_goal && <>Focus: <span className="font-semibold text-slate-700 dark:text-slate-300">{profile.primary_goal}</span></>}</p>}
         </section>
 
       </div>
 
       <ContinueCard />
-      <ExamCard />
-      <DueCardsCard />
-      <QuestList />
-      <div className="empty:hidden"><KeepsSlipping /></div>
-      <DashboardStatsBar toPractise={toPractise} streakDays={streak.error ? null : streak.currentStreak} />
+      {!cardsReady && (
+        <div role="status" className="space-y-5">
+          <span className="sr-only">Loading your plan for today</span>
+          <div className="h-28 rounded-2xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-900" />
+          <div className="h-80 rounded-2xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-900" />
+        </div>
+      )}
+      <div className={cardsReady ? "space-y-5" : "hidden"}>
+        <ExamCard onReady={onReady} />
+        <DueCardsCard onReady={onReady} />
+        <QuestList onReady={onReady} />
+        <div className="empty:hidden"><KeepsSlipping onReady={onReady} /></div>
+        <DashboardStatsBar toPractise={toPractise} streakDays={streak.error ? null : streak.currentStreak} />
+      </div>
 
       <div className="flex justify-center">
         <button

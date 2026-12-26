@@ -403,7 +403,7 @@ function Library({ session }) {
       <Link
         to={`/courses/${sessionId}`}
         onClick={(event) => event.stopPropagation()}
-        className="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 motion-reduce:transition-none"
+        className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 motion-reduce:transition-none"
         title="Open Course"
       >
         <span className="min-w-0 truncate" title={label}>{label}</span>

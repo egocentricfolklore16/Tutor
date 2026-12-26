@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import supabase from "../lib/supabase";
+import supabase, { getSignedInUser } from "../lib/supabase";
 import { toDate, toTime } from "../lib/dates";
 import { scheduleGroupSessionReminders, getNotificationPreferences } from "../lib/notifications";
 import { useRealtimeTables } from "../lib/realtime/index.js";
@@ -25,7 +25,7 @@ export function useCombinedSessions() {
     setLoading(true);
     setError(null);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) {
         setSessions([]);
         setLoading(false);

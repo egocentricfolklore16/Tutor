@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useLayoutEffect } from "react";
 import { Bell, X, ShieldAlert, Smartphone } from "lucide-react";
 import { useNotifications } from "../../hooks/useNotifications";
 
@@ -9,7 +9,8 @@ export default function NotificationPromptCard({ userId, onDismiss }) {
   const { permissionState, enable, loading, error } = useNotifications(userId);
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
+  // Decided before the page is drawn, so that the card doesn't push the page down.
+  useLayoutEffect(() => {
     if (!userId) {
       setVisible(false);
       return;
@@ -65,8 +66,8 @@ export default function NotificationPromptCard({ userId, onDismiss }) {
       <button
         type="button"
         onClick={handleDismiss}
-        className="absolute right-3 top-3 text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200"
-        title="Dismiss prompt"
+        className="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-200"
+        aria-label="Dismiss" title="Dismiss"
       >
         <X size={18} />
       </button>
@@ -77,14 +78,14 @@ export default function NotificationPromptCard({ userId, onDismiss }) {
         </div>
 
         <div className="flex-1">
-          <h4 className="font-bold text-sm text-emerald-900 dark:text-emerald-200">
+          <h2 className="font-bold text-sm text-emerald-900 dark:text-emerald-200">
             Never miss a course or streak!
-          </h4>
+          </h2>
           <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
             Enable web push notifications to get reminders before scheduled sessions and streak alerts even when the tab is closed.
           </p>
 
-          {error && <p className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
+          {error && <p role="alert" className="mt-2 text-xs font-semibold text-rose-600 dark:text-rose-400">{error}</p>}
 
           <div className="mt-3 flex items-center gap-3">
             {permissionState === "denied" ? (
@@ -106,7 +107,7 @@ export default function NotificationPromptCard({ userId, onDismiss }) {
                 type="button"
                 onClick={enable}
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
               >
                 <Bell size={14} />
                 {loading ? "Enabling..." : "Enable notifications"}
@@ -116,7 +117,7 @@ export default function NotificationPromptCard({ userId, onDismiss }) {
             <button
               type="button"
               onClick={handleDismiss}
-              className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+              className="min-h-11 px-2 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
             >
               Maybe later
             </button>

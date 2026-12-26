@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { ArrowRight, Award, Star } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import supabase from "../../lib/supabase";
+import { getSignedInUser } from "../../lib/supabase";
 import { gamificationService, BadgeGrid } from "../../features/gamification";
 import { useRealtimeTables } from "../../lib/realtime";
 
@@ -18,7 +18,7 @@ function AchievementsCard() {
     try {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await getSignedInUser();
 
       if (!user) {
         setAchievements([]);
@@ -41,7 +41,7 @@ function AchievementsCard() {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    getSignedInUser().then(({ data: { user } }) => {
       if (active) setUserId(user?.id || null);
     });
     return () => {
@@ -93,7 +93,7 @@ function AchievementsCard() {
       <button
         type="button"
         onClick={() => navigate("/achievements")}
-        className="mt-5 inline-flex items-center gap-2 text-sm font-bold hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded-md"
+        className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-bold hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current rounded-md"
       >
         View achievements <ArrowRight className="h-4 w-4" />
       </button>

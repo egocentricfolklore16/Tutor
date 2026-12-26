@@ -16,7 +16,7 @@ import {
   X,
   Clock,
 } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { sendFriendRequest } from "../../features/community/services/friendsService";
 import Avatar from "../common/Avatar";
 import PageContainer from "../common/PageContainer";
@@ -54,7 +54,7 @@ export default function UserProfilePage() {
       try {
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await getSignedInUser();
         if (isMounted) setCurrentUserId(user?.id || null);
 
         // 1. Fetch public profile

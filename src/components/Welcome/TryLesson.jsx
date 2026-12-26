@@ -84,7 +84,7 @@ export default function TryLesson() {
     <div className="flex min-h-dvh flex-col bg-white text-slate-900">
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-5 py-4">
         <span className="flex items-center gap-2 text-lg font-bold">
-          <img src="/owl/logo3.webp" alt="" className="h-9 w-9 object-contain" /> Hyper Tutor
+          <img src="/owl/lumo-pointing-small.webp" alt="" className="h-9 w-9 object-contain" /> Hyper Tutor
         </span>
         <Link to="/login" className={`inline-flex min-h-11 items-center rounded-xl px-3 font-semibold text-emerald-800 hover:underline ${FOCUS}`}>Log in</Link>
       </header>

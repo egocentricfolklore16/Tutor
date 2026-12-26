@@ -36,7 +36,7 @@ import { getSubjectChoices } from "../../lib/userSubjects.js";
 import { getLocalDateKey } from "../../lib/plannerUtils.js";
 
 const PlannerPage = () => {
-  const { profile } = useProfile();
+  const { userId, profile } = useProfile();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [activityFilter, setActivityFilter] = useState("all");
@@ -312,7 +312,7 @@ const PlannerPage = () => {
       </button>
 
       <div className="mb-6">
-        <NotificationPromptCard userId={profile?.user_id} />
+        <NotificationPromptCard userId={userId} />
       </div>
 
       {fetchError && (

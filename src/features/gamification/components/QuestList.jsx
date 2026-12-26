@@ -127,7 +127,7 @@ function ChallengeSkeleton() {
   );
 }
 
-export function QuestList() {
+export function QuestList({ onReady }) {
   const { refreshProfile } = useProfile();
   const { xp } = useGamification();
   const [questData, setQuestData] = useState(null);
@@ -152,8 +152,9 @@ export function QuestList() {
       setError(fetchError?.message || "Failed to load challenges.");
     } finally {
       setIsLoading(false);
+      onReady?.("challenges");
     }
-  }, [refreshProfile]);
+  }, [refreshProfile, onReady]);
 
   useEffect(() => {
     fetchQuests();

@@ -1,4 +1,4 @@
-import supabase from "../../../lib/supabase.js";
+import supabase, { getSignedInUser } from "../../../lib/supabase.js";
 
 export async function fetchExploreGroups({ search = "", subject = "all", privacy = "all", limit = 20, offset = 0 } = {}) {
   const { data, error } = await supabase.rpc("get_explore_groups", {
@@ -162,7 +162,7 @@ export async function deleteGroup(groupId) {
 }
 
 export async function inviteFriendToGroup(groupId, inviteeId) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await getSignedInUser();
   if (!user) throw new Error("Must be logged in to send invites.");
 
   const { data, error } = await supabase

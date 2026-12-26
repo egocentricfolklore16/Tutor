@@ -42,6 +42,16 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 /** The last sign-in on this device, for when there is no connection to renew it. */
 export const storedSession = () => readStoredSession(supabaseUrl);
 
+/**
+ * Who is signed in, with the same answer as supabase.auth.getUser() but without a request to the server each time.
+ * It only decides what to ask for. The database checks the sign-in itself on every request.
+ */
+export async function getSignedInUser() {
+  const { data, error } = await supabase.auth.getSession();
+  const user = data?.session?.user ?? null;
+  return { data: { user }, error: error ?? (user ? null : new Error("You're signed out. Please sign in again.")) };
+}
+
 if (typeof window !== "undefined" && window.__E2E_SESSION__) {
   const mockUser = window.__E2E_SESSION__.user;
   const mockSession = window.__E2E_SESSION__;

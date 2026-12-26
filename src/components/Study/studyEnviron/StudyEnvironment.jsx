@@ -19,7 +19,7 @@ import {
   Flame,
   Trophy,
 } from "lucide-react";
-import supabase from "../../../lib/supabase";
+import supabase, { getSignedInUser } from "../../../lib/supabase";
 import { formatTimeSlot } from "../../../lib/plannerUtils.js";
 import { useAITutor } from "../../../app/AITutorContext";
 import { confirmAction } from "../../common/dialogs.js";
@@ -130,7 +130,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     const fetchProfile = async () => {
       const {
         data: { user: authUser },
-      } = await supabase.auth.getUser();
+      } = await getSignedInUser();
 
       if (!authUser) return;
 
@@ -292,7 +292,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6 py-8 text-center text-slate-900 dark:bg-[#18211f] dark:text-slate-100">
         <div className="flex w-full max-w-xl flex-col items-center">
-          <img src="/logo8-removebg-preview.png" alt="Lumo celebrating session completion" className="h-48 w-48 object-contain sm:h-64 sm:w-64" />
+          <img src="/owl/logo8-removebg-preview.webp" alt="Lumo celebrating session completion" className="h-48 w-48 object-contain sm:h-64 sm:w-64" />
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">Session complete</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">Great work staying focused!</h1>
 

@@ -272,7 +272,7 @@ export function LevelRoadmap({
           <div className="text-center">
             <div className="relative mx-auto mb-2 w-fit">
               <Sparkles className="absolute -right-3 top-0 h-5 w-5 text-amber-400" />
-              <img src="/logo8-removebg-preview.png" alt="" className="roadmap-mascot-float h-20 w-20 object-contain" />
+              <img src="/owl/lumo-happy-small.webp" alt="" className="roadmap-mascot-float h-20 w-20 object-contain" />
             </div>
             <h2 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white">LEVEL UP!</h2>
             <p className="mt-1 text-lg font-bold text-amber-600 dark:text-amber-400">
@@ -308,7 +308,7 @@ export function LevelRoadmap({
           </div>
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
             <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-3 dark:border-white/10 dark:bg-white/5">
-              <img src="/logo8-removebg-preview.png" alt="" className="roadmap-mascot-float h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12" />
+              <img src="/owl/lumo-happy-small.webp" alt="" className="roadmap-mascot-float h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12" />
               <p className="max-w-32 text-xs font-medium leading-4 text-slate-700 dark:text-emerald-100 sm:max-w-36">Ready to learn something new?</p>
             </div>
             <button
@@ -453,7 +453,7 @@ export function LevelRoadmap({
                         >
                           <div className="relative">
                             <img
-                              src="/logo8-removebg-preview.png"
+                              src="/owl/lumo-happy-small.webp"
                               alt=""
                               className="roadmap-mascot-float h-9 w-9 object-contain drop-shadow-md"
                             />

@@ -19,7 +19,7 @@ import {
   Sparkles,
   LockKeyholeOpen,
 } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { useRealtimeTables } from "../../lib/realtime/index.js";
 import Avatar from "../common/Avatar";
 import PageContainer from "../common/PageContainer";
@@ -70,7 +70,7 @@ export default function ForumPostDetail() {
     try {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await getSignedInUser();
       setCurrentUserId(user?.id || null);
 
       // 1. Increment view count

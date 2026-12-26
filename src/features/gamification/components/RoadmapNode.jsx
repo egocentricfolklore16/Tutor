@@ -46,7 +46,7 @@ export const RoadmapNode = memo(function RoadmapNode({
         </div>
         {isNextMilestone && (
           <img
-            src="/logo4-removebg-preview.png"
+            src="/owl/lumo-sad-small.webp"
             alt=""
             aria-hidden="true"
             className="roadmap-ambient-float absolute -right-5 -top-3 h-9 w-9 object-contain"
@@ -102,7 +102,7 @@ export const RoadmapNode = memo(function RoadmapNode({
     >
       {isNextMilestone && (
         <img
-          src="/logo4-removebg-preview.png"
+          src="/owl/lumo-sad-small.webp"
           alt=""
           aria-hidden="true"
           className="roadmap-ambient-float absolute -left-6 -top-3 z-20 h-9 w-9 object-contain"
@@ -135,7 +135,7 @@ export const RoadmapNode = memo(function RoadmapNode({
             }`}
           >
             {isDone && isMilestone && (
-              <img src="/logo8-removebg-preview.png" alt="" aria-hidden="true" className="roadmap-mascot-float inline-block h-4 w-4 align-middle" />
+              <img src="/owl/lumo-happy-small.webp" alt="" aria-hidden="true" className="roadmap-mascot-float inline-block h-4 w-4 align-middle" />
             )}
             {isCurrent ? `Level ${level}` : milestoneTitle || `Level ${level}`}
           </p>

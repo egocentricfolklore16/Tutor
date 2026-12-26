@@ -1,6 +1,6 @@
 import { CalendarCheck2, Flame, GraduationCap } from "lucide-react";
 import { useEffect, useState } from "react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 
 const cards = [
   {
@@ -42,7 +42,7 @@ function PlannerStatsBar() {
 
   useEffect(() => {
     const loadStats = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) return;
       const { start, end } = getWeekRange();
 

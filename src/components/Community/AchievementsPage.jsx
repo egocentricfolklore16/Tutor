@@ -10,7 +10,7 @@ import {
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import PageContainer from "../common/PageContainer";
 import AchievementIcon from "../common/AchievementIcon";
 import { syncAndCheckAchievements } from "../../lib/achievementSync.js";
@@ -35,7 +35,7 @@ export default function AchievementsPage({ targetUserId }) {
       if (!userId) {
         const {
           data: { user },
-        } = await supabase.auth.getUser();
+        } = await getSignedInUser();
         if (!user) throw new Error("Unauthenticated");
         userId = user.id;
 

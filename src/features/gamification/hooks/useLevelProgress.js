@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import useGamification from "./useGamification.js";
 import useLeaderboard from "../../../hooks/useLeaderboard.js";
-import supabase from "../../../lib/supabase.js";
+import supabase, { getSignedInUser } from "../../../lib/supabase.js";
 import { calculateXpLevel } from "../utils/levelCurve.js";
 
 /**
@@ -27,7 +27,7 @@ export function useLevelProgress() {
   // Fetch recent study sessions to calculate weekly study volume / estimated XP pace
   const fetchRecentActivity = useCallback(async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) {
         setIsHistoryLoading(false);
         return;

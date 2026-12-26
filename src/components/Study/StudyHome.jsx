@@ -21,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { getSubjectChoices } from "../../lib/userSubjects.js";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { toDate, toTime } from "../../lib/dates";
 import { useProfile } from "../../app/ProfileContext";
 import { deleteSession } from "../../lib/sessionService";
@@ -163,7 +163,7 @@ function StudyHome() {
     setHistoryLoading(true);
     setError("");
     try {
-      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      const { data: { user: currentUser }, error: userError } = await getSignedInUser();
       if (userError) throw userError;
       if (!currentUser) {
         setError("User not authenticated");
@@ -333,7 +333,7 @@ function StudyHome() {
     setSubmitting(true);
     setError("");
     try {
-      const { data: { user: currentUser }, error: authError } = await supabase.auth.getUser();
+      const { data: { user: currentUser }, error: authError } = await getSignedInUser();
       if (authError) throw authError;
       if (!currentUser) throw new Error("User not authenticated");
 
@@ -906,7 +906,7 @@ function StudyHome() {
             </div>
           ) : filteredHistory.length === 0 ? (
             <div className="mt-5 flex flex-col items-center rounded-xl border border-dashed border-slate-300 px-6 py-10 text-center dark:border-slate-700">
-              <img src="/owl/logo5-removebg-preview.webp" alt="" className="mb-3 h-24 w-24 object-contain" />
+              <img src="/owl/lumo-thinking-small.webp" alt="" className="mb-3 h-24 w-24 object-contain" />
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {history.length ? "No sessions match these filters." : "Your study history starts here."}
               </p>

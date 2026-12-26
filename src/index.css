@@ -1,9 +1,10 @@
 @import "tailwindcss";
+@import "@fontsource-variable/nunito";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
   --color-ht-base: #121a18;
   --color-ht-surface: #18211f;
   --color-ht-raised: #1f2b28;
@@ -50,7 +51,7 @@ html:not(.dark) {
 @layer base {
   html,
   body {
-    font-family: "Nunito", sans-serif;
+    font-family: "Nunito Variable", sans-serif;
     font-optical-sizing: auto;
     font-style: normal;
     -webkit-font-smoothing: antialiased;
@@ -66,7 +67,7 @@ html:not(.dark) {
   }
 
   .recharts-wrapper text {
-    font-family: "Nunito", sans-serif;
+    font-family: "Nunito Variable", sans-serif;
   }
 }
 
@@ -335,7 +336,15 @@ form { animation: form-enter 260ms ease-out both; }
 .settings-page button:focus-visible,
 .settings-page input:focus-visible,
 .settings-page select:focus-visible,
-.settings-page textarea:focus-visible { outline: none; box-shadow: 0 0 0 2px rgb(16 185 129 / 70%); }
+.settings-page textarea:focus-visible,
+.settings-page .settings-card input:not([type="checkbox"]):not([type="file"]):focus-visible,
+.settings-page .settings-card select:focus-visible,
+/* Moving between day, month and year in a date field only counts as plain focus. */
+input[type="date"]:focus-within,
+input[type="time"]:focus-within { outline: 2px solid #047857; outline-offset: 2px; }
+:is(.dark .settings-page) :is(button, input, select, textarea):focus-visible,
+.dark input[type="date"]:focus-within,
+.dark input[type="time"]:focus-within { outline-color: #6ee7b7 !important; }
 .dark .settings-page .text-slate-900 { color: #f1f5f9; }
 .dark .settings-page .text-slate-700 { color: #cbd5e1; }
 .dark .settings-page .text-slate-600 { color: #cbd5e1; }
@@ -1258,4 +1267,19 @@ html.dark .recharts-cartesian-axis-line,
 html.dark .recharts-cartesian-axis-tick line {
   fill: var(--color-ht-text-faint);
   stroke: var(--color-ht-text-faint) !important;
+}
+
+/* Keyboard focus is always visible. Shadows in the dark theme replace Tailwind's focus rings, so this uses an outline. */
+:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
+}
+.dark :focus-visible { outline-color: #6ee7b7; }
+/* Containers that only receive focus from code, such as the page after "Skip to content". */
+[tabindex="-1"]:focus-visible { outline: none; }
+
+/* Keeps a focused control clear of the header, and of the menu at the bottom on phones. */
+html {
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: 6rem;
 }

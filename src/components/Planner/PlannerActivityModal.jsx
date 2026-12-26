@@ -393,7 +393,7 @@ function PlannerActivityModal({
                   placeholder={isTimeBlock ? "e.g. Deep work block" : "e.g. Revise Chapter 4 Taxation"}
                   className={fieldClass}
                 />
-                <span className="absolute right-3 top-3 text-[10px] text-slate-400">
+                <span className="absolute right-3 top-3 text-[10px] text-slate-600 dark:text-slate-300">
                   {form.title.length}/100
                 </span>
               </div>
@@ -407,7 +407,8 @@ function PlannerActivityModal({
                   <button
                     type="button"
                     onClick={() => setShowNewSubjectInput(!showNewSubjectInput)}
-                    className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline dark:text-blue-400"
+                    aria-expanded={showNewSubjectInput}
+                    className="inline-flex min-h-6 items-center gap-1 text-[11px] text-blue-600 hover:underline dark:text-blue-400"
                   >
                     <Plus size={12} /> Add subject
                   </button>
@@ -416,6 +417,7 @@ function PlannerActivityModal({
                 {showNewSubjectInput ? (
                   <div className="flex items-center gap-2">
                     <input
+                      aria-label="New subject name"
                       value={newSubjectName}
                       onChange={(e) => setNewSubjectName(e.target.value)}
                       placeholder="New subject name"
@@ -431,6 +433,7 @@ function PlannerActivityModal({
                   </div>
                 ) : (
                   <select
+                    aria-label="Subject"
                     value={form.subject}
                     onChange={(e) => update("subject", e.target.value)}
                     className={fieldClass}
@@ -509,6 +512,7 @@ function PlannerActivityModal({
                 </div>
 
                 <input
+                  aria-label="Duration in minutes"
                   type="number"
                   min="5"
                   max="720"
@@ -565,6 +569,7 @@ function PlannerActivityModal({
               <div className="block text-xs font-bold text-slate-700 dark:text-slate-300">
                 <span className="mb-1.5 block">Priority</span>
                 <select
+                  aria-label="Priority"
                   value={form.priority}
                   onChange={(e) => update("priority", e.target.value)}
                   className={fieldClass}

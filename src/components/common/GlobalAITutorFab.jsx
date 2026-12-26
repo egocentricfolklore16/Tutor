@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import LumoAvatar from "./LumoAvatar";
@@ -28,6 +28,14 @@ const GlobalAITutorFab = ({ isStudyRoomOpen = false }) => {
   } = useAITutor();
   const location = useLocation();
   const navigate = useNavigate();
+  const openButton = useRef(null);
+  const wasOpen = useRef(false);
+
+  // The button is hidden while the chat is open. When the chat closes, keyboard focus returns to it instead of the top of the page.
+  useEffect(() => {
+    if (wasOpen.current && !isOpen && document.activeElement === document.body) openButton.current?.focus();
+    wasOpen.current = isOpen;
+  }, [isOpen]);
   const { profile } = useProfile();
 
   const pathLower = location.pathname.toLowerCase();
@@ -78,6 +86,7 @@ const GlobalAITutorFab = ({ isStudyRoomOpen = false }) => {
         <button
           type="button"
           onClick={handleToggle}
+          ref={openButton}
           data-guide="lumo-ai-fab"
           aria-label={hasUnread ? "Open Lumo, new message" : "Open Lumo"}
           title="Open Lumo"

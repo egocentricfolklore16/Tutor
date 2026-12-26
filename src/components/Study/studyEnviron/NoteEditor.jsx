@@ -5,6 +5,8 @@ import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
 import { OFFLINE_CHANGED } from "../../../lib/offline.js";
 import { deleteNote, readLocalNotes, readWaitingNotes, saveNote, withWaitingNotes } from "../../../lib/offlineNotes.js";
+import { NOTE_FORMATS, findNoteFormat, noteRequest } from "../../../lib/noteFormats.js";
+import { notePreview, readingMinutes } from "../../../lib/noteText.js";
 import invokeAiTutor from "../../../lib/aiTutor";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
 import { useDictation } from "../../../hooks/useDictation.js";
@@ -21,6 +23,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [showResourceOptions, setShowResourceOptions] = useState(false);
   const [useResources, setUseResources] = useState(true);
+  const [formatId, setFormatId] = useState(NOTE_FORMATS[0].id);
   const [error, setError] = useState("");
 
   const knownResourceIdsRef = useRef(null);
@@ -164,13 +167,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
         .filter((resource) => selectedResourceIds.includes(String(resource.id)))
         .map((resource) => resource.title || "Untitled resource");
       const result = await invokeAiTutor({
-        studentMessage: [
-          "Create one complete, well-organized study note for this session and save it.",
-          "Use Markdown: a short overview, descriptive headings, key points, definitions, an example and a recap.",
-          useResources && selectedTitles.length
-            ? `Base it on my existing notes and only these uploaded resources: ${selectedTitles.join("; ")}.`
-            : "Base it on the session topic and my existing notes. Do not use my uploaded resources.",
-        ].join(" "),
+        studentMessage: noteRequest({ formatId, useResources, resourceTitles: selectedTitles }),
         sessionId: studyId,
         saveToChat: false,
         clientState: {
@@ -186,7 +183,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
         syncAndCheckAchievements({ quiet: false });
       } else if (result.reply.length >= 400) {
         // Lumo wrote the note in its reply instead of saving it.
-        await persistNote({ title: `${topic || "Course"} study notes`, content: result.reply, source: "ai" });
+        await persistNote({ title: `${topic || "Course"}: ${findNoteFormat(formatId).label.toLowerCase()}`, content: result.reply, source: "ai" });
       } else {
         throw new Error("Lumo couldn't write notes this time. Please try again.");
       }
@@ -326,12 +323,26 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
         }
       >
         <div>
-          <p className="-mt-2 mb-4 text-sm text-slate-500 dark:text-slate-400">
-            Choose whether the tutor should use this session&apos;s uploaded resources.
-          </p>
+          <fieldset>
+            <legend className="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">What kind of notes?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {NOTE_FORMATS.map((format, index) => (
+                <label
+                  key={format.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-violet-500 ${formatId === format.id ? "border-violet-600 bg-violet-50 dark:border-violet-400 dark:bg-violet-950/40" : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600"} ${index === 0 ? "sm:col-span-2" : ""}`}
+                >
+                  <input type="radio" name="note-format" value={format.id} checked={formatId === format.id} onChange={() => setFormatId(format.id)} className="mt-1 accent-violet-700" />
+                  <span>
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{format.label}</span>
+                    <span className="mt-0.5 block text-xs leading-5 text-slate-600 dark:text-slate-400">{format.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-          <fieldset className="space-y-3">
-            <legend className="sr-only">Use uploaded resources</legend>
+          <fieldset className="mt-5 space-y-2">
+            <legend className="mb-2 text-sm font-bold text-slate-900 dark:text-slate-100">What should Lumo use?</legend>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <input
                 type="radio"
@@ -399,42 +410,40 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{dictation.isSupported ? "Create notes with AI, or dictate them with the microphone." : "Create a clear, organized set of notes with AI."}</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <ul className="space-y-3">
           {notes.map((note) => (
-            <article key={note.id} className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/courses/${studyId}/notes/${note.id}`)}
-                  className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
-                >
-                  <span className="block break-words font-semibold leading-6 text-slate-900 hover:text-violet-700 dark:text-slate-100 dark:hover:text-violet-300">
-                    {note.title}
-                  </span>
+            <li key={note.id} className="flex items-start gap-1 rounded-2xl border border-slate-200 bg-white p-2 transition-colors hover:border-violet-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-violet-700 motion-reduce:transition-none">
+              <button
+                type="button"
+                onClick={() => navigate(`/courses/${studyId}/notes/${note.id}`)}
+                className="group min-w-0 flex-1 rounded-xl p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+              >
+                <span className="block break-words text-base font-bold leading-6 text-slate-900 group-hover:text-violet-700 dark:text-slate-100 dark:group-hover:text-violet-300">{note.title}</span>
+                <span className="mt-1 line-clamp-2 break-words text-sm leading-6 text-slate-600 dark:text-slate-400">{notePreview(note)}</span>
+                <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                   {note.source === "ai" && (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">
-                      <Sparkles className="h-3 w-3" /> AI organized
-                    </span>
+                    <>
+                      <span className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-300"><Sparkles className="h-3 w-3" aria-hidden="true" /> By Lumo</span>
+                      <span aria-hidden="true">·</span>
+                    </>
                   )}
-                  <p className="mt-3 line-clamp-3 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-400">
-                    {note.content.replace(/[#*_>`~-]/g, "").trim()}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${note.title}`}
-                  onClick={() => removeNote(note.id)}
-                  className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:hover:bg-red-950/40"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-              <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                {new Date(note.created_at).toLocaleDateString()}{note.waiting && <span className="font-semibold text-slate-700 dark:text-slate-200"> · Waiting to be sent</span>}
-              </p>
-            </article>
+                  <span>{new Date(note.created_at).toLocaleDateString()}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{readingMinutes(note.content)} min read</span>
+                  {note.waiting && <span className="font-semibold text-slate-700 dark:text-slate-200">· Waiting to be sent</span>}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${note.title}`}
+                onClick={() => removeNote(note.id)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-slate-400 dark:hover:bg-red-950/40 motion-reduce:transition-none"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

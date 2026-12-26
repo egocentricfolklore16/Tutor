@@ -1288,3 +1288,17 @@ html {
   scroll-padding-top: 5rem;
   scroll-padding-bottom: 6rem;
 }
+
+/* Printing a note, or saving it as a PDF, leaves out the app around it. */
+@media print {
+  body:has([data-note-page]) > :not(#root),
+  body:has([data-note-page]) .mainapp > :not(.pagecontent),
+  body:has([data-note-page]) .pagecontent > :not(#content),
+  body:has([data-note-page]) #content aside { display: none !important; }
+  body:has([data-note-page]) .pagecontent { margin: 0 !important; }
+  [data-note-page],
+  [data-note-page] article > * { padding-inline: 0 !important; }
+  [data-note-page] :is(blockquote, tr, pre) { break-inside: avoid; }
+  [data-note-page] :is(h2, h3) { break-after: avoid; }
+  [data-note-page] * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

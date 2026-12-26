@@ -1,28 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Download, FileText, Pause, Play, Volume2, Square } from "lucide-react";
-import ReactMarkdown from "react-markdown";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import supabase from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
 import { hasConnection } from "../../lib/connection.js";
 import { readLocalNotes } from "../../lib/offlineNotes.js";
+import { noteBody, plainNote, readingMinutes, spokenNote } from "../../lib/noteText.js";
+import { usePrintNote } from "../../hooks/usePrintNote.js";
 import LoadingCompanion from "../common/LoadingCompanion";
+import LumoAvatar from "../common/LumoAvatar";
+import NoteContent from "./NoteContent";
 
-function stripNoteMarkup(content) {
-  return String(content || "")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/```[\s\S]*?```/g, (code) => code.replace(/```[^\n]*\n?/g, " "))
-    .replace(/[`*_~>#]/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
+const TOOL_BUTTON =
+  "flex h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-xl px-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 motion-reduce:transition-none";
+const MENU_ITEM =
+  "min-h-11 w-full rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-slate-200 dark:hover:bg-slate-800";
 
 function splitSpeechText(text, maxLength = 220) {
   const sentences = text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) || [];
@@ -56,7 +48,7 @@ function NoteDetail() {
   const location = useLocation();
   const { userId } = useProfile();
   const [note, setNote] = useState(null);
-  const [sessionStatus, setSessionStatus] = useState("");
+  const [course, setCourse] = useState(null);
   const [status, setStatus] = useState("loading");
   const [voiceState, setVoiceState] = useState("idle");
   const [isDownloadMenuOpen, setIsDownloadMenuOpen] = useState(false);
@@ -65,6 +57,8 @@ function NoteDetail() {
   const playbackIdRef = useRef(0);
   const downloadMenuRef = useRef(null);
   const downloadTimeoutsRef = useRef(new Map());
+  const body = useMemo(() => noteBody(note?.content, note?.title), [note]);
+  const printNote = usePrintNote(note?.title);
   const speechSupported = typeof window !== "undefined"
     && "speechSynthesis" in window
     && "SpeechSynthesisUtterance" in window;
@@ -109,7 +103,7 @@ function NoteDetail() {
       return;
     }
 
-    const chunks = splitSpeechText(stripNoteMarkup(note?.content));
+    const chunks = splitSpeechText(spokenNote(body));
     if (!chunks.length) return;
     window.speechSynthesis.cancel();
     speechChunksRef.current = chunks;
@@ -122,7 +116,7 @@ function NoteDetail() {
   const downloadNote = (format) => {
     if (!note) return;
     const isMarkdown = format === "md";
-    const contents = isMarkdown ? note.content || "" : stripNoteMarkup(note.content);
+    const contents = isMarkdown ? note.content || "" : plainNote(note.content);
     const safeTitle = String(note.title || "note").replace(/[\\/:*?"<>|\r\n]+/g, "-").trim() || "note";
     const blob = new Blob([contents], { type: `${isMarkdown ? "text/markdown" : "text/plain"};charset=utf-8` });
     const objectUrl = URL.createObjectURL(blob);
@@ -151,11 +145,11 @@ function NoteDetail() {
       const [{ data, error }, { data: study }] = await Promise.all([
         supabase
           .from("session_notes")
-          .select("id, session_id, title, content, created_at")
+          .select("id, session_id, title, content, source, created_at")
           .eq("id", noteId)
           .maybeSingle(),
         // Notes kept from a finished course, or written in the Library, have no course to look up.
-        Studyid === "library" ? { data: null } : supabase.from("Study").select("Status").eq("id", Studyid).maybeSingle(),
+        Studyid === "library" ? { data: null } : supabase.from("Study").select("Subject, Topic").eq("id", Studyid).maybeSingle(),
       ]);
 
       if (error && local) {
@@ -168,7 +162,7 @@ function NoteDetail() {
           return;
         }
         setNote(data);
-        setSessionStatus(study?.Status || "");
+        setCourse(study);
         setStatus("ready");
       }
     };
@@ -208,14 +202,6 @@ function NoteDetail() {
     };
   }, [isDownloadMenuOpen]);
 
-  const theme = {
-    "very important": { page: "bg-red-50/70 dark:bg-slate-950", accent: "text-red-700 dark:text-red-400", button: "bg-red-600 hover:bg-red-700", border: "border-red-200 dark:border-red-900/50", soft: "border-red-100 dark:border-slate-800" },
-    medium: { page: "bg-orange-50/70 dark:bg-slate-950", accent: "text-orange-700 dark:text-orange-400", button: "bg-orange-600 hover:bg-orange-700", border: "border-orange-200 dark:border-orange-900/50", soft: "border-orange-100 dark:border-slate-800" },
-    "not so important": { page: "bg-green-50/70 dark:bg-slate-950", accent: "text-green-700 dark:text-emerald-400", button: "bg-green-600 hover:bg-green-700", border: "border-green-200 dark:border-emerald-900/50", soft: "border-green-100 dark:border-slate-800" },
-    default: { page: "bg-slate-50 dark:bg-slate-950", accent: "text-slate-700 dark:text-slate-300", button: "bg-slate-600 hover:bg-slate-700", border: "border-slate-200 dark:border-slate-800", soft: "border-slate-100 dark:border-slate-800" },
-  }[sessionStatus.trim().toLowerCase()] || {
-    page: "bg-slate-50 dark:bg-slate-950", accent: "text-slate-700 dark:text-slate-300", button: "bg-slate-600 hover:bg-slate-700", border: "border-slate-200 dark:border-slate-800", soft: "border-slate-100 dark:border-slate-800",
-  };
   const historyReturnPath = location.state?.returnTo;
   const backPath = typeof historyReturnPath === "string" && /^\/(?:Library|courses\/history\/[^/]+)$/.test(historyReturnPath)
     ? historyReturnPath
@@ -231,88 +217,70 @@ function NoteDetail() {
   );
   if (status === "error") return <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8"><div className="mx-auto max-w-3xl rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-red-700 dark:text-red-300">Unable to load this note. Check your connection and try again.</div></main>;
 
+  const courseName = [course?.Subject, course?.Topic].filter(Boolean).join(" · ");
+  const voiceLabel = !speechSupported
+    ? "Reading aloud is not supported in this browser"
+    : { reading: "Pause reading", paused: "Resume reading", idle: "Read note aloud" }[voiceState];
+  const VoiceIcon = { reading: Pause, paused: Play, idle: Volume2 }[voiceState];
+
   return (
-    <div className={`min-h-screen ${theme.page}`}>
-      <main className="px-5 py-8 md:px-10">
+    <div data-note-page className="px-4 py-6 sm:px-5 md:px-10 md:py-8">
       <div className="mx-auto max-w-3xl">
-        <button type="button" onClick={() => navigate(backPath)} className={`mb-6 inline-flex items-center gap-2 text-sm font-semibold ${theme.accent}`}>
-          <ArrowLeft className="h-4 w-4" /> {backPath === "/Library" ? "Back to Library" : "Back to notes"}
+        <button
+          type="button"
+          onClick={() => navigate(backPath)}
+          className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl pr-3 text-sm font-semibold text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-300 print:hidden"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {backPath === "/Library" ? "Back to Library" : "Back to notes"}
         </button>
-        <article className={`rounded-xl border ${theme.border} bg-white dark:bg-slate-900 p-6 shadow-sm md:p-10`}>
-          <div className={`mb-6 flex items-start justify-between gap-3 border-b ${theme.soft} pb-6`}>
-            <div className="flex min-w-0 items-start gap-3">
-              <FileText className={`mt-1 h-6 w-6 shrink-0 ${theme.accent}`} />
-              <div className="min-w-0">
-                <h1 className="break-words text-2xl font-bold text-slate-900 dark:text-slate-100 md:text-3xl">{note.title}</h1>
-                <p className="mt-2 text-sm text-slate-400 dark:text-slate-500">{new Date(note.created_at).toLocaleDateString()}</p>
-                {voiceState !== "idle" && <p className="mt-1 text-xs font-semibold text-green-700 dark:text-green-400" role="status">Reading…</p>}
+        <article className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 print:border-0 print:shadow-none">
+          <header className="border-b border-slate-200 px-5 pb-4 pt-6 dark:border-slate-800 md:px-10 md:pt-9">
+            {courseName && <p className="mb-2 break-words text-sm font-semibold text-emerald-700 dark:text-emerald-300">{courseName}</p>}
+            <h1 className="text-balance break-words text-2xl font-extrabold leading-tight text-slate-900 dark:text-slate-100 md:text-[2rem]">{note.title}</h1>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+                {note.source === "ai" ? (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                    <span aria-hidden="true" className="print:hidden"><LumoAvatar size="xs" state="replied" /></span> Written by Lumo
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200"><FileText className="h-4 w-4" aria-hidden="true" /> Your note</span>
+                )}
+                <span aria-hidden="true">·</span>
+                <time dateTime={note.created_at}>{new Date(note.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</time>
+                <span aria-hidden="true">·</span>
+                <span>{readingMinutes(body)} min read</span>
+              </div>
+              <div className="-ml-2.5 flex items-center gap-1 print:hidden sm:ml-0">
+                <button type="button" onClick={toggleReading} disabled={!speechSupported} title={voiceLabel} aria-label={voiceLabel} className={TOOL_BUTTON}>
+                  <VoiceIcon className="h-5 w-5" aria-hidden="true" />
+                  <span aria-hidden="true">{{ reading: "Pause", paused: "Resume", idle: "Listen" }[voiceState]}</span>
+                </button>
+                {voiceState !== "idle" && (
+                  <button type="button" onClick={stopReading} title="Stop reading" aria-label="Stop reading" className={TOOL_BUTTON}>
+                    <Square className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                <details ref={downloadMenuRef} open={isDownloadMenuOpen} onToggle={(event) => setIsDownloadMenuOpen(event.currentTarget.open)} className="relative">
+                  <summary aria-label="Download or print note" className={`${TOOL_BUTTON} [&::-webkit-details-marker]:hidden`}>
+                    <Download className="h-5 w-5" aria-hidden="true" />
+                    <span aria-hidden="true">Download</span>
+                  </summary>
+                  <div className="absolute left-0 z-20 mt-2 w-52 sm:left-auto sm:right-0 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#18211f]">
+                    <button type="button" onClick={() => { setIsDownloadMenuOpen(false); printNote(); }} className={MENU_ITEM}>Print or save as PDF</button>
+                    <button type="button" onClick={() => downloadNote("txt")} className={MENU_ITEM}>Plain text (.txt)</button>
+                    <button type="button" onClick={() => downloadNote("md")} className={MENU_ITEM}>Markdown (.md)</button>
+                  </div>
+                </details>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <details
-                ref={downloadMenuRef}
-                open={isDownloadMenuOpen}
-                onToggle={(event) => setIsDownloadMenuOpen(event.currentTarget.open)}
-                className="relative"
-              >
-                <summary
-                  title="Download note"
-                  aria-label="Download note"
-                  className="flex h-10 min-w-10 cursor-pointer list-none px-2.5 text-sm font-medium items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400 [&::-webkit-details-marker]:hidden"
-                >
-                  <Download className="h-5 w-5" aria-hidden="true" />
-                  <span className="sr-only md:not-sr-only md:ml-2">Download</span>
-                </summary>
-                <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#18211f]">
-                  <button type="button" onClick={() => downloadNote("txt")} className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400">Download as .txt</button>
-                  <button type="button" onClick={() => downloadNote("md")} className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-200 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400">Download as .md</button>
-                </div>
-              </details>
-              <button
-                type="button"
-                onClick={toggleReading}
-                disabled={!speechSupported}
-                title={speechSupported ? (voiceState === "reading" ? "Pause reading" : voiceState === "paused" ? "Resume reading" : "Read note aloud") : "Speech synthesis is not supported in this browser"}
-                aria-label={speechSupported ? (voiceState === "reading" ? "Pause reading" : voiceState === "paused" ? "Resume reading" : "Read note aloud") : "Speech synthesis is not supported in this browser"}
-                className="flex h-10 min-w-10 items-center justify-center rounded-xl px-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400"
-              >
-                {voiceState === "reading" ? <Pause className="h-5 w-5" aria-hidden="true" /> : voiceState === "paused" ? <Play className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
-                <span className="sr-only md:not-sr-only md:ml-2">{voiceState === "reading" ? "Pause" : voiceState === "paused" ? "Resume" : "Voice"}</span>
-              </button>
-              {voiceState !== "idle" && (
-                <button
-                  type="button"
-                  onClick={stopReading}
-                  title="Stop reading"
-                  aria-label="Stop reading"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:focus-visible:ring-green-400"
-                >
-                  <Square className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="break-words text-sm font-normal leading-relaxed text-slate-700 dark:text-slate-300 md:text-base md:leading-8">
-            <ReactMarkdown
-              components={{
-                h1: ({ children }) => <h2 className="mb-3 mt-7 text-xl font-bold text-slate-900 first:mt-0 dark:text-slate-100 md:text-2xl **:font-bold">{children}</h2>,
-                h2: ({ children }) => <h2 className="mb-3 mt-7 text-lg font-bold text-slate-900 first:mt-0 dark:text-slate-100 md:text-xl **:font-bold">{children}</h2>,
-                h3: ({ children }) => <h3 className="mb-2 mt-5 text-base font-semibold text-slate-900 dark:text-slate-100 md:text-lg **:font-bold">{children}</h3>,
-                p: ({ children }) => <p className="mb-4 text-sm font-normal leading-relaxed last:mb-0 md:text-base md:leading-8">{children}</p>,
-                ul: ({ children }) => <ul className="mb-4 list-disc space-y-1 pl-6 text-sm font-normal leading-relaxed md:text-base md:leading-8">{children}</ul>,
-                ol: ({ children }) => <ol className="mb-4 list-decimal space-y-1 pl-6 text-sm font-normal leading-relaxed md:text-base md:leading-8">{children}</ol>,
-                li: ({ children }) => <li className="pl-1">{children}</li>,
-                strong: ({ children }) => <strong className="text-slate-900 dark:text-slate-100 font-bold">{children}</strong>,
-                blockquote: ({ children }) => <blockquote className="my-4 border-l-4 border-emerald-300 pl-4 text-slate-600 dark:border-emerald-700 dark:text-slate-400">{children}</blockquote>,
-                code: ({ children }) => <code className="rounded bg-slate-100 px-1.5 py-0.5 text-sm dark:bg-slate-800">{children}</code>,
-              }}
-            >
-              {note.content}
-            </ReactMarkdown>
+            <p role="status" className="sr-only">{voiceState === "reading" ? "Reading aloud" : voiceState === "paused" ? "Paused" : ""}</p>
+          </header>
+          <div className="px-5 py-6 md:px-10 md:py-8">
+            <NoteContent markdown={body} />
           </div>
         </article>
       </div>
-      </main>
     </div>
   );
 }

@@ -33,6 +33,7 @@ import supabase from "../../lib/supabase";
 import { hasConnection, withTimeout } from "../../lib/connection.js";
 import { OFFLINE_CHANGED } from "../../lib/offline.js";
 import { deleteNote, keepNoteDraft, notesSaver, readLocalNotes, readNoteDraft, readWaitingNotes, saveNote, withWaitingNotes } from "../../lib/offlineNotes.js";
+import { notePreview } from "../../lib/noteText.js";
 import { useRealtimeTables } from "../../lib/realtime/index.js";
 import { gamificationService } from "../../features/gamification";
 import LoadingCompanion from "../common/LoadingCompanion";
@@ -1073,7 +1074,7 @@ function Library({ session }) {
                       title={note.title}
                       date={new Date(note.created_at).toLocaleDateString()}
                       category={<>{renderSessionBadge(note.session_id)}{note.waiting && <span className="ml-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Waiting to be sent</span>}</>}
-                      preview={note.content?.replace(/^\s*#{1,6}\s+/gm, "").replace(/\*\*|__|`/g, "")}
+                      preview={notePreview(note)}
                       onPreview={() => navigate(`/courses/${note.session_id || "library"}/notes/${note.id}`, { state: { returnTo: "/Library" } })}
                       actions={(
                         <>

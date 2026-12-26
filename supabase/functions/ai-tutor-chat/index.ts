@@ -241,6 +241,7 @@ Deno.serve(async (req: Request) => {
     const seenPassages: Passage[] = [];
     let totalInputTokens = 0;
     let totalOutputTokens = 0;
+    let cachedInputTokens = 0;
 
     const NO_SESSION = {
       error: "NO_ACTIVE_SESSION: the student is not inside a study session, so nothing was read or saved. Tell them to open a study session (or offer to create one) and ask again.",
@@ -641,6 +642,7 @@ Deno.serve(async (req: Request) => {
         usedModel = completion.model ?? usedModel;
         totalInputTokens += completion.usage?.prompt_tokens ?? 0;
         totalOutputTokens += completion.usage?.completion_tokens ?? 0;
+        cachedInputTokens += completion.usage?.prompt_tokens_details?.cached_tokens ?? 0;
 
         const choice = completion.choices?.[0];
         const msg = choice?.message;
@@ -677,6 +679,9 @@ Deno.serve(async (req: Request) => {
       const cited = finishCitations(finalReply, seenPassages);
       // Sent as an action so that ai-chat saves it with the reply. Older app versions skip actions they don't know.
       if (cited.sources.length) actionsTaken.push({ tool: "cite_sources", summary: "", sources: cited.sources });
+
+      // Groq charges half for cached tokens. Only in the logs, because the table has no column for it.
+      console.log(`tokens: ${totalInputTokens} in (${cachedInputTokens} cached), ${totalOutputTokens} out, ${usedModel}`);
 
       // Counted even if the token numbers are missing, because the daily limit counts these rows.
       if (answered || totalInputTokens || totalOutputTokens) {

@@ -367,6 +367,11 @@ input[type="time"]:focus-within { outline: 2px solid #047857; outline-offset: 2p
 .auth-form-content .text-gray-500 { color: #475569 !important; }
 
 .auth-form-content .text-emerald-400 { color: #047857 !important; }
+.dark .auth-form-content label,
+.dark .auth-form-content .text-gray-300,
+.dark .auth-form-content .text-gray-400,
+.dark .auth-form-content .text-gray-500 { color: #cbd5e1 !important; }
+.dark .auth-form-content .text-emerald-400 { color: #6ee7b7 !important; }
 .auth-form-content .bg-\[\#0f1f0f\] { background: #f8fafc !important; }
 .auth-form-content .bg-\[\#1a2f1a\] { background: #ffffff !important; }
 

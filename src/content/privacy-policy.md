@@ -214,6 +214,8 @@ Retention periods may depend on:
 - The need to resolve disputes.
 When information is no longer required, we will take reasonable steps to delete or anonymize it.
 
+When you delete your account, we delete your profile, study data, AI conversations, messages, posts, feedback, payment records held in Hyper Tutor and uploaded files straight away. Study groups you own pass to another member. Our payment provider keeps its own records of payments, and our hosting provider's security logs may show past sign-ins until they expire.
+
 Where backups exist, deleted information may remain temporarily in backup systems until the relevant backup cycle expires.
 
 ### 9. YOUR PRIVACY RIGHTS
@@ -227,7 +229,7 @@ Depending on your location and applicable data protection laws, you may have the
 - Request a portable copy of your information.
 - Withdraw consent where processing relies on consent.
 - Complain to an applicable data protection authority.
-To exercise these rights, contact us using the information provided in Section 16.
+You can download a copy of your information, or delete your account, at any time under Settings, then Privacy. For anything else, contact us using the information provided in Section 16.
 
 We may need to verify your identity before processing certain requests.
 

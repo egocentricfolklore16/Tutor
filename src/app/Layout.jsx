@@ -55,6 +55,7 @@ function FloatingControls({ isStudyRoomOpen, hideNewCourse, user }) {
           type="button"
           onClick={() => navigate("/courses", { state: { openCreateSession: true } })}
           data-guide="new-session"
+          data-focus-hide
           aria-hidden={isStudyRoomOpen}
           tabIndex={isStudyRoomOpen ? -1 : undefined}
           aria-label="New Course"
@@ -67,7 +68,7 @@ function FloatingControls({ isStudyRoomOpen, hideNewCourse, user }) {
           <span className="hidden md:inline">New Course</span>
         </button>
       )}
-      <div className={isStudyRoomOpen ? "invisible pointer-events-none" : "pointer-events-auto"} aria-hidden={isStudyRoomOpen}>
+      <div data-focus-hide className={isStudyRoomOpen ? "invisible pointer-events-none" : "pointer-events-auto"} aria-hidden={isStudyRoomOpen}>
         <InstallPrompt userId={user?.id} />
       </div>
     </div>
@@ -155,7 +156,7 @@ function Layout({ session, needsOnboarding }) {
         >
           Skip to content
         </a>
-        {isDesktop && <Sidebar isOpen={isSidebarExpanded} toggleSidebar={toggleSidebar} user={user} />}
+        {isDesktop && <div className="contents" data-focus-hide><Sidebar isOpen={isSidebarExpanded} toggleSidebar={toggleSidebar} user={user} /></div>}
 
         <div
           className={`pagecontent ${
@@ -165,7 +166,7 @@ function Layout({ session, needsOnboarding }) {
             "--app-sidebar-width": isDesktop ? (isSidebarExpanded ? "15rem" : "4rem") : "0rem",
           }}
         >
-          <DashboardHeader title={pageTitle} toggleSidebar={isDesktop ? toggleSidebar : undefined} />
+          <div className="contents" data-focus-hide><DashboardHeader title={pageTitle} toggleSidebar={isDesktop ? toggleSidebar : undefined} /></div>
           <OfflineNotice userId={user?.id} />
 
           {/* Post-install notification opt-in prompt for standalone launch / installed users */}
@@ -183,19 +184,19 @@ function Layout({ session, needsOnboarding }) {
                 <div className="min-w-0 flex-1">
                   <ErrorBoundary inline><Outlet /></ErrorBoundary>
                 </div>
-                <aside aria-label="Motivation and brain teaser" className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[312px] xl:shrink-0 xl:pl-0 xl:pr-8">
+                <aside data-focus-hide aria-label="Motivation and brain teaser" className="hidden w-full self-start px-5 pb-8 md:px-10 lg:block xl:sticky xl:top-24 xl:w-[312px] xl:shrink-0 xl:pl-0 xl:pr-8">
                   <GlobalStudyCompanion />
                 </aside>
               </div>
             )}
           </div>
-          <footer className="mt-10 border-t border-slate-200 px-5 py-4 pb-20 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 md:px-10 md:pb-4">
+          <footer data-focus-hide className="mt-10 border-t border-slate-200 px-5 py-4 pb-20 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 md:px-10 md:pb-4">
             <LegalLinks />
           </footer>
         </div>
 
         {/* Mobile Navigation Tab Bar */}
-        <BottomNavBar />
+        <div className="contents" data-focus-hide><BottomNavBar /></div>
 
         {isStudyRoomOpen
           ? createPortal(
@@ -215,10 +216,10 @@ function Layout({ session, needsOnboarding }) {
             )}
         <Suspense fallback={null}>
           {!isStudyRoomOpen && (
-            <>
+            <div className="contents" data-focus-hide>
               <LumoGuide />
               <HelpLauncher />
-            </>
+            </div>
           )}
         </Suspense>
         </div>

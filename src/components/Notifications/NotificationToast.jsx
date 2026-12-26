@@ -22,6 +22,7 @@ export default function NotificationToast({ notification, actor, onOpen, onClose
   return createPortal(
     <div
       role="status"
+      data-focus-hide
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

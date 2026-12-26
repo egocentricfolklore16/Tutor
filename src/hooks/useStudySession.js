@@ -32,6 +32,7 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
   const [completionError, setCompletionError] = useState("");
   const [isCompleted, setIsCompleted] = useState(false);
   const [pauseError, setPauseError] = useState("");
+  const [awayMs, setAwayMs] = useState(0);
 
   const timeLeftRef = useRef(timeLeft);
   const elapsedRef = useRef(elapsedSeconds);
@@ -104,8 +105,12 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     };
   }, [session?.id]);
 
-  // Save paused state on visibility or tab close
+  // Save paused state on visibility or tab close. The clock waits while the page is hidden, because the
+  // server only counts time it can see.
   useEffect(() => {
+    let hiddenAt = 0;
+    let saving = Promise.resolve();
+
     const handleBeforeUnload = () => {
       if (sessionIdRef.current && !isFinishedRef.current) {
         pauseSessionBeacon({
@@ -117,13 +122,23 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden" && sessionIdRef.current && !isFinishedRef.current) {
-        pauseSession({
-          id: sessionIdRef.current,
-          time_left: timeLeftRef.current,
-          elapsed_seconds: elapsedRef.current,
-        });
+      const id = sessionIdRef.current;
+      if (!id || isFinishedRef.current) return;
+      if (document.visibilityState === "hidden") {
+        hiddenAt = isStudyingRef.current ? Date.now() : 0;
+        saving = pauseSession({ id, time_left: timeLeftRef.current, elapsed_seconds: elapsedRef.current });
+        return;
       }
+      if (hiddenAt) setAwayMs(Date.now() - hiddenAt);
+      hiddenAt = 0;
+      if (!isStudyingRef.current) return;
+      // The session was saved as paused. Until it is active again, the server refuses to count study time.
+      saving.catch(() => {}).then(async () => {
+        if (isFinishedRef.current || !isStudyingRef.current || document.visibilityState !== "visible") return;
+        const { error } = await resumeSession({ id });
+        if (error) console.warn("Could not set the session active again:", error);
+        else await trackStudyRewardActivity({ id, isResume: true });
+      });
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -140,6 +155,7 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     if (!isStudying || isFinishedRef.current) return undefined;
 
     const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
       setTimeLeft((prevTime) => {
         if (prevTime <= 1) {
           setIsStudying(false);
@@ -229,6 +245,8 @@ export const useStudySession = ({ session, userId, sendTutorEvent }) => {
     isCompleting,
     completionError,
     pauseError,
+    awayMs,
+    clearAway: () => setAwayMs(0),
     isCompleted,
     durationSeconds,
     pause,

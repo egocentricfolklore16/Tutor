@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,8 +13,6 @@ import {
   CheckCircle2,
   Loader2,
   Maximize2,
-  Minimize2,
-  Coffee,
   X as CloseIcon,
   Flame,
   Trophy,
@@ -24,9 +22,15 @@ import { formatTimeSlot } from "../../../lib/plannerUtils.js";
 import { useAITutor } from "../../../app/AITutorContext";
 import { confirmAction } from "../../common/dialogs.js";
 import { useStudySession } from "../../../hooks/useStudySession";
+import { useFocusCycle } from "../../../hooks/useFocusCycle";
+import { useFocusMode } from "../../../hooks/useFocusMode";
+import { useFocusSound } from "../../../hooks/useFocusSound";
+import { describeAway, formatClock } from "../../../lib/focusCycle.js";
 import { useGamification } from "../../../features/gamification";
 import Flashcards from "./Flashcards";
 import { useProfile } from "../../../app/ProfileContext";
+import FocusBar from "./FocusBar";
+import FocusSettings from "./FocusSettings";
 import NoteEditor from "./NoteEditor";
 import PracticeQuestions from "./PracticeQuestions";
 import ResourceAttachments from "./ResourceAttachments";
@@ -47,7 +51,7 @@ const readOpenTool = (studyId) => {
 
 const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => {
   const {
-    isOpen: _isAIOpen,
+    mode: tutorMode,
     sendTutorEvent,
     setActiveSessionId,
     setFocusMode: setContextFocusMode,
@@ -73,12 +77,6 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
   const { userId } = useProfile();
   const [timeline, setTimeline] = useState([]);
 
-  // Focus mode & Break reminder state
-  const [isFocusModeActive, setIsFocusModeActive] = useState(false);
-  const [isPomodoroMode, setIsPomodoroMode] = useState(false); // 25/5 off by default
-  const [pomodoroPhase, setPomodoroPhase] = useState("work"); // 'work' | 'break'
-  const [pomodoroPhaseSeconds, setPomodoroPhaseSeconds] = useState(25 * 60);
-  const [breakNotification, setBreakNotification] = useState("");
   const [completionResult, setCompletionResult] = useState(null);
 
   const handleTimelineEvent = (eventItem) => {
@@ -157,12 +155,15 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
   const {
     timeLeft,
     setTimeLeft,
+    elapsedSeconds,
     isStudying,
     isGoalReached,
     setIsGoalReached,
     isCompleting,
     completionError,
     pauseError,
+    awayMs,
+    clearAway,
     isCompleted,
     durationSeconds,
     pause,
@@ -174,14 +175,30 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     sendTutorEvent,
   });
 
+  const { settings: sound, change: changeSound, ring } = useFocusSound(isStudying && !isCompleted);
+  const focus = useFocusMode({ studyId: Studyid, isStudying });
+  const { exit: exitFocus } = focus;
+  const cycle = useFocusCycle({ studyId: Studyid, elapsedSeconds, timeLeft, isStudying, pause, resume, onPhaseEnd: ring });
+  const hasBreaks = Boolean(cycle.cycle.work);
+
+  const ringRef = useRef(ring);
+  ringRef.current = ring;
+  useEffect(() => {
+    if (isGoalReached) ringRef.current();
+  }, [isGoalReached]);
+
+  useEffect(() => {
+    if (isCompleted) exitFocus();
+  }, [isCompleted, exitFocus]);
+
   useEffect(() => {
     setMinutesRemaining(Math.max(0, Math.floor(timeLeft / 60)));
   }, [timeLeft, setMinutesRemaining]);
 
   useEffect(() => {
     setContextFocusMode("Deep work");
-    setPomodoroState(isStudying ? "focus" : "idle");
-  }, [isStudying, setContextFocusMode, setPomodoroState]);
+    setPomodoroState(cycle.phase === "break" ? "break" : isStudying ? "focus" : "idle");
+  }, [isStudying, cycle.phase, setContextFocusMode, setPomodoroState]);
 
   useEffect(() => {
     if (session?.id) setActiveSessionId(session.id);
@@ -225,30 +242,6 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
       setSearchParams(nextParams, { replace: true });
     }
   }, [requestedQuizIdFromRoute, searchParams, setRequestedQuizId, setSearchParams]);
-
-  // Pomodoro & Break reminder interval logic
-  useEffect(() => {
-    if (!isStudying || !isPomodoroMode) return undefined;
-
-    const interval = setInterval(() => {
-      setPomodoroPhaseSeconds((prev) => {
-        if (prev <= 1) {
-          if (pomodoroPhase === "work") {
-            setPomodoroPhase("break");
-            setBreakNotification("Time for a 5-minute break! Step away and refresh your mind.");
-            return 5 * 60;
-          } else {
-            setPomodoroPhase("work");
-            setBreakNotification("Break finished! Let's get back into focus mode.");
-            return 25 * 60;
-          }
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, [isStudying, isPomodoroMode, pomodoroPhase]);
 
   const handleExplicitFinish = async () => {
     const { data } = (await finishSession(timeline)) || {};
@@ -295,6 +288,7 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
           <img src="/owl/logo8-removebg-preview.webp" alt="Lumo celebrating session completion" className="h-48 w-48 object-contain sm:h-64 sm:w-64" />
           <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">Session complete</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">Great work staying focused!</h1>
+          {focus.goal && <p className="mt-2 max-w-full break-words text-sm leading-6 text-slate-600 dark:text-slate-300">Your goal was: {focus.goal}</p>}
 
           <div className="mt-6 grid w-full max-w-md grid-cols-3 gap-2 sm:gap-3">
             <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/80">
@@ -332,19 +326,23 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
     : "Date not set";
   const start = formatTimeSlot(session.Start || session.time) || "Time not set";
 
-  const formattedTime = (value) => String(value).padStart(2, "0");
-  const totalSeconds = durationSeconds || 3600;
-  const currentTimerSeconds = isPomodoroMode ? pomodoroPhaseSeconds : timeLeft;
-  const timerMaxSeconds = isPomodoroMode ? (pomodoroPhase === "work" ? 25 * 60 : 5 * 60) : totalSeconds;
-  const progressPercent = Math.min(100, Math.max(0, Math.round((currentTimerSeconds / timerMaxSeconds) * 100)));
-
-  const hoursDisplay = Math.floor(currentTimerSeconds / 3600);
-  const minutesDisplay = Math.floor((currentTimerSeconds % 3600) / 60);
-  const secondsDisplay = currentTimerSeconds % 60;
+  const isBreak = cycle.phase !== "work";
+  const clockSeconds = hasBreaks ? cycle.secondsLeft : timeLeft;
+  const clockTotal = hasBreaks ? cycle.phaseSeconds : durationSeconds || 3600;
+  const progressPercent = Math.min(100, Math.max(0, (clockSeconds / clockTotal) * 100));
+  const clock = formatClock(clockSeconds);
+  const clockLabel = cycle.phase === "break" ? "Break" : cycle.phase === "ready" ? "Break is over" : hasBreaks ? `Round ${cycle.round}` : "Remaining";
+  const mainLabel = cycle.phase === "break" ? "Skip break" : cycle.phase === "ready" ? `Start round ${cycle.round + 1}` : isStudying ? "Pause" : "Resume";
+  const handleMain = isBreak ? cycle.nextRound : isStudying ? pause : resume;
+  const statusText = cycle.phase === "break"
+    ? "Rest your eyes and move around. Your study clock is stopped."
+    : cycle.phase === "ready" ? "Ready when you are." : isStudying ? "Session in progress" : "Session paused";
+  const away = describeAway(awayMs);
+  const isFocus = focus.active;
 
   const toolItems = [
     { id: "notes", label: "Notes", icon: FileText },
-    { id: "pomodoro", label: "Pomodoro", icon: Clock },
+    { id: "pomodoro", label: "Timer", icon: Clock },
     { id: "flashcards", label: "Flashcards", icon: Library },
     { id: "quizzicle", label: "Quizicle", icon: HelpCircle },
     { id: "resources", label: "Resources", icon: BookOpen },
@@ -364,63 +362,11 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
       return <ResourceAttachments studyId={Studyid || session.id} userId={userId} onTimelineEvent={handleTimelineEvent} />;
     }
 
-    return (
-      <div className="flex flex-col gap-3">
-        <div className="flex items-start gap-3">
-          <Coffee className="mt-1 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Pomodoro cycles</h3>
-            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Alternate 25 minutes of focused work with a 5-minute break.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-label="Pomodoro mode"
-          aria-checked={isPomodoroMode}
-          onClick={() => setIsPomodoroMode(!isPomodoroMode)}
-          className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors after:absolute after:-inset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 motion-reduce:transition-none ${isPomodoroMode ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"}`}
-        >
-          <span className={`pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${isPomodoroMode ? "translate-x-6" : "translate-x-1"}`} />
-        </button>
-        <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {isPomodoroMode ? "Pomodoro mode is on." : "Pomodoro mode is off."}
-        </p>
-      </div>
-    );
+    return <FocusSettings cycleId={cycle.cycle.id} onCycleChange={cycle.chooseCycle} sound={sound} onSoundChange={changeSound} />;
   };
 
-  const renderTimer = () => (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Focus session</p>
-          <h1 className="mt-1 break-words text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">{subject}</h1>
-          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{topic}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleLeaveSession}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft className="h-4 w-4" /> Leave (Pause)
-          </button>
-          <button
-            type="button"
-            aria-pressed={isFocusModeActive}
-            onClick={() => setIsFocusModeActive((active) => !active)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {isFocusModeActive ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            {isFocusModeActive ? "Exit focus mode" : "Focus mode"}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-col items-center border-t border-slate-200 pt-4 dark:border-slate-800">
+  const renderClock = () => (
+    <div className="flex flex-col items-center">
         <div className="relative my-2 aspect-square w-[min(16rem,70vw)] sm:w-72">
           <svg className="absolute inset-0 h-full w-full -rotate-90 transform" viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="42" stroke="currentColor" strokeWidth="8" className="text-slate-200 dark:text-slate-800" fill="transparent" />
@@ -433,37 +379,36 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
               strokeDasharray={264}
               strokeDashoffset={264 - (264 * progressPercent) / 100}
               strokeLinecap="round"
-              className={`transition-all duration-500 motion-reduce:transition-none ${isPomodoroMode && pomodoroPhase === "break" ? "text-amber-500" : "text-emerald-500"}`}
+              className={`transition-all duration-500 motion-reduce:transition-none ${isBreak ? "text-amber-500" : "text-emerald-500"}`}
               fill="transparent"
             />
           </svg>
           <div role="timer" aria-live="off" className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-4xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl">
-              {hoursDisplay > 0 ? `${formattedTime(hoursDisplay)}:` : ""}{formattedTime(minutesDisplay)}:{formattedTime(secondsDisplay)}
+            <span className="text-4xl font-black tabular-nums tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl">
+              {clock}
             </span>
-            <span className="mt-1 text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
-              {isPomodoroMode ? (pomodoroPhase === "work" ? "Pomodoro focus" : "Pomodoro break") : "Remaining"}
+            <span className="mt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+              {clockLabel}
             </span>
           </div>
         </div>
         <p role="status" className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {isFocusModeActive ? "Focus mode is on" : isStudying ? "Session in progress" : "Session paused"}
-          {isPomodoroMode ? ` · ${pomodoroPhase === "work" ? "Work phase" : "Break phase"}` : ""}
+          {statusText}
         </p>
         <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
           <button
             type="button"
-            onClick={isStudying ? pause : resume}
+            onClick={handleMain}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:bg-emerald-500 dark:hover:bg-emerald-400"
           >
             {isStudying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            {isStudying ? "Pause" : "Resume"}
+            {mainLabel}
           </button>
           <button
             type="button"
             onClick={() => {
               setTimeLeft(durationSeconds);
-              setPomodoroPhaseSeconds(25 * 60);
+              cycle.restart();
               resume();
             }}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -480,6 +425,32 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
             Finish session
           </button>
         </div>
+    </div>
+  );
+
+  // Shown in both views, so that nothing important is missed in focus mode.
+  const renderNotices = () => (
+    <>
+      {isFocus && isBreak && activeTool !== "pomodoro" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-950/40">
+          <p className="text-sm leading-6 text-amber-900 dark:text-amber-200">
+            <strong className="block">{cycle.phase === "break" ? "Time for a break" : "Break is over"}</strong>
+            {statusText}
+          </p>
+          <button type="button" onClick={handleMain} className="min-h-11 rounded-xl border border-amber-700 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-amber-400 dark:text-amber-200 dark:hover:bg-amber-900">
+            {mainLabel}
+          </button>
+        </div>
+      )}
+      {away && (
+        <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-950/40">
+          <span className="text-sm leading-6 text-amber-900 dark:text-amber-200">Welcome back. Your clock waited while you were away for {away}.</span>
+          <button type="button" aria-label="Dismiss" onClick={clearAway} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-amber-300 dark:hover:bg-amber-900">
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      <div className="flex flex-col items-center">
         {pauseError && (
           <div role="alert" className="mt-4 flex max-w-md flex-wrap items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
             {pauseError}
@@ -492,21 +463,6 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
           </p>
         )}
       </div>
-
-      {breakNotification && (
-        <div role="status" className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-950/40">
-          <span className="text-sm leading-6 text-amber-900 dark:text-amber-200">{breakNotification}</span>
-          <button
-            type="button"
-            aria-label="Dismiss break notification"
-            onClick={() => setBreakNotification("")}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-amber-300 dark:hover:bg-amber-900"
-          >
-            <CloseIcon className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       {isGoalReached && (
         <div role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -536,20 +492,90 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
         </div>
       )}
 
+    </>
+  );
+
+  const renderTimer = () => (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Focus session</p>
+          <h1 className="mt-1 break-words text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">{subject}</h1>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">{topic}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleLeaveSession}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <ArrowLeft className="h-4 w-4" /> Leave (Pause)
+          </button>
+          <button
+            type="button"
+            onClick={focus.enter}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Maximize2 className="h-4 w-4" aria-hidden="true" /> Focus mode
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">{renderClock()}</div>
+      {renderNotices()}
+
       <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 text-sm dark:border-slate-800 sm:grid-cols-4">
         <div><dt className="text-slate-500 dark:text-slate-400">Date</dt><dd className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{date}</dd></div>
         <div><dt className="text-slate-500 dark:text-slate-400">Starts</dt><dd className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{start}</dd></div>
         <div><dt className="text-slate-500 dark:text-slate-400">Duration</dt><dd className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{Number(duration) < 1 ? `${Math.round(Number(duration) * 60)} min` : `${duration} ${Number(duration) === 1 ? "hour" : "hours"}`}</dd></div>
-        <div><dt className="text-slate-500 dark:text-slate-400">Mode</dt><dd className="mt-1 font-semibold text-slate-800 dark:text-slate-200">Active Recall</dd></div>
+        <div><dt className="text-slate-500 dark:text-slate-400">Breaks</dt><dd className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{cycle.cycle.label}</dd></div>
       </dl>
+    </section>
+  );
+
+  const renderFocus = () => (
+    <section aria-label="Focus" className="mx-auto w-full max-w-2xl">
+      {activeTool === "pomodoro" && (
+        <>
+          <label className="mx-auto mb-4 block max-w-md text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+            What do you want to finish?
+            <input
+              value={focus.goal}
+              onChange={(event) => focus.setGoal(event.target.value)}
+              maxLength={120}
+              placeholder="E.g. Learn the stages of mitosis"
+              className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 text-center text-base font-normal text-slate-900 placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400"
+            />
+          </label>
+          {renderClock()}
+        </>
+      )}
+      {renderNotices()}
     </section>
   );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#18211f] dark:text-slate-100">
-      <main className="min-w-0 px-3 py-4 sm:px-6 md:px-6 xl:px-8">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-          {renderTimer()}
+      {isFocus && (
+        <FocusBar
+          topic={topic}
+          goal={focus.goal.trim()}
+          clock={clock}
+          isBreak={isBreak}
+          showClock={isBreak || activeTool !== "pomodoro"}
+          percent={progressPercent}
+          isStudying={isStudying}
+          mainLabel={mainLabel}
+          onMain={handleMain}
+          isFullscreen={focus.isFullscreen}
+          onToggleFullscreen={focus.toggleFullscreen}
+          onExit={focus.exit}
+        />
+      )}
+      {/* The tools keep their place in both views, so switching never loses unsaved work. */}
+      <main className={`min-w-0 px-3 py-4 sm:px-6 md:px-6 xl:px-8 ${isFocus ? "pb-24" : ""} ${isFocus && !["closed", "fullpage"].includes(tutorMode) ? "md:mr-[420px]" : ""}`}>
+        <div className={`mx-auto flex w-full flex-col gap-4 ${isFocus ? "max-w-5xl" : "max-w-7xl"}`}>
+          {isFocus ? renderFocus() : renderTimer()}
 
           <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80 sm:p-6" aria-labelledby="study-tools-title">
             <h2 id="study-tools-title" className="text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg">Study tools</h2>

@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-route
 import AuthLayout from "./components/Auth/AuthLayout.jsx";
 import supabase, { storedSession } from "./lib/supabase.js";
 import { isConnectionError } from "./lib/connection.js";
-import { clearDecks } from "./lib/offlineReviews.js";
+import { clearCopies } from "./lib/offline.js";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import DialogHost from "./components/common/DialogHost.jsx";
@@ -184,7 +184,7 @@ function App() {
         if (!mounted) return;
         setSession(currentSession);
         if (currentSession?.user) verifyOnboarding(currentSession.user.id);
-        else if (!error) clearDecks();
+        else if (!error) clearCopies();
       } catch (err) {
         console.error("Unhandled exception during auth bootstrap:", err);
       } finally {
@@ -203,7 +203,7 @@ function App() {
 
       if (event === "SIGNED_OUT") {
         checkedUserId = null;
-        clearDecks();
+        clearCopies();
         clearPasswordRecovery();
         setRecoveringPassword(false);
         setSession(null);

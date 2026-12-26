@@ -30,6 +30,9 @@ import QuizModal from "../Study/QuizModal.jsx";
 import { confirmAction, notify } from "../common/dialogs.js";
 import { gradeQuiz, normalizeQuizQuestion } from "../../lib/quizQuestions.js";
 import supabase from "../../lib/supabase";
+import { hasConnection, withTimeout } from "../../lib/connection.js";
+import { OFFLINE_CHANGED } from "../../lib/offline.js";
+import { deleteNote, keepNoteDraft, notesSaver, readLocalNotes, readNoteDraft, readWaitingNotes, saveNote, withWaitingNotes } from "../../lib/offlineNotes.js";
 import { useRealtimeTables } from "../../lib/realtime/index.js";
 import { gamificationService } from "../../features/gamification";
 import LoadingCompanion from "../common/LoadingCompanion";
@@ -78,6 +81,8 @@ function AskLumoButton({ kind, title, onAsk }) {
     </button>
   );
 }
+
+const LOAD_WAIT_MS = 20_000;
 
 function LibraryItem({
   variant,
@@ -171,6 +176,7 @@ function Library({ session }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notesOnly, setNotesOnly] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [previewResource, setPreviewResource] = useState(null);
   const closeResourcePreview = useCallback(() => setPreviewResource(null), []);
@@ -183,7 +189,9 @@ function Library({ session }) {
 
   const [creationType, setCreationType] = useState(null);
 
-  const [noteForm, setNoteForm] = useState({ title: "", content: "" });
+  const [noteForm, setNoteForm] = useState(() => readNoteDraft(session?.user?.id));
+
+  const [noteError, setNoteError] = useState("");
 
   const [flashcardForm, setFlashcardForm] = useState({ question: "", answer: "" });
 
@@ -206,8 +214,16 @@ function Library({ session }) {
     const userId = session?.user?.id;
     if (!userId) return;
 
-    setIsLoading(true);
     setError("");
+    if (!hasConnection()) {
+      setNotes((await readLocalNotes(userId)) ?? []);
+      setNotesOnly(true);
+      setIsLoading(false);
+      return;
+    }
+    setNotesOnly(false);
+    setIsLoading(true);
+    const keepNotes = notesSaver(userId);
 
     try {
       const [
@@ -218,7 +234,7 @@ function Library({ session }) {
         { data: questionsData, error: questionsErr },
         { data: attemptsData, error: attemptsErr },
         { data: studyData, error: studyErr },
-      ] = await Promise.all([
+      ] = await withTimeout(Promise.all([
         supabase
           .from("session_notes")
           .select("id, session_id, user_id, title, content, source, created_at, updated_at")
@@ -253,7 +269,7 @@ function Library({ session }) {
           .from("Study")
           .select("id, Subject, Topic")
           .eq("user_id", userId),
-      ]);
+      ]), LOAD_WAIT_MS);
 
       if (notesErr || flashcardsErr || resourcesErr || quizzesErr || questionsErr || attemptsErr || studyErr) {
         console.error("Library fetch errors:", {
@@ -268,10 +284,18 @@ function Library({ session }) {
         setError("Unable to load all library items right now.");
       }
 
-      setNotes(notesData || []);
-      setFlashcards(flashcardsData || []);
-      setResources(resourcesData || []);
-      setStudies(studyData || []);
+      // What failed to load stays as it was. Notes also have a copy on this device.
+      if (notesData) {
+        await keepNotes(notesData);
+        setNotes(withWaitingNotes(notesData, await readWaitingNotes(userId)));
+      } else {
+        const local = await readLocalNotes(userId);
+        if (local) setNotes(local);
+      }
+      if (flashcardsData) setFlashcards(flashcardsData);
+      if (resourcesData) setResources(resourcesData);
+      if (studyData) setStudies(studyData);
+      if (!quizzesData) return;
 
       const questionsByQuiz = (questionsData || []).reduce((acc, q) => {
         if (!acc[q.quiz_id]) acc[q.quiz_id] = [];
@@ -294,7 +318,9 @@ function Library({ session }) {
       setQuizzes(fullQuizzes);
     } catch (err) {
       console.error("Error fetching library data:", err);
-      setError("An error occurred while fetching library data.");
+      setError("Your library couldn't be loaded. Check your connection and try again.");
+      const local = await readLocalNotes(userId);
+      if (local) setNotes(local);
     } finally {
       setIsLoading(false);
     }
@@ -303,6 +329,26 @@ function Library({ session }) {
   useEffect(() => {
     fetchLibraryData();
   }, [session?.user?.id, fetchLibraryData]);
+
+  useEffect(() => {
+    // A waiting note was saved here or has been sent.
+    const updateNotes = async () => {
+      const local = await readLocalNotes(session?.user?.id);
+      if (local) setNotes(local);
+    };
+    window.addEventListener(OFFLINE_CHANGED, updateNotes);
+    window.addEventListener("online", fetchLibraryData);
+    window.addEventListener("offline", fetchLibraryData);
+    return () => {
+      window.removeEventListener(OFFLINE_CHANGED, updateNotes);
+      window.removeEventListener("online", fetchLibraryData);
+      window.removeEventListener("offline", fetchLibraryData);
+    };
+  }, [session?.user?.id, fetchLibraryData]);
+
+  useEffect(() => {
+    if (session?.user?.id) keepNoteDraft(session.user.id, noteForm);
+  }, [session?.user?.id, noteForm]);
 
   const refreshLibrarySoon = useRef(null);
   const refreshLibrary = useCallback(() => {
@@ -370,27 +416,16 @@ function Library({ session }) {
     e.preventDefault();
     if (!noteForm.title.trim() || !noteForm.content.trim()) return;
     setIsSubmitting(true);
-    setError("");
+    setNoteError("");
 
-    const userId = session?.user?.id;
-    const { data, error: insertErr } = await supabase
-      .from("session_notes")
-      .insert({
-        user_id: userId,
-        session_id: null,
-        title: noteForm.title.trim(),
-        content: noteForm.content.trim(),
-        source: "user",
-      })
-      .select()
-      .single();
-
-    if (insertErr) {
-      setError(`Failed to create note: ${insertErr.message}`);
-    } else {
-      setNotes((prev) => [data, ...prev]);
+    try {
+      const saved = await saveNote(session?.user?.id, noteForm);
+      setNotes((prev) => [saved, ...prev.filter((note) => note.id !== saved.id)]);
       setNoteForm({ title: "", content: "" });
       setCreationType(null);
+    } catch (saveError) {
+      console.error("Unable to save the note:", saveError);
+      setNoteError("Your note wasn't saved. Your text is still here, so please try again.");
     }
     setIsSubmitting(false);
   };
@@ -633,9 +668,13 @@ function Library({ session }) {
   const handleDeleteNote = async (id) => {
     if (!(await confirmAction({ title: "Delete this note?", message: "This can't be undone." }))) return;
     setDeletingId(id);
-    const { error: err } = await supabase.from("session_notes").delete().eq("id", id);
-    if (err) setError("Failed to delete note.");
-    else setNotes((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await deleteNote(session?.user?.id, id);
+      setNotes((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      console.error("Unable to delete the note:", err);
+      setError("That note wasn't deleted. Check your connection and try again.");
+    }
     setDeletingId(null);
   };
 
@@ -804,6 +843,12 @@ function Library({ session }) {
           </div>
         )}
 
+        {notesOnly && (
+          <p className="mb-6 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+            Your notes are here, and you can write new ones. Your flashcards, files and quizzes will show again when you&apos;re back online.
+          </p>
+        )}
+
         <ResponsiveSheet
           isOpen={Boolean(creationType)}
           onClose={() => setCreationType(null)}
@@ -816,6 +861,7 @@ function Library({ session }) {
                 value={noteForm.title}
                 onChange={(e) => setNoteForm({ ...noteForm, title: e.target.value })}
                 placeholder="Note Title"
+                aria-label="Note title"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
                 required
               />
@@ -823,9 +869,11 @@ function Library({ session }) {
                 value={noteForm.content}
                 onChange={(e) => setNoteForm({ ...noteForm, content: e.target.value })}
                 placeholder="Write your note content here..."
+                aria-label="Note content"
                 className="min-h-32 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
                 required
               />
+              {noteError && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{noteError}</p>}
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1024,7 +1072,7 @@ function Library({ session }) {
                       tileClass="bg-emerald-50 dark:bg-emerald-950/35"
                       title={note.title}
                       date={new Date(note.created_at).toLocaleDateString()}
-                      category={renderSessionBadge(note.session_id)}
+                      category={<>{renderSessionBadge(note.session_id)}{note.waiting && <span className="ml-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Waiting to be sent</span>}</>}
                       preview={note.content?.replace(/^\s*#{1,6}\s+/gm, "").replace(/\*\*|__|`/g, "")}
                       onPreview={() => navigate(`/courses/${note.session_id || "library"}/notes/${note.id}`, { state: { returnTo: "/Library" } })}
                       actions={(

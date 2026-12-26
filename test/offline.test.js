@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import { hasConnection, isConnectionError, pauseConnection, resumeConnection, withTimeout } from "../src/lib/connection.js";
+import { keepNoteDraft, readNoteDraft, withWaitingNotes } from "../src/lib/offlineNotes.js";
 import { planSync, withReviews } from "../src/lib/offlineReviews.js";
 import { buildReviewQueue, scheduleCard } from "../src/lib/spacedRepetition.js";
 import { readStoredSession } from "../src/lib/storedSession.js";
@@ -118,4 +119,31 @@ test("the service worker never keeps the app's page in place of a missing file, 
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.deepEqual(Object.keys(kept), ["/assets/here.js"]);
   assert.equal(get("https://x.supabase.co/rest/v1/session_flashcards"), null);
+});
+
+test("waiting notes show with the others until they are sent", () => {
+  const sent = { id: "a", title: "Sent", created_at: "2026-12-26T10:00:00+00:00" };
+  const older = { id: "b", title: "Older", created_at: "2026-12-26T09:00:00.000Z" };
+  const newer = { id: "c", title: "Newer", created_at: "2026-12-26T11:00:00.000Z" };
+  assert.deepEqual(withWaitingNotes([sent], [older, newer]).map((note) => [note.id, Boolean(note.waiting)]), [["c", true], ["a", false], ["b", true]]);
+  assert.deepEqual(withWaitingNotes([sent], [{ ...sent }]), [sent], "a note that did arrive is shown once, as sent");
+});
+
+test("an unfinished note is kept for its own student and removed once it is empty", () => {
+  const items = new Map();
+  const storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: (key) => items.delete(key) };
+  keepNoteDraft("one", { title: "Cells", content: "Half a" }, storage);
+  assert.deepEqual(readNoteDraft("one", storage), { title: "Cells", content: "Half a" });
+  assert.deepEqual(readNoteDraft("two", storage), { title: "", content: "" });
+  keepNoteDraft("one", { title: "", content: "" }, storage);
+  assert.equal(items.size, 0);
+  assert.deepEqual(readNoteDraft("one", { getItem: () => "broken" }), { title: "", content: "" });
+});
+
+test("notes are saved with a source the database accepts", async () => {
+  // The live rule: CHECK (source IN ('user', 'ai')). Voice notes used to be refused.
+  const editor = await readFile(new URL("../src/components/Study/studyEnviron/NoteEditor.jsx", import.meta.url), "utf8");
+  const sources = [...editor.matchAll(/source: "(\w+)"/g)].map((match) => match[1]);
+  assert.ok(sources.length >= 2);
+  assert.deepEqual(sources.filter((source) => !["user", "ai"].includes(source)), []);
 });

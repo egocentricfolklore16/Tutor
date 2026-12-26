@@ -3,6 +3,9 @@ import { ArrowLeft, Download, FileText, Pause, Play, Volume2, Square } from "luc
 import ReactMarkdown from "react-markdown";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import supabase from "../../lib/supabase";
+import { useProfile } from "../../app/ProfileContext";
+import { hasConnection } from "../../lib/connection.js";
+import { readLocalNotes } from "../../lib/offlineNotes.js";
 import LoadingCompanion from "../common/LoadingCompanion";
 
 function stripNoteMarkup(content) {
@@ -51,6 +54,7 @@ function NoteDetail() {
   const { Studyid, noteId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { userId } = useProfile();
   const [note, setNote] = useState(null);
   const [sessionStatus, setSessionStatus] = useState("");
   const [status, setStatus] = useState("loading");
@@ -138,6 +142,12 @@ function NoteDetail() {
 
   useEffect(() => {
     const loadNote = async () => {
+      const local = (await readLocalNotes(userId))?.find((saved) => saved.id === noteId);
+      if (local && (local.waiting || !hasConnection())) {
+        setNote(local);
+        setStatus("ready");
+        return;
+      }
       const [{ data, error }, { data: study }] = await Promise.all([
         supabase
           .from("session_notes")
@@ -148,7 +158,10 @@ function NoteDetail() {
         Studyid === "library" ? { data: null } : supabase.from("Study").select("Status").eq("id", Studyid).maybeSingle(),
       ]);
 
-      if (error) setStatus("error");
+      if (error && local) {
+        setNote(local);
+        setStatus("ready");
+      } else if (error) setStatus("error");
       else {
         if (!data) {
           setStatus("missing");
@@ -161,7 +174,7 @@ function NoteDetail() {
     };
 
     loadNote();
-  }, [Studyid, noteId]);
+  }, [Studyid, noteId, userId]);
 
   useEffect(() => {
     const downloadTimeouts = downloadTimeoutsRef.current;
@@ -216,7 +229,7 @@ function NoteDetail() {
       <button type="button" onClick={() => navigate("/Library")} className="mt-5 min-h-11 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2">Open Library</button>
     </div>
   );
-  if (status === "error") return <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8"><div className="mx-auto max-w-3xl rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-red-700 dark:text-red-300">Unable to load this note.</div></main>;
+  if (status === "error") return <main className="min-h-screen bg-slate-50 dark:bg-slate-950 p-8"><div className="mx-auto max-w-3xl rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-6 text-red-700 dark:text-red-300">Unable to load this note. Check your connection and try again.</div></main>;
 
   return (
     <div className={`min-h-screen ${theme.page}`}>

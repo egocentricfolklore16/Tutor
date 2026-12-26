@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-// What a student needs to open the app and review cards without a connection. Other pages are saved when visited.
+// What a student needs to open the app review cards and use notes without a connection. Other pages are saved when visited.
 const OFFLINE_MODULES = [
   "index.html",
   "src/app/Layout.jsx",
   "src/components/Dashboard/Overview.jsx",
   "src/components/Review/ReviewPage.jsx",
+  "src/components/Library/Library.jsx",
+  "src/components/Study/NoteDetail.jsx",
   "src/features/guide/LumoGuide.tsx",
   "src/features/guide/HelpLauncher.tsx",
 ];

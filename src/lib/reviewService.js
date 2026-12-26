@@ -1,7 +1,8 @@
 import supabase from "./supabase.js";
 import { hasConnection, isConnectionError, pauseConnection, resumeConnection, withTimeout } from "./connection.js";
 import { normalizeFlashcard } from "./flashcardText.js";
-import { deckSaver, noteSavedReview, queueReview, readDeck, readPending, syncReviews, withReviews } from "./offlineReviews.js";
+import { copySaver, readCopy } from "./offline.js";
+import { noteSavedReview, queueReview, readPending, syncReviews, withReviews } from "./offlineReviews.js";
 import { buildReviewQueue, scheduleCard } from "./spacedRepetition.js";
 
 const PAGE_SIZE = 1000;
@@ -20,7 +21,7 @@ async function fetchAllRows(buildQuery) {
 }
 
 async function downloadDeck(userId) {
-  const save = deckSaver(userId);
+  const save = copySaver("deck", userId);
   const [cards, schedules] = await Promise.all([
     fetchAllRows(() =>
       supabase
@@ -46,7 +47,7 @@ async function downloadDeck(userId) {
 
 /** Today's cards. Without a connection they come from this device, and `fromDevice` is true. */
 export async function loadReviewQueue(userId) {
-  const saved = await readDeck(userId);
+  const saved = await readCopy("deck", userId);
   let deck = null;
   if (!saved || hasConnection()) {
     const download = async () => {

@@ -1,11 +1,17 @@
 /* Hyper Tutor Service Worker for PWA & Web Push Notifications */
 
-const CACHE_NAME = 'hyper-tutor-shell-v2';
+// The build fills these in (vite-offline-shell.js), so every release gets its own complete set of files.
+const VERSION = 'dev';
+const APP_FILES = [];
+
+const CACHE_NAME = `hyper-tutor-shell-${VERSION}`;
+const PAGE_WAIT_MS = 4000;
 const STATIC_ASSETS = [
   '/',
-  '/index.html',
   '/manifest.webmanifest',
   '/logo.svg',
+  '/owl/logo3.webp',
+  '/owl/logo5-removebg-preview.webp',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/maskable-192.png',
@@ -16,7 +22,9 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((error) => {
+      // The page must match its files, so don't take it from the browser's own cache.
+      const files = [new Request('/', { cache: 'reload' }), ...STATIC_ASSETS.slice(1), ...APP_FILES];
+      return cache.addAll(files).catch((error) => {
         console.error('Unable to precache app shell:', error);
         throw error;
       });
@@ -42,6 +50,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// On a connection that lets nothing through, open the saved page instead of waiting for minutes.
+async function openPage(request) {
+  const network = fetch(request);
+  const saved = await caches.match('/');
+  if (!saved) return network;
+  const wait = new Promise((resolve) => setTimeout(resolve, PAGE_WAIT_MS, saved));
+  return Promise.race([network, wait]).catch(() => saved);
+}
+
+// Files in /assets have a hash in their name and never change.
+async function openAsset(request) {
+  return (await caches.match(request)) || fetchAndKeep(request);
+}
+
+async function fetchAndKeep(request) {
+  const response = await fetch(request);
+  // The host answers with the app's page when a file no longer exists. Keeping that would break the file for good.
+  const isPage = (response.headers.get('content-type') || '').includes('text/html');
+  if (response.status === 200 && response.type === 'basic' && !isPage) {
+    const copy = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}
+
 // Fetch handler: Never cache Supabase, Groq/AI, or Paystack requests
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
@@ -63,29 +96,18 @@ self.addEventListener('fetch', (event) => {
 
   // Handle navigate / static asset requests
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match('/index.html').then((cached) => cached || caches.match('/'));
-      })
-    );
+    event.respondWith(openPage(event.request));
+    return;
+  }
+
+  if (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) {
+    event.respondWith(openAsset(event.request));
     return;
   }
 
   // Network-first with cache fallback for static assets
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const responseToCache = response.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return response;
-      })
-      .catch(() => {
-        return caches.match(event.request);
-      })
+    fetchAndKeep(event.request).catch(async () => (await caches.match(event.request)) || Response.error())
   );
 });
 

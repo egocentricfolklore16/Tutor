@@ -108,7 +108,7 @@ function Overview() {
           </div>
 
           <div className="mt-3 flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/50"><img src="/logo3.png" alt="Lumo mascot" className="h-9 w-9 object-contain" /></div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 dark:bg-emerald-950/50"><img src="/owl/logo3.webp" alt="Lumo mascot" className="h-9 w-9 object-contain" /></div>
             <h1 id="dashboard-greeting-title" className="min-w-0 text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50 sm:text-3xl">
               <TypingText text={greeting.heading} typingSpeed={75} showCursor={true} />
             </h1>

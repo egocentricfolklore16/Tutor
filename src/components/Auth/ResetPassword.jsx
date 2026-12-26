@@ -44,7 +44,7 @@ function ResetPassword({ onDone }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-cyan-50 px-6 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-emerald-900/5 sm:p-8">
-        <img src="/logo3.png" alt="" className="mx-auto h-14 w-14 object-contain" />
+        <img src="/owl/logo3.webp" alt="" className="mx-auto h-14 w-14 object-contain" />
         <h1 className="mt-4 text-center text-2xl font-black tracking-tight text-slate-950">Choose a new password</h1>
         <p className="mt-2 text-center text-sm text-slate-600">Use at least 8 characters.</p>
 

@@ -245,6 +245,8 @@ These technologies may be used for:
 - Supporting security.
 Where non-essential cookies or tracking technologies require consent, we will obtain that consent before using them.
 
+So that you can study without a connection, Hyper Tutor keeps a copy of your flashcards and their review dates on your device. The copy is removed when you sign out.
+
 Users may manage cookies through their browser settings and any cookie preference tools provided by the platform.
 
 ### 11. CHILDREN AND STUDENT PRIVACY

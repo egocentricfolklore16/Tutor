@@ -27,10 +27,11 @@ class ErrorBoundary extends React.Component {
 
   render() {
     if (this.state.hasError && this.props.inline) {
+      const isOffline = navigator.onLine === false;
       return (
         <div role="alert" className="mx-auto my-10 max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white">This page hit a problem</h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Your saved work is not affected. Try loading the page again.</p>
+          <h1 className="text-lg font-bold text-slate-900 dark:text-white">{isOffline ? "This page needs a connection" : "This page hit a problem"}</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Your saved work is not affected. {isOffline ? "Try again when you're back online." : "Try loading the page again."}</p>
           <button
             type="button"
             onClick={() => window.location.reload()}

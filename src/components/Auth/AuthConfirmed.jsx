@@ -43,7 +43,7 @@ export default function AuthConfirmed() {
         {/* Celebrating Owl Mascot */}
         <div className="relative mx-auto w-24 h-24 mb-6 flex items-center justify-center rounded-3xl bg-emerald-500/10 border border-emerald-500/20">
           <img
-            src="/logo3.png"
+            src="/owl/logo3.webp"
             alt="Hyper Tutor Owl Mascot Celebrating"
             className="w-16 h-16 object-contain animate-bounce"
           />

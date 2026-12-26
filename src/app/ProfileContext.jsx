@@ -7,6 +7,28 @@ import { useRealtimeTable } from "../lib/realtime/index.js";
 
 const ProfileContext = createContext(null);
 const THEME_STORAGE_KEY = "hyper-tutor-dark-mode";
+const DISPLAY_CLASSES = ["high-contrast", "accessibility-large-text"];
+const displayKey = (userId) => `hyper-tutor-display:${userId}`;
+
+/** The display settings last used on this device, for when the profile can't be loaded. */
+function readDisplayClasses(userId) {
+  try {
+    return (localStorage.getItem(displayKey(userId)) || "").split(" ");
+  } catch {
+    return [];
+  }
+}
+
+function keepDisplaySettings(profile) {
+  try {
+    localStorage.setItem(displayKey(profile.user_id), getAccessibilityClasses(profile).join(" "));
+    if (typeof profile.dark_mode === "boolean" && localStorage.getItem(THEME_STORAGE_KEY) !== "system") {
+      localStorage.setItem(THEME_STORAGE_KEY, profile.dark_mode ? "dark" : "light");
+    }
+  } catch (error) {
+    console.warn("Unable to keep the display settings on this device:", error);
+  }
+}
 
 function getInitialDarkMode() {
   try {
@@ -52,10 +74,9 @@ export function ProfileProvider({ user, children }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    const classes = getAccessibilityClasses(profile);
-    root.classList.toggle("high-contrast", classes.includes("high-contrast"));
-    root.classList.toggle("accessibility-large-text", classes.includes("accessibility-large-text"));
-  }, [profile]);
+    const classes = profile ? getAccessibilityClasses(profile) : readDisplayClasses(user?.id);
+    DISPLAY_CLASSES.forEach((name) => root.classList.toggle(name, classes.includes(name)));
+  }, [profile, user?.id]);
 
   const touchLastSeenThrottled = useCallback(async () => {
     if (!user?.id) return;
@@ -76,9 +97,16 @@ export function ProfileProvider({ user, children }) {
       return;
     }
     const { data, error } = await supabase.from("profiles").select("*").eq("user_id", user.id).maybeSingle();
-    if (error) console.error("Unable to load learning profile:", error);
+    if (error) {
+      console.error("Unable to load learning profile:", error);
+      // Keep what is on screen when a refresh fails, unless it belongs to someone else.
+      setProfile((previous) => (previous?.user_id === user.id ? previous : null));
+      setIsLoading(false);
+      return;
+    }
     const nextProfile = data || null;
     setProfile(nextProfile);
+    if (nextProfile) keepDisplaySettings(nextProfile);
 
     // Sync timezone if different
     const browserTz = getUserTimeZone();
@@ -145,11 +173,13 @@ export function ProfileProvider({ user, children }) {
       gamificationService.checkAndClaimQuests(loadProfile);
     };
 
+    window.addEventListener("online", loadProfile);
     window.addEventListener("hyper-tutor-rewards-updated", handleRewardsUpdated);
     window.addEventListener("hyper-tutor-session-completed", handleSessionCompleted);
 
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", loadProfile);
       window.removeEventListener("hyper-tutor-rewards-updated", handleRewardsUpdated);
       window.removeEventListener("hyper-tutor-session-completed", handleSessionCompleted);
     };
@@ -178,7 +208,7 @@ export function ProfileProvider({ user, children }) {
     if (error) console.error("Unable to save dark mode preference:", error);
   };
 
-  return <ProfileContext.Provider value={{ profile, isLoading, refreshProfile: loadProfile, darkMode, toggleDarkMode }}>{children}</ProfileContext.Provider>;
+  return <ProfileContext.Provider value={{ userId: user?.id, profile, isLoading, refreshProfile: loadProfile, darkMode, toggleDarkMode }}>{children}</ProfileContext.Provider>;
 }
 
 export function useProfile() {

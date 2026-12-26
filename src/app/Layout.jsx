@@ -10,6 +10,7 @@ import InstallPrompt from "../components/InstallPrompt";
 import NotificationPromptCard from "../components/Notifications/NotificationPromptCard";
 import BottomNavBar from "../components/common/BottomNavBar";
 import ErrorBoundary from "../components/common/ErrorBoundary";
+import OfflineNotice from "../components/common/OfflineNotice";
 import LegalLinks from "../components/Legal/LegalLinks";
 import { ProfileProvider, useProfile } from "./ProfileContext";
 import { AITutorProvider, useAITutor } from "./AITutorContext";
@@ -155,6 +156,7 @@ function Layout({ session, needsOnboarding }) {
           }}
         >
           <DashboardHeader title={pageTitle} toggleSidebar={isDesktop ? toggleSidebar : undefined} />
+          <OfflineNotice userId={user?.id} />
 
           {/* Post-install notification opt-in prompt for standalone launch / installed users */}
           {user?.id && isStandalone && !isStudyEnvironment && (

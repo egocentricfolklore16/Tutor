@@ -906,7 +906,7 @@ function StudyHome() {
             </div>
           ) : filteredHistory.length === 0 ? (
             <div className="mt-5 flex flex-col items-center rounded-xl border border-dashed border-slate-300 px-6 py-10 text-center dark:border-slate-700">
-              <img src="/logo5-removebg-preview.png" alt="" className="mb-3 h-24 w-24 object-contain" />
+              <img src="/owl/logo5-removebg-preview.webp" alt="" className="mb-3 h-24 w-24 object-contain" />
               <p className="font-semibold text-slate-800 dark:text-slate-100">
                 {history.length ? "No sessions match these filters." : "Your study history starts here."}
               </p>

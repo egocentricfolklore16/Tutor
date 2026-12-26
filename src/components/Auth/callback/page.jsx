@@ -267,7 +267,7 @@ export default function AuthCallback() {
         {/* Hyper Tutor Logo/Branding */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 mb-4">
-            <img src="/logo3.png" alt="Hyper Tutor logo" className="h-10 w-10 object-contain" />
+            <img src="/owl/logo3.webp" alt="Hyper Tutor logo" className="h-10 w-10 object-contain" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900">Hyper Tutor</h1>
           <p className="text-slate-500 text-sm">

@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --test",
+    "check:tutor": "node scripts/tutor-check/run.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

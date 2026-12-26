@@ -6,8 +6,8 @@ const SIZE_MAP = {
   lg: { px: 88, classNames: "h-[88px] w-[88px]" },
 };
 
-const THINKING_IMG = "/logo5-removebg-preview.png";
-const REPLIED_IMG = "/logo3.png";
+const THINKING_IMG = "/owl/logo5-removebg-preview.webp";
+const REPLIED_IMG = "/owl/logo3.webp";
 
 export default function LumoAvatar({ size = "sm", state = "thinking", className = "" }) {
   const config = SIZE_MAP[size] || SIZE_MAP.sm;

@@ -29,8 +29,7 @@ function Message({ icon: Icon, title, children }) {
 const messageText = "mt-2 max-w-md text-sm leading-6 text-slate-600 dark:text-slate-300";
 
 function ReviewPage() {
-  const { profile, isLoading: isProfileLoading } = useProfile();
-  const userId = profile?.user_id;
+  const { userId } = useProfile();
   const [status, setStatus] = useState("loading");
   const [queue, setQueue] = useState([]);
   const [summary, setSummary] = useState({ totalCards: 0, nextDueAt: null });
@@ -44,10 +43,7 @@ function ReviewPage() {
   const answerRef = useRef(null);
 
   const load = useCallback(async () => {
-    if (!userId) {
-      setStatus(isProfileLoading ? "loading" : "error");
-      return;
-    }
+    if (!userId) return;
     setStatus("loading");
     try {
       const review = await loadReviewQueue(userId);
@@ -60,7 +56,7 @@ function ReviewPage() {
       console.error("Unable to load the review queue:", error);
       setStatus(isReviewSetupMissing(error) ? "unavailable" : "error");
     }
-  }, [userId, isProfileLoading]);
+  }, [userId]);
 
   useEffect(() => {
     load();
@@ -92,11 +88,12 @@ function ReviewPage() {
 
       if (!loggedCardsRef.current.has(card.id)) {
         loggedCardsRef.current.add(card.id);
-        gamificationService.recordFlashcardReview(card.id).then(() => gamificationService.checkAndClaimQuests());
+        // A review saved on this device is recorded when it is sent.
+        if (!saved.queued) gamificationService.recordFlashcardReview(card.id).then(() => gamificationService.checkAndClaimQuests());
       }
     } catch (error) {
       console.error("Unable to save the review:", error);
-      setSaveError("That review wasn't saved. Check your connection and choose again.");
+      setSaveError("That review wasn't saved. Please choose again.");
     } finally {
       savingRef.current = false;
       setSaving(false);

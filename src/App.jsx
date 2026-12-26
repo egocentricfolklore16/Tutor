@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import AuthLayout from "./components/Auth/AuthLayout.jsx";
-import supabase from "./lib/supabase.js";
+import supabase, { storedSession } from "./lib/supabase.js";
+import { isConnectionError } from "./lib/connection.js";
+import { clearDecks } from "./lib/offlineReviews.js";
 import ErrorBoundary from "./components/common/ErrorBoundary.jsx";
 import LoadingCompanion from "./components/common/LoadingCompanion.jsx";
 import DialogHost from "./components/common/DialogHost.jsx";
@@ -46,6 +48,14 @@ function LegacyStudyRouteRedirect() {
 async function checkOnboardingCompletion(userId) {
   const cacheKey = `hyper-tutor:onboarding:${userId}`;
   let lastError;
+  let cached = null;
+  try {
+    cached = localStorage.getItem(cacheKey);
+  } catch (storageError) {
+    console.warn("Unable to read cached onboarding status:", storageError);
+  }
+  // Onboarding is never undone, so a student without a connection doesn't have to wait for the check.
+  if (cached === "true" && navigator.onLine === false) return true;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -68,17 +78,13 @@ async function checkOnboardingCompletion(userId) {
       return completed;
     } catch (error) {
       lastError = error;
+      if (cached === "true") break;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
     }
   }
 
-  try {
-    const cached = localStorage.getItem(cacheKey);
-    if (cached === "true") return true;
-    if (cached === "false") return false;
-  } catch (storageError) {
-    console.warn("Unable to read cached onboarding status:", storageError);
-  }
+  if (cached === "true") return true;
+  if (cached === "false") return false;
 
   throw lastError || new Error("Unable to determine onboarding status.");
 }
@@ -101,11 +107,21 @@ function App() {
     let mounted = true;
     let checkedUserId = null;
 
-    // Fall back to the signed-out view if reading the stored session hangs.
+    // Without a connection, open the app with the last sign-in on this device.
+    const openStoredSession = () => {
+      const stored = storedSession();
+      if (!mounted || !stored) return false;
+      setSession((current) => current ?? stored);
+      setLoading(false);
+      verifyOnboarding(stored.user.id);
+      return true;
+    };
+
+    // Use the stored sign-in, or the signed-out view, if renewing the session hangs.
     const watchdogTimer = setTimeout(() => {
       if (mounted) {
         console.error("Auth bootstrap timed out after 5000ms.");
-        setLoading(false);
+        if (!openStoredSession()) setLoading(false);
       }
     }, 5000);
 
@@ -141,6 +157,7 @@ function App() {
     };
 
     const bootstrapAuth = async () => {
+      if (navigator.onLine === false) openStoredSession();
       try {
         const { data, error } = await supabase.auth.getSession();
 
@@ -160,12 +177,14 @@ function App() {
             setNeedsOnboarding(false);
             return;
           }
+          if (isConnectionError(error) && openStoredSession()) return;
         }
 
         const currentSession = data?.session || null;
         if (!mounted) return;
         setSession(currentSession);
         if (currentSession?.user) verifyOnboarding(currentSession.user.id);
+        else if (!error) clearDecks();
       } catch (err) {
         console.error("Unhandled exception during auth bootstrap:", err);
       } finally {
@@ -184,6 +203,7 @@ function App() {
 
       if (event === "SIGNED_OUT") {
         checkedUserId = null;
+        clearDecks();
         clearPasswordRecovery();
         setRecoveringPassword(false);
         setSession(null);

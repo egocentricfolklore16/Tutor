@@ -6,7 +6,7 @@ const AuthLayout = ({ children }) => (
   <main className="auth-shell min-h-screen bg-white text-slate-900 lg:grid lg:grid-cols-2">
     <section className="relative flex min-h-screen flex-col px-6 py-7 sm:px-12 lg:px-16">
       <a href="/" className="flex w-fit items-center gap-3" aria-label="Hyper Tutor home">
-        <img src="/logo3.png" alt="" className="h-10 w-10 object-contain" />
+        <img src="/owl/logo3.webp" alt="" className="h-10 w-10 object-contain" />
         <span className="text-lg font-bold tracking-tight text-slate-950">Hyper Tutor</span>
       </a>
       <div className="flex flex-1 items-center justify-center py-12">

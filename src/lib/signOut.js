@@ -1,17 +1,23 @@
 import supabase from "./supabase.js";
 import { releasePushSubscription } from "./push.js";
+import { hasConnection } from "./connection.js";
+import { clearDecks, syncReviews } from "./offlineReviews.js";
 
-const PUSH_CLEANUP_TIMEOUT_MS = 1500;
+const CLEANUP_TIMEOUT_MS = 1500;
 
 /**
- * Sign out of this app. The push subscription is released first because deleting
- * its row requires the user's session; the timeout stops it from blocking sign-out.
+ * Sign out of this app. The push subscription is released and waiting reviews are sent first,
+ * because both require the user's session; the timeout stops them from blocking sign-out.
  */
 export async function signOutUser(userId) {
   await Promise.race([
-    releasePushSubscription(userId),
-    new Promise((resolve) => setTimeout(resolve, PUSH_CLEANUP_TIMEOUT_MS)),
+    Promise.allSettled([
+      releasePushSubscription(userId),
+      userId && hasConnection() ? syncReviews(userId) : null,
+    ]),
+    new Promise((resolve) => setTimeout(resolve, CLEANUP_TIMEOUT_MS)),
   ]);
+  await clearDecks();
 
   try {
     const { error } = await supabase.auth.signOut();

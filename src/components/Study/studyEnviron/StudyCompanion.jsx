@@ -93,7 +93,7 @@ function StudyCompanion({ theme, topic }) {
           {/* Mascot & Controls Footer */}
           <div className="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800/80">
             <div className="flex items-center gap-2">
-              <img src="/logo3.png" alt="Lumo mascot" className="h-7 w-7 object-contain drop-shadow-sm" />
+              <img src="/owl/logo3.webp" alt="Lumo mascot" className="h-7 w-7 object-contain drop-shadow-sm" />
               <span className="text-xs font-medium text-slate-600 dark:text-slate-400">Lumo</span>
             </div>
 

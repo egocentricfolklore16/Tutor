@@ -5,8 +5,7 @@ import { useProfile } from "../../app/ProfileContext";
 import { isReviewSetupMissing, loadReviewQueue } from "../../lib/reviewService.js";
 
 function DueCardsCard() {
-  const { profile } = useProfile();
-  const userId = profile?.user_id;
+  const { userId } = useProfile();
   const [review, setReview] = useState(null);
   const [failed, setFailed] = useState(false);
 

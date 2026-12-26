@@ -219,7 +219,7 @@ const SignupPage = () => {
           <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95">
             {/* Owl Mascot Illustration */}
             <div className="relative mx-auto w-20 h-20 mb-5 flex items-center justify-center rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-              <img src="/logo3.png" alt="Hyper Tutor Owl Mascot" className="w-14 h-14 object-contain animate-bounce" />
+              <img src="/owl/logo3.webp" alt="Hyper Tutor Owl Mascot" className="w-14 h-14 object-contain animate-bounce" />
             </div>
 
             <h2 className="text-2xl font-bold text-white mb-2">Check your inbox</h2>
@@ -281,7 +281,7 @@ const SignupPage = () => {
           <div className="mb-8 text-center">
             <div className="flex items-center justify-center gap-2 mb-4">
               <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
-                <img src="/logo3.png" alt="Hyper Tutor logo" className="h-10 w-10 object-contain" />
+                <img src="/owl/logo3.webp" alt="Hyper Tutor logo" className="h-10 w-10 object-contain" />
               </div>
               <h1 className="hidden text-2xl font-bold text-slate-950">Hyper Tutor</h1>
             </div>

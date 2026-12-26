@@ -16,7 +16,7 @@ function LoadingCompanion({ message = "Getting your study space ready..." }) {
 
   return (
     <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-xl bg-white px-6 py-10 text-center shadow-surface dark:bg-[#14171c]">
-      <img src="/logo3.png" alt="" className="h-20 w-20 object-contain" />
+      <img src="/owl/logo3.webp" alt="" className="h-20 w-20 object-contain" />
       <div className="flex items-center gap-2" role="status">
         <Loader2 className="h-4 w-4 animate-spin text-emerald-600 motion-reduce:animate-none dark:text-emerald-400" aria-hidden="true" />
         <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>

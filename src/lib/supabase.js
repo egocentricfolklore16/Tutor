@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readStoredSession } from "./storedSession.js";
 import { isRecoveryUrl, markPasswordRecovery } from "./passwordRecovery.js";
 
 const supabaseUrl = import.meta.env?.VITE_SUPABASE_URL || "https://placeholder.supabase.co";
@@ -37,6 +38,9 @@ if (typeof window !== "undefined" && window.location && isRecoveryUrl(window.loc
 }
 
 const supabase = createClient(supabaseUrl, supabaseKey);
+
+/** The last sign-in on this device, for when there is no connection to renew it. */
+export const storedSession = () => readStoredSession(supabaseUrl);
 
 if (typeof window !== "undefined" && window.__E2E_SESSION__) {
   const mockUser = window.__E2E_SESSION__.user;

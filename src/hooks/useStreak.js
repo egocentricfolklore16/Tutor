@@ -106,6 +106,54 @@ export function computeWeekDays(baseWeek, statusByDate = {}, todayCutoffStr, act
   });
 }
 
+// The header, the page and the challenges all show the streak. They share one set of requests.
+const MOUNT_SHARE_MS = 10_000;
+const REFRESH_SHARE_MS = 100;
+let latest = null;
+
+async function requestStreak(userId) {
+  const { data: anchoredTimezone, error: timezoneError } = await supabase.rpc("get_user_streak_timezone");
+  if (timezoneError) throw timezoneError;
+
+  const todayCutoffStr = getLocalCutoffDate(new Date(), anchoredTimezone || getUserTimeZone(), 3);
+  const baseWeek = getCurrentWeekDays(todayCutoffStr);
+  const startDate = baseWeek[0].dateStr;
+  const endDate = baseWeek[6].dateStr;
+
+  const [streakResult, streakDaysResult, trackingResult] = await Promise.all([
+    supabase
+      .from("users_streaks")
+      .select("current_streak, longest_streak, freeze_tokens_available, freeze_tokens, last_active_date, last_completed_date")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("streak_days")
+      .select("local_date, status")
+      .eq("user_id", userId)
+      .gte("local_date", startDate)
+      .lte("local_date", endDate),
+    supabase
+      .from("daily_session_tracking")
+      .select("activity_date, sessions_completed")
+      .eq("user_id", userId)
+      .gte("activity_date", startDate)
+      .lte("activity_date", endDate),
+  ]);
+  if (streakResult.error && streakResult.error.code !== "PGRST116") throw streakResult.error;
+  if (streakDaysResult.error) throw streakDaysResult.error;
+  if (trackingResult.error) throw trackingResult.error;
+  return { todayCutoffStr, baseWeek, streakRow: streakResult.data, streakDays: streakDaysResult.data, tracking: trackingResult.data };
+}
+
+/** Uses a request that started less than `shareMs` ago, or starts one. A failed request is never reused. */
+export function shareRequest(userId, shareMs, request = requestStreak, now = Date.now()) {
+  if (latest?.userId === userId && now - latest.startedAt < shareMs) return latest.promise;
+  const entry = { userId, startedAt: now, promise: request(userId) };
+  latest = entry;
+  entry.promise.catch(() => { if (latest === entry) latest = null; });
+  return entry.promise;
+}
+
 export function useStreak() {
   const [realtimeUserId, setRealtimeUserId] = useState(null);
   const [currentStreak, setCurrentStreak] = useState(null);
@@ -118,8 +166,8 @@ export function useStreak() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchStreakData = useCallback(async () => {
-    setLoading(true);
+  // A refresh keeps the last streak on screen until the new one arrives.
+  const loadStreak = useCallback(async (shareMs) => {
     setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -135,24 +183,7 @@ export function useStreak() {
       }
 
       const userId = session.user.id;
-      const { data: anchoredTimezone, error: timezoneError } = await supabase.rpc(
-        "get_user_streak_timezone"
-      );
-      if (timezoneError) throw timezoneError;
-
-      const userTz = anchoredTimezone || getUserTimeZone();
-      const todayCutoffStr = getLocalCutoffDate(new Date(), userTz, 3);
-
-      // Fetch user_streaks record
-      const { data: streakRow, error: streakErr } = await supabase
-        .from("users_streaks")
-        .select("current_streak, longest_streak, freeze_tokens_available, freeze_tokens, last_active_date, last_completed_date")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (streakErr && streakErr.code !== "PGRST116") {
-        throw streakErr;
-      }
+      const { todayCutoffStr, baseWeek, streakRow, streakDays, tracking } = await shareRequest(userId, shareMs);
 
       const curStreak = streakRow?.current_streak ?? 0;
       const longStreak = streakRow?.longest_streak ?? 0;
@@ -168,36 +199,13 @@ export function useStreak() {
       setLastCompletedDate(lastActive);
       setLastActiveDate(lastActive);
 
-      // Fetch week activity from streak_days and daily_session_tracking
-      const baseWeek = getCurrentWeekDays(todayCutoffStr, userTz);
-      const startDate = baseWeek[0].dateStr;
-      const endDate = baseWeek[6].dateStr;
-
-      const [streakDaysResult, trackingResult] = await Promise.all([
-        supabase
-          .from("streak_days")
-          .select("local_date, status")
-          .eq("user_id", userId)
-          .gte("local_date", startDate)
-          .lte("local_date", endDate),
-        supabase
-          .from("daily_session_tracking")
-          .select("activity_date, sessions_completed")
-          .eq("user_id", userId)
-          .gte("activity_date", startDate)
-          .lte("activity_date", endDate),
-      ]);
-
-      if (streakDaysResult.error) throw streakDaysResult.error;
-      if (trackingResult.error) throw trackingResult.error;
-
       const statusByDate = {};
-      (streakDaysResult.data || []).forEach((row) => {
+      (streakDays || []).forEach((row) => {
         statusByDate[row.local_date] = row.status;
       });
 
       // Daily tracking fallback for completed status if sessions > 0
-      (trackingResult.data || []).forEach((row) => {
+      (tracking || []).forEach((row) => {
         if (row.sessions_completed > 0 && !statusByDate[row.activity_date]) {
           statusByDate[row.activity_date] = "completed";
         }
@@ -241,6 +249,7 @@ export function useStreak() {
       setLoading(false);
     }
   }, []);
+  const fetchStreakData = useCallback(() => loadStreak(REFRESH_SHARE_MS), [loadStreak]);
 
   useEffect(() => {
     let active = true;
@@ -266,7 +275,7 @@ export function useStreak() {
   });
 
   useEffect(() => {
-    fetchStreakData();
+    loadStreak(MOUNT_SHARE_MS);
 
     const handleUpdateEvent = () => {
       fetchStreakData();
@@ -287,7 +296,7 @@ export function useStreak() {
       window.removeEventListener("focus", handleFocusOrVisibility);
       document.removeEventListener("visibilitychange", handleFocusOrVisibility);
     };
-  }, [fetchStreakData]);
+  }, [fetchStreakData, loadStreak]);
 
   return {
     currentStreak,

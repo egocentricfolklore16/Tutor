@@ -22,6 +22,7 @@ export function offlineFiles(bundle, modules = OFFLINE_MODULES) {
     if (!chunk || files.has(chunk.fileName)) return;
     files.add(chunk.fileName);
     chunk.viteMetadata?.importedCss.forEach((css) => files.add(css));
+    chunk.viteMetadata?.importedAssets?.forEach((asset) => /nunito-latin-wght-normal/.test(asset) && files.add(asset));
     chunk.imports.forEach((name) => add(bundle[name]));
   };
   modules.forEach((module) => {

@@ -70,7 +70,7 @@ function FeedbackDialog({ open, onClose, onLogout, user }) {
     >
       <div className="w-full text-center">
         <img
-          src={isLeaving ? "/logo4-removebg-preview.png" : "/owl/logo3.webp"}
+          src={isLeaving ? "/owl/logo4-removebg-preview.webp" : "/owl/logo3.webp"}
           alt=""
           className="mx-auto mb-3 h-36 w-36 object-contain sm:h-44 sm:w-44"
         />

@@ -1,4 +1,5 @@
 import { Bell, BookOpen, Command, FileText, Layers3, Lock, LogOut, Menu, Moon, Search, Settings, Sun, Trophy, UserRound, X, Zap } from "lucide-react";
+import useModalFocus from "../../hooks/useModalFocus.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useProfile } from "../../app/ProfileContext";
@@ -31,6 +32,8 @@ function DashboardHeader({ toggleSidebar }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchPanel = useRef(null);
+  useModalFocus(searchOpen, searchPanel);
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -167,7 +170,7 @@ function DashboardHeader({ toggleSidebar }) {
               <Menu className="h-4 w-4" />
             </button>
           )}
-          <img src="/owl/logo3.webp" alt="Hyper Tutor" className="h-7 w-7 object-contain" />
+          <img src="/owl/lumo-pointing-small.webp" alt="Hyper Tutor" className="h-7 w-7 object-contain" />
         </span>
 
         <p className="hidden truncate text-base text-slate-950 sm:block dark:text-slate-100">{timeOfDay}, {name}!</p>
@@ -348,10 +351,10 @@ function DashboardHeader({ toggleSidebar }) {
 
     {searchOpen && (
       <div className="fixed inset-0 z-[200] flex items-start justify-center bg-slate-950/35 px-4 pt-20 backdrop-blur-sm" onMouseDown={(event) => event.target === event.currentTarget && setSearchOpen(false)}>
-        <section className="motion-dialog w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-overlay dark:bg-slate-900">
+        <section ref={searchPanel} role="dialog" aria-modal="true" aria-label="Search" className="motion-dialog w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-overlay dark:bg-slate-900">
           <form onSubmit={runSearch} className="flex items-center gap-3 px-5 py-4 bg-slate-50/50 dark:bg-slate-800/30">
             <Search className="h-5 w-5 text-slate-400" />
-            <input autoFocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} aria-label="Search notes, flashcards, and resources" placeholder="Search notes, flashcards, and resources" className="min-w-0 flex-1 text-base outline-none dark:bg-slate-900 dark:text-slate-100" />
+            <input data-autofocus value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} aria-label="Search notes, flashcards, and resources" placeholder="Search notes, flashcards, and resources" className="min-w-0 flex-1 text-base outline-none dark:bg-slate-900 dark:text-slate-100" />
             <button type="button" onClick={() => setSearchOpen(false)} title="Close search" aria-label="Close search" className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 dark:hover:bg-slate-800 dark:hover:text-slate-200">
               <X className="h-4 w-4" />
             </button>

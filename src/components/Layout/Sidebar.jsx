@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { ChevronDown, CircleHelp, LogOut, MoreHorizontal } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { isActiveItem, MAIN_NAV, MORE_NAV } from "../../lib/navigation.js";
 import { signOutUser } from "../../lib/signOut.js";
 import { useProfile } from "../../app/ProfileContext";
@@ -79,7 +79,7 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
       try {
         const {
           data: { user: currentUser },
-        } = await supabase.auth.getUser();
+        } = await getSignedInUser();
 
         if (!currentUser) {
           setUsername("User");
@@ -113,7 +113,8 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
   return (
     <>
       {/* Sidebar */}
-      <div
+      <aside
+        aria-label="Menu and account"
         className={`${
           isOpen ? "w-60" : "w-16"
         } z-[30] min-h-screen fixed left-0 top-0 h-full flex flex-col shadow-surface bg-white dark:bg-[#14171c] text-black dark:text-white transition-all duration-300 ease-out dark-sidebar`}
@@ -215,7 +216,7 @@ function Sidebar({ isOpen, toggleSidebar, user }) {
             {isOpen && "Tour and tips"}
           </button>
         </div>
-      </div>
+      </aside>
       <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onLogout={confirmLogout} user={user} />
     </>
   );

@@ -12,9 +12,8 @@ import RevisionPlanDialog from "../Planner/RevisionPlanDialog";
 const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2";
 
 /** The next exam and its revision. With no exam, it asks for a date only if exams are the student's goal. */
-function ExamCard() {
-  const { profile } = useProfile();
-  const userId = profile?.user_id;
+function ExamCard({ onReady }) {
+  const { userId, profile, isLoading: isProfileLoading } = useProfile();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -40,6 +39,11 @@ function ExamCard() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const ready = failed || (Boolean(data) && !isProfileLoading);
+  useEffect(() => {
+    if (ready) onReady?.("exam");
+  }, [ready, onReady]);
 
   if (failed) {
     return (

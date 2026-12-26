@@ -22,7 +22,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { useMediaQuery } from "../../hooks/useMediaQuery.js";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
 import { useAppNotifications } from "../../app/NotificationsContext";
 import { getCollaborationInfo } from "../../lib/collaboration";
@@ -164,7 +164,7 @@ const Community = () => {
     const fetchAuthUser = async () => {
       const {
         data: { user: authUser },
-      } = await supabase.auth.getUser();
+      } = await getSignedInUser();
       setUser(authUser);
     };
     fetchAuthUser();

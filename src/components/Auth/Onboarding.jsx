@@ -421,7 +421,7 @@ export default function Onboarding({ session: _session }) {
         <div className="flex items-center gap-3">
           <div className="w-6 h-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center overflow-hidden">
             <img
-              src="/owl/logo3.webp"
+              src="/owl/lumo-pointing-small.webp"
               alt="Hyper Tutor Owl"
               className="w-4 h-4 object-contain opacity-80"
             />

@@ -394,7 +394,7 @@ export function StudyTrendChart({
             type="button"
             onClick={() => setShow7DayAvg((prev) => !prev)}
             aria-pressed={show7DayAvg}
-            className={`flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
+            className={`flex min-h-11 items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500 ${
               show7DayAvg
                 ? "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 : "text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"

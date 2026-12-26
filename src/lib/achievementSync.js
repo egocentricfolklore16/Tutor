@@ -1,4 +1,4 @@
-import supabase from "./supabase.js";
+import supabase, { getSignedInUser } from "./supabase.js";
 
 // Storage key to remember achievement IDs that have already triggered an unlock toast
 const TOASTED_KEY = "hyper_tutor_toasted_achievements";
@@ -32,7 +32,7 @@ export async function syncAndCheckAchievements({ quiet = false } = {}) {
   try {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await getSignedInUser();
 
     if (!user) return [];
 

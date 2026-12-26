@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ExternalLink, FileUp, Link2, Loader2, Plus, Trash2, Youtube, FileText } from "lucide-react";
 import { confirmAction } from "../../common/dialogs.js";
-import supabase from "../../../lib/supabase";
+import supabase, { getSignedInUser } from "../../../lib/supabase";
 import { sanitizeUrl } from "../../../lib/communityChat";
 import { isOldWordFile, resourceStatus } from "../../../lib/resourceStatus.js";
 import ResourcePreviewModal from "../../common/ResourcePreviewModal";
@@ -102,7 +102,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
 
     let activeUserId = userId;
     if (!activeUserId) {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       activeUserId = user?.id;
     }
 
@@ -173,7 +173,7 @@ const ResourceAttachments = ({ studyId, userId, theme, onTimelineEvent }) => {
 
     let activeUserId = userId;
     if (!activeUserId) {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       activeUserId = user?.id;
     }
 

@@ -300,7 +300,7 @@ test("completeSession validates session ID and user authentication", async () =>
 
   const originalAuth = supabase.auth;
   supabase.auth = {
-    getUser: () => Promise.resolve({ data: { user: null }, error: null }),
+    getSession: () => Promise.resolve({ data: { session: null }, error: null }),
   };
 
   try {

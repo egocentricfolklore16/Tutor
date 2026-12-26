@@ -43,7 +43,7 @@ function mockWindowAndAuth({ user = { id: "user_123" } } = {}) {
   };
 
   supabase.auth = {
-    getUser: () => Promise.resolve({ data: { user }, error: null }),
+    getSession: () => Promise.resolve({ data: { session: user && { user } }, error: null }),
   };
 
   globalThis.window = mockWin;

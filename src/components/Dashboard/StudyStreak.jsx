@@ -60,7 +60,8 @@ function StudyStreak({
   if (loading || currentStreak === null) {
     return (
       <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/80" aria-labelledby="study-streak-title" aria-busy="true">
-        <div className="flex min-h-[180px] flex-col items-center justify-center gap-3 rounded-2xl bg-slate-50 p-6 text-center dark:bg-slate-900">
+        {/* As tall as the loaded card, so that nothing below it moves. */}
+        <div className="flex min-h-[707px] sm:min-h-[497px] flex-col items-center justify-center gap-3 rounded-2xl bg-slate-50 p-6 text-center dark:bg-slate-900">
           <span className="text-[11px] uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">Study streak</span>
           <span className="h-10 w-24 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
           <p id="study-streak-title" className="text-sm leading-6 text-slate-600 dark:text-slate-300">Loading streak…</p>

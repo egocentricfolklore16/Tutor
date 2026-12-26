@@ -150,7 +150,7 @@ export default function AuthConfirm() {
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 text-center">
         {/* Owl Mascot Header */}
         <div className="relative mx-auto w-20 h-20 mb-5 flex items-center justify-center rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
-          <img src="/owl/logo3.webp" alt="Hyper Tutor Owl Mascot" className="w-14 h-14 object-contain" />
+          <img src="/owl/lumo-pointing-small.webp" alt="Hyper Tutor Owl Mascot" className="w-14 h-14 object-contain" />
         </div>
 
         {status === "verifying" && (

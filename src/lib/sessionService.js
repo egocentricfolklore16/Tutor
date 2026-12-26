@@ -1,4 +1,4 @@
-import supabase from "./supabase.js";
+import supabase, { getSignedInUser } from "./supabase.js";
 import { syncAndCheckAchievements } from "./achievementSync.js";
 
 /**
@@ -186,7 +186,7 @@ export const completeSession = async ({ id, userId, timeline = [] }) => {
   try {
     let activeUserId = userId;
     if (!activeUserId) {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       activeUserId = user?.id || null;
     }
 

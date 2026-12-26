@@ -9,14 +9,14 @@ export default function NotificationsPage() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-[100dvh] w-full bg-slate-50 dark:bg-[#14171c] dark:text-slate-100 flex flex-col">
+      <main className="min-h-[100dvh] w-full bg-slate-50 dark:bg-[#14171c] dark:text-slate-100 flex flex-col">
         {/* Mobile Full Page Header */}
         <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-[#14171c]/95">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="rounded-full p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
               aria-label="Back"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -34,7 +34,7 @@ export default function NotificationsPage() {
         <div className="flex-1 p-3 sm:p-6 max-w-2xl mx-auto w-full">
           <NotificationCenter inlineMode={true} />
         </div>
-      </div>
+      </main>
     </ErrorBoundary>
   );
 }

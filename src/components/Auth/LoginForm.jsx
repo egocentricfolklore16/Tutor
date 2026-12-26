@@ -151,7 +151,7 @@ const LoginPage = () => {
     <div className="w-full">
         {/* Logo and Header */}
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"><img src="/owl/logo3.webp" alt="" className="h-10 w-10 object-contain" /></div>
+          <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700"><img src="/owl/lumo-pointing-small.webp" alt="" className="h-10 w-10 object-contain" /></div>
           <h1 className="text-3xl font-black tracking-tight text-slate-950">Welcome back</h1>
           <p className="mt-2 text-sm text-slate-500">Sign in to continue your learning journey</p>
           {error && (

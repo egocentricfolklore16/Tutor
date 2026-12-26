@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { BookOpen, CalendarCheck, Clock3, Library, Target } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import LoadingCompanion from "../common/LoadingCompanion";
 import PageContainer from "../common/PageContainer";
 import AchievementsCard from "../Dashboard/AchievementsCard";
@@ -10,12 +10,14 @@ import Card from "../common/Card";
 import PageHeader from "../common/PageHeader";
 import { summariseProgress } from "../../lib/progressStats.js";
 import SkillMap from "./SkillMap";
-import StudyTrendChart from "./StudyTrendChart";
 import { useNavigate } from "react-router-dom";
 import { useGamification, LevelRoadmap, LEVEL_MILESTONES } from "../../features/gamification";
 import { useProfile } from "../../app/ProfileContext";
 import { getDailyGoalMinutes } from "../../lib/weeklyHours";
 import ProgressMascot from "../mascot/ProgressMascot";
+
+// The chart code is large and the chart is far down the page, so it must not hold up the rest.
+const StudyTrendChart = lazy(() => import("./StudyTrendChart"));
 
 function Progress() {
   const navigate = useNavigate();
@@ -29,7 +31,7 @@ function Progress() {
 
   useEffect(() => {
     const loadProgress = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) { setStatus("unauthenticated"); return; }
 
       const [
@@ -126,6 +128,7 @@ function Progress() {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <section className="min-w-0 lg:col-span-2">
+            <Suspense fallback={<div className="h-[533px] rounded-2xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-900 sm:h-[483px]" />}>
             <StudyTrendChart
               sessions={sessions}
               dailyGoalHours={dailyGoalHours}
@@ -133,6 +136,7 @@ function Progress() {
               subtitle="Planned hours across your recent schedule"
               plannedHoursTotal={analytics.plannedHours}
             />
+            </Suspense>
           </section>
           <Card as="section"><h2 className="font-semibold text-slate-900 dark:text-white">Consistency snapshot</h2><div className="mt-5 space-y-5"><div><div className="flex justify-between text-sm"><span className="text-slate-500">Study days</span><strong className="text-slate-800 dark:text-slate-200">{analytics.studyDays}</strong></div><div className="mt-2 h-2 rounded-full bg-slate-100 dark:bg-slate-800"><div className="h-2 rounded-full bg-emerald-400" style={{ width: `${Math.min(analytics.studyDays / 30 * 100, 100)}%` }} /></div></div><div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800/60 pt-4"><span className="text-slate-500">Upcoming sessions</span><strong className="text-slate-800 dark:text-slate-200">{analytics.upcoming}</strong></div><div className="flex items-center justify-between"><span className="text-slate-500">Subjects explored</span><strong className="text-slate-800 dark:text-slate-200">{analytics.subjects}</strong></div></div></Card>
         </div>

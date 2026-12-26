@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { confirmAction } from "../../common/dialogs.js";
-import supabase from "../../../lib/supabase";
+import supabase, { getSignedInUser } from "../../../lib/supabase";
 import { gamificationService } from "../../../features/gamification";
 import { normalizeCardValue, normalizeFlashcard } from "../../../lib/flashcardText.js";
 import { FanGallery } from "../../fan-gallery";
@@ -72,7 +72,7 @@ const Flashcards = ({ studyId, userId, onTimelineEvent }) => {
 
     let activeUserId = userId;
     if (!activeUserId) {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await getSignedInUser();
       if (userError) {
         setError(userError.message);
         return;

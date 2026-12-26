@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import supabase from "../../../lib/supabase";
+import supabase, { getSignedInUser } from "../../../lib/supabase";
 import { useAITutor } from "../../../app/AITutorContext";
 import { gamificationService } from "../../../features/gamification";
 import { useRealtimeTables } from "../../../lib/realtime/index.js";
@@ -40,7 +40,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
     try {
       let activeUserId = userId;
       if (!activeUserId) {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        const { data: { user }, error: authError } = await getSignedInUser();
         if (authError) throw authError;
         activeUserId = user?.id;
       }
@@ -168,7 +168,7 @@ function PracticeQuestions({ theme, studyId, userId, topic, onTimelineEvent, req
     try {
       let activeUserId = userId;
       if (!activeUserId) {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        const { data: { user }, error: authError } = await getSignedInUser();
         if (authError) throw authError;
         activeUserId = user?.id;
       }

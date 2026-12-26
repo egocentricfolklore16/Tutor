@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import Card from "../common/Card";
 import { useEffect, useState } from "react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 
 function DashboardStatsBar({ toPractise = 0, streakDays = null }) {
   const [stats, setStats] = useState({ sessions: 0, hours: 0 });
@@ -16,7 +16,7 @@ function DashboardStatsBar({ toPractise = 0, streakDays = null }) {
       setLoading(true);
       setHasError(false);
       try {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        const { data: { user }, error: authError } = await getSignedInUser();
         if (authError) throw authError;
         if (!user) {
           if (active) setStats({ sessions: 0, hours: 0 });

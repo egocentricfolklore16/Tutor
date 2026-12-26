@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { BellRing, Check, CheckCheck, Loader2, MessageSquare, Settings, Trash2, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAppNotifications } from "../../app/NotificationsContext";
@@ -6,6 +6,7 @@ import { updateFriendshipStatus } from "../../features/community/services/friend
 import { decideJoinRequest, respondToGroupInvite } from "../../features/community/services/groupsService";
 import { formatRelativeTime } from "../../lib/communityChat";
 import { describeNotification, groupNotificationsByDay } from "../../lib/notificationContent.js";
+import useModalFocus from "../../hooks/useModalFocus.js";
 import supabase from "../../lib/supabase";
 import ErrorBoundary from "../common/ErrorBoundary";
 import NotificationIcon from "./NotificationIcon";
@@ -116,6 +117,8 @@ function NotificationRow({ item, actor, onOpen, onRead, onRemove, onMessage }) {
 
 function NotificationCenterInner({ onClose, inlineMode }) {
   const titleId = useId();
+  const panelRef = useRef(null);
+  useModalFocus(!inlineMode, panelRef);
   const navigate = useNavigate();
   const {
     notifications, actorProfiles, unreadCount, loading, loadingMore, hasMore, error,
@@ -167,7 +170,7 @@ function NotificationCenterInner({ onClose, inlineMode }) {
           <h2 id={titleId} className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
             <BellRing className="h-5 w-5 text-emerald-600 dark:text-emerald-400" /> Notifications
           </h2>
-          <button type="button" autoFocus aria-label="Close notifications" onClick={onClose} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>
+          <button type="button" aria-label="Close notifications" onClick={onClose} className={`inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -229,6 +232,7 @@ function NotificationCenterInner({ onClose, inlineMode }) {
   return (
     <div className="fixed inset-0 z-[120] bg-slate-950/50 backdrop-blur-xs" onClick={onClose}>
       <aside
+        ref={panelRef}
         className="motion-dialog absolute right-0 top-0 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#14171c] dark:text-slate-100"
         onClick={(event) => event.stopPropagation()}
         role="dialog"

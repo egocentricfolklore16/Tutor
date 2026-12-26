@@ -18,7 +18,7 @@ import {
   Info,
 } from "lucide-react";
 import { useGamification, gamificationService } from "../../features/gamification";
-import supabase from "../../lib/supabase";
+import { getSignedInUser } from "../../lib/supabase";
 import PageContainer from "../common/PageContainer";
 
 function GemIcon({ className = "h-5 w-5 text-cyan-500" }) {
@@ -45,7 +45,7 @@ export default function Shop() {
 
   useEffect(() => {
     async function loadTransactions() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       const res = await gamificationService.getTransactions(user?.id);
       setTransactionsState(res);
     }
@@ -67,7 +67,7 @@ export default function Shop() {
     setPurchaseSuccess(null);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error("Unauthenticated");
       const res = await gamificationService.purchaseStreakFreeze(user.id);
       if (!res.success) {
@@ -209,9 +209,9 @@ export default function Shop() {
                     )}
                   </div>
 
-                  <h3 className="mt-3 text-sm font-black text-slate-900 dark:text-white">
+                  <h2 className="mt-3 text-sm font-black text-slate-900 dark:text-white">
                     {item.title}
-                  </h3>
+                  </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {item.description}
                   </p>

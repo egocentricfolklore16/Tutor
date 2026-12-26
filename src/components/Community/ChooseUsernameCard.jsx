@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { Sparkles, Check, X, Loader2, AlertCircle } from "lucide-react";
-import supabase from "../../lib/supabase";
+import supabase, { getSignedInUser } from "../../lib/supabase";
 import { useProfile } from "../../app/ProfileContext";
 import { cleanUsername, isUsernameTaken, needsUsername, usernameProblem } from "../../lib/usernames";
 
 export default function ChooseUsernameCard() {
-  const { profile, refetchProfile } = useProfile();
+  const { profile, refreshProfile } = useProfile();
   const [usernameInput, setUsernameInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -37,7 +37,7 @@ export default function ChooseUsernameCard() {
 
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSignedInUser();
       if (!user) throw new Error("Unauthenticated");
 
       const { error } = await supabase
@@ -53,7 +53,7 @@ export default function ChooseUsernameCard() {
       }
 
       setSuccessMsg("Username set successfully!");
-      if (refetchProfile) await refetchProfile();
+      await refreshProfile();
       setTimeout(() => {
         handleDismiss();
       }, 1500);

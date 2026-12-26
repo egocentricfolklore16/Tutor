@@ -13,8 +13,7 @@ const LABELS = {
 };
 
 function ContinueCard() {
-  const { profile } = useProfile();
-  const userId = profile?.user_id;
+  const { userId } = useProfile();
   const [next, setNext] = useState(undefined);
   const [failed, setFailed] = useState(false);
 
@@ -47,7 +46,7 @@ function ContinueCard() {
     );
   }
   if (next === undefined) {
-    return <div aria-hidden="true" className="h-28 rounded-2xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-900" />;
+    return <div aria-hidden="true" className="h-44 rounded-2xl bg-slate-100 motion-safe:animate-pulse dark:bg-slate-900 sm:h-32" />;
   }
 
   const session = next?.session;

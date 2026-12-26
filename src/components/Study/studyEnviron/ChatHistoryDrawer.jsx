@@ -5,7 +5,6 @@ import supabase from "../../../lib/supabase";
 import Avatar from "../../common/Avatar";
 import { useProfile } from "../../../app/ProfileContext";
 import { useAITutor } from "../../../app/AITutorContext";
-import { buildConversationTitle } from "../../../lib/aiConversationTitle";
 
 function relativeTime(value) {
   const timestamp = new Date(value).getTime();
@@ -66,13 +65,12 @@ export default function ChatHistoryDrawer({
     setError("");
     let query = supabase
       .from("ai_conversations")
-      .select("*, ai_messages!inner(id, content, role, created_at)")
+      .select("*, ai_messages!inner(id)")
       .eq("user_id", userId)
       .eq("archived", showArchived)
       .eq("ai_messages.role", "user")
       .order("last_message_at", { ascending: false })
-      // Only the first question is needed, to title older untitled chats.
-      .order("created_at", { referencedTable: "ai_messages", ascending: true })
+      // Only to leave out chats where the student has not written anything.
       .limit(1, { referencedTable: "ai_messages" })
       .range(append ? offset : 0, (append ? offset : 0) + 29);
     if (search.trim()) query = query.ilike("title", `%${search.trim()}%`);
@@ -82,34 +80,10 @@ export default function ChatHistoryDrawer({
       setError("Couldn't load chat history. Please try again.");
       return;
     }
-    const next = (data || [])
-      .filter((item) => Array.isArray(item.ai_messages) && item.ai_messages.some((message) => message.role === "user"))
-      .map((item) => {
-        const firstUser = [...item.ai_messages]
-          .filter((message) => message.role === "user")
-          .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())[0];
-        const fallbackTitle = buildConversationTitle(firstUser?.content);
-        const needsTitle = !item.title || item.title.trim() === "New chat";
-        return {
-          ...item,
-          title: needsTitle ? fallbackTitle : item.title,
-          needsGeneratedTitle: needsTitle && fallbackTitle !== "New chat",
-        };
-      });
+    const next = data || [];
     setConversations((previous) => append ? [...previous, ...next] : next);
     setOffset((append ? offset : 0) + next.length);
     setHasMore(next.length === 30);
-
-    const titlesToSave = next.filter((item) => item.needsGeneratedTitle);
-    const titleResults = await Promise.all(titlesToSave.map(async (item) => {
-      const { error: titleError } = await supabase
-        .from("ai_conversations")
-        .update({ title: item.title, updated_at: new Date().toISOString() })
-        .eq("id", item.id)
-        .eq("user_id", userId);
-      return titleError;
-    }));
-    if (titleResults.some(Boolean)) setToast("Some chat titles couldn't be saved.");
 
     const sessionIds = [...new Set(next.map((item) => item.session_id).filter(Boolean))];
     if (sessionIds.length) {

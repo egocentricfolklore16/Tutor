@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { Download, FileText, Loader2, Mic, Sparkles, Trash2, X } from "lucide-react";
 import { confirmAction } from "../../common/dialogs.js";
 import supabase from "../../../lib/supabase";
+import { OFFLINE_CHANGED } from "../../../lib/offline.js";
+import { deleteNote, readLocalNotes, readWaitingNotes, saveNote, withWaitingNotes } from "../../../lib/offlineNotes.js";
 import invokeAiTutor from "../../../lib/aiTutor";
 import { syncAndCheckAchievements } from "../../../lib/achievementSync.js";
 import { useDictation } from "../../../hooks/useDictation.js";
@@ -36,14 +38,29 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
       .select("id,session_id,user_id,title,content,source,created_at")
       .eq("session_id", studyId)
       .order("created_at", { ascending: false });
-    if (fetchError) setError(fetchError.message);
-    else setNotes(data || []);
+    const inThisCourse = (note) => String(note.session_id) === String(studyId);
+    if (!fetchError) setNotes(withWaitingNotes(data || [], (await readWaitingNotes(userId)).filter(inThisCourse)));
+    else {
+      const local = await readLocalNotes(userId);
+      if (local) setNotes(local.filter(inThisCourse));
+      else setError("Your notes couldn't be loaded. Check your connection and try again.");
+    }
     setIsLoading(false);
-  }, [studyId]);
+  }, [studyId, userId]);
 
   useEffect(() => {
     void fetchNotes();
   }, [fetchNotes]);
+
+  // A note that was waiting has been sent.
+  useEffect(() => {
+    const update = async () => {
+      const waiting = new Set((await readWaitingNotes(userId)).map((note) => note.id));
+      setNotes((current) => (current.some((note) => note.waiting && !waiting.has(note.id)) ? current.map((note) => ({ ...note, waiting: waiting.has(note.id) })) : current));
+    };
+    window.addEventListener(OFFLINE_CHANGED, update);
+    return () => window.removeEventListener(OFFLINE_CHANGED, update);
+  }, [userId]);
 
   const fetchResources = useCallback(async () => {
     if (!studyId) {
@@ -116,28 +133,10 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
   });
 
   const persistNote = async ({ title, content, source }) => {
-    let activeUserId = userId;
-    if (!activeUserId) {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      activeUserId = user?.id;
-    }
-    if (!activeUserId) throw new Error("Please sign in again to save notes.");
+    if (!userId) throw new Error("Please sign in again to save notes.");
 
-    const { data, error: saveError } = await supabase
-      .from("session_notes")
-      .insert({
-        title: title.trim(),
-        content: content.trim(),
-        session_id: studyId,
-        user_id: activeUserId,
-        source,
-      })
-      .select()
-      .single();
-
-    if (saveError) throw saveError;
-    setNotes((current) => [data, ...current]);
+    const data = await saveNote(userId, { title, content, sessionId: studyId, source });
+    setNotes((current) => [data, ...current.filter((note) => note.id !== data.id)]);
     if (onTimelineEvent) {
       onTimelineEvent({
         id: crypto.randomUUID(),
@@ -200,9 +199,13 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
 
   const removeNote = async (id) => {
     if (!(await confirmAction({ title: "Delete this note?", message: "This can't be undone." }))) return;
-    const { error: deleteError } = await supabase.from("session_notes").delete().eq("id", id);
-    if (deleteError) setError(deleteError.message);
-    else setNotes((current) => current.filter((note) => note.id !== id));
+    try {
+      await deleteNote(userId, id);
+      setNotes((current) => current.filter((note) => note.id !== id));
+    } catch (deleteError) {
+      console.error("Unable to delete the note:", deleteError);
+      setError("That note wasn't deleted. Check your connection and try again.");
+    }
   };
 
   const downloadAllNotes = () => {
@@ -226,7 +229,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
         await persistNote({
           title: `Voice note (${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`,
           content: text,
-          source: "voice",
+          source: "user",
         });
       } catch (saveError) {
         console.error("Unable to save voice note:", saveError);
@@ -413,11 +416,6 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
                       <Sparkles className="h-3 w-3" /> AI organized
                     </span>
                   )}
-                  {note.source === "voice" && (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
-                      <Mic className="h-3 w-3" /> Voice note
-                    </span>
-                  )}
                   <p className="mt-3 line-clamp-3 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-slate-400">
                     {note.content.replace(/[#*_>`~-]/g, "").trim()}
                   </p>
@@ -432,7 +430,7 @@ const NoteEditor = ({ studyId, userId, topic, onTimelineEvent }) => {
                 </button>
               </div>
               <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                {new Date(note.created_at).toLocaleDateString()}
+                {new Date(note.created_at).toLocaleDateString()}{note.waiting && <span className="font-semibold text-slate-700 dark:text-slate-200"> · Waiting to be sent</span>}
               </p>
             </article>
           ))}

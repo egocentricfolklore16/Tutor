@@ -1,74 +1,19 @@
 // Keeps a student's cards on this device, and the reviews that still have to reach the server.
 import supabase from "./supabase.js";
-import { deleteRecords, readRecord, updateRecord, writeRecord } from "./deviceStore.js";
-import { isConnectionError, pauseConnection, withTimeout } from "./connection.js";
+import { updateRecord } from "./deviceStore.js";
+import { announce, changeCopy, makeSender, must, readWaiting } from "./offline.js";
 
-export const REVIEWS_CHANGED = "hyper-tutor-offline-reviews";
 const BATCH = 100;
-const REQUEST_MS = 15_000;
-const BATCH_MS = 40_000;
 
-const deckKey = (userId) => `deck:${userId}`;
 const pendingKey = (userId) => `reviews:${userId}`;
-const announce = () => globalThis.window?.dispatchEvent(new Event(REVIEWS_CHANGED));
 const time = (value) => new Date(value || 0).getTime();
 
-// Counts sign-outs, so that a slow download can't put cards back on the device afterwards.
-let clearings = 0;
-
-/** Call before downloading cards. The result saves them, unless the student has signed out since. */
-export function deckSaver(userId) {
-  const startedAt = clearings;
-  return async (deck) => {
-    if (clearings !== startedAt) return;
-    try {
-      // One student's cards at a time on a shared device.
-      await deleteRecords((key) => key.startsWith("deck:") && key !== deckKey(userId));
-      await writeRecord(deckKey(userId), deck);
-      announce();
-    } catch (error) {
-      console.warn("Unable to keep the cards on this device:", error);
-    }
-  };
-}
-
-/** The saved { cards, schedules }, or null. */
-export async function readDeck(userId) {
-  try {
-    return (await readRecord(deckKey(userId))) ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** Keeps the saved copy in step with a review that reached the server. */
-export async function noteSavedReview(userId, schedule) {
-  try {
-    await updateRecord(deckKey(userId), (deck) => deck && { ...deck, schedules: withReviews(deck.schedules, [schedule]) });
-  } catch {
-    // The next download corrects it.
-  }
-}
+export const noteSavedReview = (userId, schedule) =>
+  changeCopy("deck", userId, (deck) => ({ ...deck, schedules: withReviews(deck.schedules, [schedule]) }));
 
-/** Removes the cards. Reviews that were never sent stay: they hold no text, and are sent when their owner signs in again. */
-export async function clearDecks() {
-  clearings += 1;
-  try {
-    await deleteRecords((key) => key.startsWith("deck:"));
-    announce();
-  } catch (error) {
-    console.warn("Unable to clear the cards on this device:", error);
-  }
-}
-
-/** Reviews that wait to be sent, as { [cardId]: schedule }. */
-export async function readPending(userId) {
-  try {
-    return (await readRecord(pendingKey(userId))) ?? {};
-  } catch {
-    return {};
-  }
-}
+/** Reviews that wait to be sent, as { [cardId]: schedule }. They hold no text, so they stay on the device after signing out. */
+export const readPending = (userId) => readWaiting(pendingKey(userId));
 
 /** Throws when the device can't save it, so that the student is told. */
 export async function queueReview(userId, schedule) {
@@ -100,14 +45,10 @@ export function planSync(pending, existingIds, serverSchedules) {
   return { save, reviewed };
 }
 
-// Without a limit, one request that never gets an answer would hold up every later attempt.
-async function must(query) {
-  const { data, error } = await query.abortSignal(AbortSignal.timeout(REQUEST_MS));
-  if (error) throw error;
-  return data ?? [];
-}
-
-async function sendBatch(userId, batch) {
+export const syncReviews = makeSender("reviews", async (userId) => {
+  // Read again for each batch, because the student may still be reviewing.
+  const batch = Object.values(await readPending(userId)).slice(0, BATCH);
+  if (!batch.length) return null;
   const ids = batch.map((review) => review.flashcard_id);
   const [cards, schedules] = await Promise.all([
     must(supabase.from("session_flashcards").select("id").eq("user_id", userId).in("id", ids)),
@@ -132,28 +73,4 @@ async function sendBatch(userId, batch) {
       .catch((error) => console.error("Unable to record the reviews made offline:", error));
   }
   return reviewed.length;
-}
-
-let syncing = null;
-
-/** Sends the waiting reviews and returns how many there were. Throws if that fails; whatever wasn't sent stays. */
-export function syncReviews(userId) {
-  const send = async () => {
-    // Read the list again each time, because the student may still be reviewing.
-    const nextBatch = async () => Object.values(await readPending(userId)).slice(0, BATCH);
-    let sent = 0;
-    try {
-      for (let batch = await nextBatch(); batch.length; batch = await nextBatch()) {
-        sent += await withTimeout(sendBatch(userId, batch), BATCH_MS);
-      }
-    } catch (error) {
-      if (isConnectionError(error)) pauseConnection();
-      throw error;
-    }
-    return sent;
-  };
-  // Two open tabs would otherwise record the same review twice.
-  const locks = globalThis.navigator?.locks;
-  syncing ??= (locks ? locks.request("hyper-tutor-sync-reviews", send) : send()).finally(() => { syncing = null; });
-  return syncing;
-}
+});

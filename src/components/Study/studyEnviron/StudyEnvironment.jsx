@@ -26,6 +26,7 @@ import { confirmAction } from "../../common/dialogs.js";
 import { useStudySession } from "../../../hooks/useStudySession";
 import { useGamification } from "../../../features/gamification";
 import Flashcards from "./Flashcards";
+import { useProfile } from "../../../app/ProfileContext";
 import NoteEditor from "./NoteEditor";
 import PracticeQuestions from "./PracticeQuestions";
 import ResourceAttachments from "./ResourceAttachments";
@@ -68,7 +69,8 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
   const [isLoading, setIsLoading] = useState(!incomingSession);
   const [error, setError] = useState("");
   const [_profile, setProfile] = useState(null);
-  const [userId, setUserId] = useState(null);
+  // Known without asking the server, so that a dropped connection doesn't stop work from being saved.
+  const { userId } = useProfile();
   const [timeline, setTimeline] = useState([]);
 
   // Focus mode & Break reminder state
@@ -131,7 +133,6 @@ const StudyEnvironment = ({ session: incomingSession, user: _incomingUser }) => 
       } = await supabase.auth.getUser();
 
       if (!authUser) return;
-      setUserId(authUser.id);
 
       const { data, error: profileError } = await supabase
         .from("profiles")

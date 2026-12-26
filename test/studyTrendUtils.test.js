@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getLocalDateKey,
   buildDailyPoints,
+  buildStudyBars,
   computeMovingAverage,
   computeTrendStats,
   formatYAxisTicks,
@@ -100,12 +101,34 @@ test("computeTrendStats protects against divide-by-zero when all points are 0", 
   assert.strictEqual(stats.isDown, false);
 });
 
-test("formatYAxisTicks guarantees minimum domain height of 4h", () => {
-  const low = formatYAxisTicks(1.5);
-  assert.strictEqual(low.niceMax, 4);
-  assert.deepStrictEqual(low.ticks, [0, 1, 2, 3, 4]);
+test("formatYAxisTicks fits the axis to the values", () => {
+  assert.deepStrictEqual(formatYAxisTicks(0), { niceMax: 1, ticks: [0, 0.25, 0.5, 0.75, 1] });
+  assert.deepStrictEqual(formatYAxisTicks(1.5), { niceMax: 2, ticks: [0, 0.5, 1, 1.5, 2] });
+  assert.deepStrictEqual(formatYAxisTicks(6.2), { niceMax: 8, ticks: [0, 2, 4, 6, 8] });
+});
 
-  const high = formatYAxisTicks(6.2);
-  assert.strictEqual(high.niceMax, 8);
-  assert.deepStrictEqual(high.ticks, [0, 2, 4, 6, 8]);
+test("a date without a time stays on its own day in every time zone", () => {
+  assert.strictEqual(getLocalDateKey("2026-12-20"), "2026-12-20");
+});
+
+test("buildStudyBars groups by day, week or month and never loses time", () => {
+  const now = new Date(2026, 11, 26, 12);
+  const at = (daysAgo, Duration = 1) => ({ Date: new Date(2026, 11, 26 - daysAgo, 12).toISOString(), Duration });
+  const sessions = [at(0), at(6), at(7), at(29), at(89), at(200)];
+  const total = (days) => buildStudyBars(sessions, { days, now });
+  const sum = ({ bars }) => bars.reduce((hours, bar) => hours + bar.hours, 0);
+
+  assert.deepStrictEqual([total(7).unit, total(7).bars.length, sum(total(7))], ["day", 7, 2]);
+  assert.deepStrictEqual([total(30).unit, total(30).bars.length, sum(total(30))], ["day", 30, 4]);
+  assert.deepStrictEqual([total(90).unit, total(90).bars.length, sum(total(90))], ["week", 13, 5]);
+  assert.strictEqual(total(90).bars.at(-1).title, "Dec 20 – Dec 26");
+  assert.deepStrictEqual([total(null).unit, sum(total(null)), total(null).bars.at(-1).label], ["month", 6, "Dec 2026"]);
+  assert.deepStrictEqual(buildStudyBars([], { days: null, now }).bars.length, 7);
+});
+
+test("the first average on the chart covers the week before it", () => {
+  const now = new Date(2026, 11, 26, 12);
+  const { bars } = buildStudyBars([{ Date: "2026-12-19", Duration: 7 }], { days: 7, now });
+  assert.strictEqual(bars[0].key, "2026-12-20");
+  assert.strictEqual(bars[0].avg7, 1);
 });

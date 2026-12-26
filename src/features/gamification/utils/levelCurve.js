@@ -53,7 +53,7 @@ export const LEVEL_MILESTONES = [
     desc: "Your regular practice is paying off",
     perk: "Your regular practice is paying off",
     icon: "book",
-    xpRequired: 600,
+    xpRequired: 700,
   },
   {
     level: 10,
@@ -61,7 +61,7 @@ export const LEVEL_MILESTONES = [
     desc: "You're among the most dedicated learners",
     perk: "You're among the most dedicated learners",
     icon: "award",
-    xpRequired: 2250,
+    xpRequired: 2700,
   },
   {
     level: 20,
@@ -69,7 +69,7 @@ export const LEVEL_MILESTONES = [
     desc: "You've reached the top of the roadmap",
     perk: "You've reached the top of the roadmap",
     icon: "crown",
-    xpRequired: 9250,
+    xpRequired: 10450,
   },
 ];
 
@@ -77,3 +77,7 @@ export function getNextLevelMilestone(currentLevel) {
   const safeLevel = Math.max(1, Number.isFinite(Number(currentLevel)) ? Number(currentLevel) : 1);
   return LEVEL_MILESTONES.find((m) => m.level > safeLevel) || LEVEL_MILESTONES[LEVEL_MILESTONES.length - 1];
 }
+
+/** Adds up lists of `{ xp }` rows. */
+export const sumWeeklyXp = (...lists) =>
+  lists.flatMap((rows) => rows || []).reduce((sum, row) => sum + (Number(row.xp) || 0), 0);

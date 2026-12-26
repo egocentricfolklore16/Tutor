@@ -11,6 +11,7 @@ const STATUS = {
   strong: { label: "Strong", className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" },
 };
 const FIRST_SHOWN = 6;
+const FILTERS = [["all", "All"], ...Object.entries(STATUS).map(([id, { label }]) => [id, id === "new" ? "Too few answers" : label])];
 const button = "min-h-11 rounded-xl px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500";
 
 function describe(skill) {
@@ -26,6 +27,7 @@ function SkillMap() {
   const { skills, failed, reload, clearGaps } = useSkillMap();
   const { askInPanel } = useAITutor();
   const [showAll, setShowAll] = useState(false);
+  const [filter, setFilter] = useState("all");
   const [savingKey, setSavingKey] = useState(null);
   const [error, setError] = useState("");
 
@@ -42,10 +44,15 @@ function SkillMap() {
     }
   };
 
-  const shown = showAll ? skills : skills?.slice(0, FIRST_SHOWN);
+  const countOf = (id) => (id === "all" ? skills.length : skills.filter((skill) => skill.status === id).length);
+  const filters = skills ? FILTERS.map(([id, label]) => ({ id, label, count: countOf(id) })).filter(({ count }) => count > 0) : [];
+  // Clearing the last weak spot empties its group, so fall back to every topic.
+  const active = filters.some(({ id }) => id === filter) ? filter : "all";
+  const matching = active === "all" ? skills : skills.filter((skill) => skill.status === active);
+  const shown = showAll ? matching : matching?.slice(0, FIRST_SHOWN);
 
   return (
-    <Card as="section" aria-labelledby="skill-map-title" className="mb-6">
+    <Card as="section" aria-labelledby="skill-map-title">
       <h2 id="skill-map-title" className="font-semibold text-slate-900 dark:text-white">What you know</h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Based on your quiz answers, card reviews and tutor chats.</p>
 
@@ -62,6 +69,22 @@ function SkillMap() {
         </p>
       )}
       {error && <p role="alert" className="mt-4 text-sm font-semibold text-rose-700 dark:text-rose-300">{error}</p>}
+
+      {!failed && filters.length > 2 && (
+        <div role="group" aria-label="Show topics" className="mt-4 flex flex-wrap gap-2">
+          {filters.map(({ id, label, count }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active === id}
+              onClick={() => { setFilter(id); setShowAll(false); }}
+              className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${active === id ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 text-slate-700 hover:border-emerald-600 dark:border-slate-700 dark:text-slate-200"}`}
+            >
+              {label} {count}
+            </button>
+          ))}
+        </div>
+      )}
 
       {!failed && shown?.length > 0 && (
         <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
@@ -84,8 +107,8 @@ function SkillMap() {
           ))}
         </ul>
       )}
-      {!failed && skills?.length > FIRST_SHOWN && (
-        <button type="button" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)} className={`${button} mt-2 text-emerald-700 dark:text-emerald-300`}>{showAll ? "Show fewer" : `Show all ${skills.length} topics`}</button>
+      {!failed && matching?.length > FIRST_SHOWN && (
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll((open) => !open)} className={`${button} mt-2 text-emerald-700 dark:text-emerald-300`}>{showAll ? "Show fewer" : `Show all ${matching.length} topics`}</button>
       )}
     </Card>
   );

@@ -5,10 +5,11 @@ import {
   LEVEL_MILESTONES,
   getNextLevelMilestone,
 } from "../src/features/gamification/utils/levelCurve.js";
+import { layoutRoad, roadPath } from "../src/features/gamification/utils/roadLayout.js";
 import {
-  generateMapNodes,
   getZoneForLevel,
   getXpRequiredForLevel,
+  getZoneLevels,
 } from "../src/features/gamification/utils/levelMilestones.js";
 
 test("calculateXpLevel: zero and initial XP starts at Level 1", () => {
@@ -100,27 +101,39 @@ test("brand-new user (level 1, 0 XP) returns expected level state", () => {
   assert.strictEqual(brandNewUser.xpProgressPercent, 0);
 });
 
-test("generateMapNodes: Level 1 user renders up to Level 5 and includes Level 20 teaser", () => {
-  const nodes = generateMapNodes(1);
-  assert.strictEqual(nodes[0].level, 1);
-  // Milestones beyond L1 are L3 and L5 (next two milestones).
-  // So max level rendered should be 5, plus 1 teaser node for L20.
-  const regularNodes = nodes.filter((n) => !n.isTeaser);
-  assert.strictEqual(regularNodes.length, 5);
-  assert.strictEqual(regularNodes[regularNodes.length - 1].level, 5);
-
-  const teaserNode = nodes.find((n) => n.isTeaser);
-  assert.ok(teaserNode);
-  assert.strictEqual(teaserNode.level, 20);
+test("getZoneLevels: lists every level of a zone with its milestone and XP", () => {
+  const levels = getZoneLevels(getZoneForLevel(5), 1);
+  assert.deepStrictEqual(levels.map(({ level }) => level), [5, 6, 7, 8, 9]);
+  assert.strictEqual(levels[0].title, "Knowledge Builder");
+  assert.strictEqual(levels[0].xpRequired, 700);
+  assert.strictEqual(levels[1].title, null);
 });
 
-test("generateMapNodes: Level 12 user renders up to Level 20 without teaser", () => {
-  const nodes = generateMapNodes(12);
-  // Next milestone beyond L12 is L20. Max level rendered should be 20.
-  const maxNode = nodes[nodes.length - 1];
-  assert.strictEqual(maxNode.level, 20);
-  const teaserCount = nodes.filter((n) => n.isTeaser).length;
-  assert.strictEqual(teaserCount, 0);
+test("getZoneLevels: the last zone moves along with the student", () => {
+  const last = getZoneForLevel(20);
+  const shown = (userLevel) => getZoneLevels(last, userLevel).map(({ level }) => level);
+  assert.deepStrictEqual(shown(3), [20, 21, 22, 23, 24]);
+  assert.deepStrictEqual(shown(24), [20, 21, 22, 23, 24]);
+  assert.deepStrictEqual(shown(26), [25, 26, 27, 28, 29]);
+});
+
+test("milestones start at the XP the level curve gives them", () => {
+  for (const { level, xpRequired } of LEVEL_MILESTONES) assert.strictEqual(getXpRequiredForLevel(level), xpRequired);
+});
+
+test("layoutRoad: rows wind back and forth and stay inside the map", () => {
+  const { points, height } = layoutRoad(7, 300);
+  assert.strictEqual(points.length, 7);
+  assert.ok(points[0].x < points[1].x && points[1].x < points[2].x);
+  assert.strictEqual(points[3].x, points[2].x); // the road turns down at the edge
+  assert.ok(points[4].x < points[3].x);
+  assert.ok(points.every(({ x, y }) => x > 0 && x < 300 && y > 0 && y < height));
+});
+
+test("roadPath: joins every stop, and one stop needs no road", () => {
+  const { points, cell } = layoutRoad(7, 300);
+  assert.strictEqual(roadPath(points, cell).match(/C/g).length, 6);
+  assert.strictEqual(roadPath(points.slice(0, 1), cell), "");
 });
 
 test("getZoneForLevel: maps levels to correct zone names", () => {

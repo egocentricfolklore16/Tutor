@@ -364,6 +364,13 @@ input[type="time"]:focus-within { outline: 2px solid #047857; outline-offset: 2p
 .dark body,
 .mainapp { min-height: 100vh; min-height: 100dvh; }
 
+/* Focus mode in a course: only the course and Lumo stay on screen. */
+.focus-mode [data-focus-hide] { display: none !important; }
+.focus-mode .pagecontent { margin-left: 0 !important; --app-sidebar-width: 0rem !important; }
+@media (max-width: 767px) {
+  .focus-mode [data-lumo-floating-controls] { bottom: 1rem; }
+}
+
 .dark .mainapp {
   background: var(--bg-base);
   color: #f2f0ec;
